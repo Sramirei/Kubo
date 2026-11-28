@@ -1,5 +1,6 @@
 import { Code2, Database, Server } from 'lucide-react';
 import type { ServiceReport } from './types';
+import { Tooltip } from '../../Tooltip';
 
 export function ServiceCard({ service }: { service: ServiceReport }) {
   const Icon = service.kind === 'database' ? Database : service.kind === 'server' ? Server : Code2;
@@ -20,7 +21,7 @@ export function ServiceCard({ service }: { service: ServiceReport }) {
         <span><span className="status-dot" />{healthLabel}</span>
         {service.port !== null && <span className={service.portStatus === 'open' ? 'port-open' : ''}>Puerto {service.port} {portLabel}</span>}
       </div>
-      <details><summary>Ver diagnóstico</summary>
+      <details><Tooltip as="summary" content="Muestra la ruta del ejecutable, las comprobaciones realizadas y otras instalaciones detectadas."><span>Ver diagnóstico</span></Tooltip>
         <p>{service.executable ?? 'Sin ejecutable localizado en las rutas revisadas.'}</p>
         {service.diagnostic && <p>{service.diagnostic}</p>}
         {service.healthDetail && <p>{service.healthDetail}</p>}

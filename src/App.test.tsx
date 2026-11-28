@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import type { EnvironmentReport } from './features/diagnostics/types';
@@ -81,10 +81,38 @@ describe('environment dashboard', () => {
   it('navigates to honest future sections and focuses search with Ctrl+K', async () => {
     render(<App inspect={async () => report} />);
     await screen.findByRole('heading', { name: 'MySQL' });
-    fireEvent.click(screen.getByRole('button', { name: 'Catálogo' }));
+    fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Catálogo' }));
     expect(screen.getByRole('heading', { name: 'Catálogo' })).toBeInTheDocument();
-    expect(screen.getByText('Disponible en una próxima fase')).toBeInTheDocument();
+    expect(screen.getByText('La instalación y actualización de herramientas todavía no están disponibles.')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     expect(screen.getByRole('searchbox')).toHaveFocus();
   });
+
+  it('explains navigation on hover and keyboard focus and dismisses help with Escape', async () => {
+    render(<App inspect={async () => report} />);
+    await screen.findByRole('heading', { name: 'MySQL' });
+    const catalog = within(screen.getByRole('navigation')).getByRole('button', { name: 'Catálogo' });
+    fireEvent.mouseEnter(catalog);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Herramientas para instalar y actualizar en tu equipo. Todavía no disponible.');
+    expect(catalog).toHaveAccessibleDescription(screen.getByRole('tooltip').textContent!);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    fireEvent.focus(catalog);
+    expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    fireEvent.click(catalog);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Catálogo' })).toBeInTheDocument();
+  });
+
+  it('keeps diagnostic disclosure functional with mouse and keyboard help', async () => {
+    render(<App inspect={async () => report} />);
+    await screen.findByRole('heading', { name: 'MySQL' });
+    const summary = screen.getByText('Ver diagnóstico').closest('summary')!;
+    fireEvent.focus(summary);
+    expect(summary).toHaveAccessibleDescription(/Muestra la ruta del ejecutable/);
+    fireEvent.click(summary);
+    expect(summary.closest('details')).toHaveAttribute('open');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
 });

@@ -1,5 +1,10 @@
 # Changelog
 
+## Sin publicar
+- Interfaz centrada en funciones: se retiran eslóganes, subtítulos decorativos y etiquetas de fase.
+- Ayuda contextual en navegación, búsqueda, acciones y detalles de diagnóstico, con mouse y teclado.
+- Tooltips con cierre mediante Escape, una sola ayuda visible y ajuste a la ventana.
+
 ## 0.1.0-alpha.1 — 2026-11-28
 - Fundaciones Tauri 2/Rust y React/TypeScript.
 - Diagnóstico local de ejecutables y puertos; sin control de procesos externos.

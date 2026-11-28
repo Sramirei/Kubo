@@ -14,3 +14,17 @@ Propuesta: tokens semánticos (surface, border, text, muted, accent, success, wa
 La marca provisional de capas se sustituyó por el cubo K de los PNG suministrados.
 El símbolo metálico se usa en UI y escritorio; la variante más plana en favicon.
 Las fuentes originales y su procedencia se documentan en BRANDING.md.
+
+## Texto y ayuda contextual
+La interfaz muestra nombres de sección, acciones, datos reales, instrucciones y
+avisos de disponibilidad o error. No incluye eslóganes, subtítulos decorativos,
+etiquetas de fase ni pies promocionales. Las fases se consultan en el roadmap.
+Inicio usa su nombre como título; la versión completa se consulta en Configuración.
+
+La navegación y los controles ofrecen tooltips breves que explican su función.
+Las funciones pendientes indican que todavía no están disponibles, sin prometer
+una acción que la alpha no ejecuta. La ayuda aparece con mouse o foco de teclado,
+permanece al pasar el puntero sobre ella y se cierra con Escape o al activar el
+control. Se muestra una sola ayuda a la vez y se mantiene dentro de la ventana.
+Los controles deshabilitados tienen un contenedor enfocable para consultar el motivo.
+Las instrucciones y los errores necesarios no dependen de un tooltip.

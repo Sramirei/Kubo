@@ -1,3 +1,25 @@
+# Actualización de interfaz — sin publicar
+
+2026-11-28: se eliminan los textos decorativos, los subtítulos, las etiquetas de
+fase, el indicador Local y los pies promocionales. Se mantienen los datos, las
+instrucciones y los estados de carga, error y disponibilidad. Navegación, búsqueda,
+acciones y detalles de diagnóstico incorporan tooltips con mouse, foco y Escape.
+No hay dependencias nuevas ni cambios al núcleo Rust.
+
+Verificación local: 12 pruebas frontend/release, ESLint y build correctos; cuatro
+smoke en Chrome pasan. Se verifican navegación, búsqueda, disclosure nativo de
+`details`, ayuda de controles deshabilitados, permanencia al pasar el mouse sobre
+el tooltip, cierre con Escape y una sola ayuda visible. Sin desbordamiento
+horizontal a 720 y 1280 px; tooltip dentro del viewport compacto.
+[Captura de ayuda contextual](evidence/interface-tooltip-720.png): vista web sin
+IPC, que muestra correctamente el aviso de diagnóstico no disponible. No es
+evidencia de diagnóstico nativo ni de ejecución en Linux.
+
+Los instaladores publicados v0.1.0-alpha.1 conservan el código b541bcf; esta
+actualización se prueba desde el código fuente y no sustituye esos binarios.
+
+---
+
 # Estado actual — ampliación de instalaciones existentes
 
 2026-11-28: raíz consolidada, MIT confirmada y archivos ocultos Git/CI restaurados.

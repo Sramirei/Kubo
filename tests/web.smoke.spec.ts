@@ -7,20 +7,20 @@ test('web preview is honest, searchable and navigable', async ({ page }) => {
   await expect(page).toHaveTitle('Kubo');
   expect(await page.locator('.brand img').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
   expect((await page.request.get('/favicon.ico')).ok()).toBe(true);
-  await expect(page.getByRole('heading', { name: 'Todo listo para crear.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Inicio', level: 1 })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('Esta vista web no tiene acceso al sistema');
   await expect(page.getByRole('button', { name: 'Iniciar todo' })).toBeDisabled();
   await page.keyboard.press('Control+k');
   await expect(page.getByRole('searchbox')).toBeFocused();
-  await page.getByRole('button', { name: 'Catálogo', exact: true }).click();
+  await page.getByRole('navigation').getByRole('button', { name: 'Catálogo', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Catálogo', exact: true })).toBeVisible();
-  await expect(page.getByText('Disponible en una próxima fase')).toBeVisible();
+  await expect(page.locator('.upcoming')).toContainText(/todavía no/);
   await page.getByRole('button', { name: 'Volver al inicio' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   for (const section of ['Proyectos', 'Bases de datos', 'Dominios locales']) {
     await page.getByRole('navigation').getByRole('button', { name: section, exact: true }).click();
     await expect(page.getByRole('heading', { name: section, exact: true })).toBeVisible();
-    await expect(page.getByText('Disponible en una próxima fase')).toBeVisible();
+    await expect(page.locator('.upcoming')).toContainText(/todavía no/);
   }
   await page.getByRole('navigation').getByRole('button', { name: 'Configuración' }).click();
   await expect(page.getByText('MIT · Código abierto')).toBeVisible();
@@ -41,3 +41,39 @@ for (const width of [720, 1280]) {
     await page.screenshot({ path: `test-results/kubo-${width}.png`, fullPage: true });
   });
 }
+
+
+test('contextual help works with mouse, keyboard and disabled controls', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('alert')).toBeVisible();
+  for (const text of ['ESPACIO DE TRABAJO LOCAL', 'Fase 1 · Fundaciones', 'Tu equipo. Tu entorno.', 'Kubo · En desarrollo', 'Hecho para crear, en local.']) {
+    await expect(page.getByText(text, { exact: true })).toHaveCount(0);
+  }
+  const catalog = page.getByRole('navigation').getByRole('button', { name: 'Catálogo', exact: true });
+  await catalog.hover();
+  await expect(page.getByRole('tooltip')).toContainText('Herramientas para instalar y actualizar');
+  await page.getByRole('tooltip').hover();
+  await expect(page.getByRole('tooltip')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await catalog.focus();
+  await expect(catalog).toHaveAccessibleDescription(/Herramientas para instalar y actualizar/);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Catálogo', level: 1 })).toBeVisible();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Volver al inicio' }).click();
+  const start = page.getByRole('button', { name: 'Iniciar todo' });
+  await start.locator('..').hover();
+  await expect(page.getByRole('tooltip')).toContainText('Todavía no disponible');
+  await expect(start).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 720, height: 860 });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await catalog.focus();
+  await expect(catalog).toHaveAccessibleName('Catálogo');
+  const bounds = await page.getByRole('tooltip').boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(720);
+  await page.screenshot({ path: 'test-results/kubo-tooltip-720.png', fullPage: false });
+});
