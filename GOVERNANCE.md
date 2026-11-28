@@ -5,13 +5,16 @@ del producto y la aceptación de cambios corresponden al mantenedor y al equipo
 de revisión que este designe. Mantenedor inicial: [@Sramirei](https://github.com/Sramirei).
 
 ## Reglas de integración
+Estas reglas son obligatorias para colaboradores sin administración. La excepción
+del propietario se describe más abajo.
+
 - Rama principal: `main`. Trabajo mediante ramas y PR.
 - Al menos una aprobación de CODEOWNER con permisos de escritura.
 - Aprobaciones obsoletas descartadas cuando cambia el código.
 - El último push requiere aprobación de alguien distinto de quien lo hizo.
 - CI obligatoria: `web-checks`, `native-macos-arm64`, `native-macos-intel`, `native-linux-x64`.
 - Conversaciones resueltas y rama actualizada antes del merge.
-- Sin force-push ni eliminación de `main`. Las reglas incluyen administradores.
+- Sin force-push ni eliminación de `main`.
 - Los bots no aprueban PR. Un pipeline verde no sustituye la revisión humana.
 
 La configuración efectiva de GitHub debe consultarse en Settings → Branches;
@@ -30,11 +33,18 @@ Si Kubo pasa a una organización, puede sustituirse la lista por un equipo visib
 con permisos de escritura, como `@organizacion/mantenedores`. Ninguna invitación ni
 creación de equipo se realiza automáticamente a partir de este documento.
 
-## Cambios propios y emergencia
-GitHub no permite aprobar un PR propio. Se necesita otro CODEOWNER autorizado;
-no se debe desactivar la protección para resolver ese caso. La carga inicial de
-un repositorio vacío de producto es una operación de bootstrap documentada antes
-de activar las reglas; después de activarlas no hay excepción de bootstrap.
+## Cambios del propietario
+Por decisión del propietario, los administradores pueden hacer push directo a
+`main` e integrar PR sin aprobación de otra persona. Actualmente @Sramirei es el
+único administrador. GitHub no permite aprobar un PR propio; esta excepción
+permite integrarlo sin esa aprobación mediante el bypass de administración.
+
+La configuración usa `enforce_admins: false`: la excepción también alcanzaría a
+cualquier futuro administrador. Los colaboradores con escritura siguen sujetos
+a PR, aprobación de CODEOWNER y CI. Añadir un CODEOWNER no le da administración.
+La CI sigue ejecutándose en los pushes a `main`, aunque no bloquea al administrador.
+Se recomienda verificar los checks antes de integrar; la excepción no sustituye
+las pruebas ni autoriza publicar automáticamente los releases.
 
 ## Releases
 Los workflows preparan borradores con instaladores y checksums. Un mantenedor

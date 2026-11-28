@@ -8,17 +8,17 @@ El proyecto se consolidó en la raíz que contiene package.json. Tras el traslad
 faltaban .git, .github y .gitignore; se reconstruyeron sin borrar los archivos
 actuales. Se conservó el historial remoto (commit inicial e3ca2c9) y se subió el
 bootstrap autorizado. No hubo force-push ni sustitución del historial remoto.
-Los commits de bootstrap se integraron antes de activar la regla estricta. Una
-vez cerrada esta carga inicial no hay excepción de bootstrap para cambios futuros.
+Los commits de bootstrap se integraron antes de activar la regla estricta. La
+excepción permanente del propietario se documenta abajo, separada del bootstrap.
 
 ## Política de main
-La política versionada en `.github/branch-protection.json` se aplica al cerrar el
-bootstrap, después de verificar CI y los instaladores:
+La política versionada en `.github/branch-protection.json` mantiene para los
+colaboradores sin administración:
 - Un PR y una aprobación humana de CODEOWNER.
 - Aprobaciones obsoletas descartadas; último push aprobado por otra persona.
 - Checks obligatorios y actualizados: web-checks, native-macos-arm64,
   native-macos-intel y native-linux-x64.
-- Conversaciones resueltas, historial lineal y reglas aplicables a administradores.
+- Conversaciones resueltas e historial lineal.
 - Sin force-push ni eliminación de main.
 
 CODEOWNERS por sí solo no impone aprobación: la protección remota hace cumplir
@@ -28,10 +28,17 @@ la regla. Para inspeccionar el estado efectivo con permisos de administración:
 gh api repos/Sramirei/Kubo/branches/main/protection
 ```
 
-GitHub no permite aprobar un PR propio. Con un único CODEOWNER, los PR del propio
-mantenedor necesitarán otro revisor autorizado; no se desactiva la regla para
-resolverlo. Las contribuciones externas pueden ser revisadas por @Sramirei.
-Para incorporar equipo después, ver GOVERNANCE.md.
+El 28 de noviembre de 2026 el propietario solicitó poder integrar sus cambios sin
+PR ni autorización de terceros. Se configuró `enforce_admins: false`. Actualmente
+@Sramirei es el único administrador: puede hacer push directo a `main` o integrar
+sus PR sin aprobación ajena. La excepción es por rol, por lo que futuros
+administradores también podrán usarla. Mantener al equipo con escritura cuando
+no necesite administración; añadir CODEOWNERS no concede este bypass.
+
+La CI sigue ejecutándose con cada push a `main`, aunque el administrador puede
+integrar sin esperar sus resultados. Los colaboradores sin administración siguen
+necesitando PR, aprobación de CODEOWNER y los cuatro checks. Para incorporar
+revisores después, ver GOVERNANCE.md.
 
 ## Ajustes adicionales verificados
 - main por defecto; sólo squash merge, sin merge commit/rebase/auto-merge.

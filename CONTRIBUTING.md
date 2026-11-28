@@ -37,9 +37,10 @@ integraciones sin decisión de mantenimiento. Consulta [gobernanza](GOVERNANCE.m
 Las ejecuciones de CI de contribuidores externos pueden requerir aprobación de un
 mantenedor. Nunca uses `pull_request_target` para ejecutar código de un fork con secretos.
 
-Los cambios propuestos por el propio mantenedor también necesitan revisión de otra
-persona autorizada: GitHub no permite aprobar el PR propio. Si solo hay un mantenedor,
-el PR espera a que haya un segundo revisor; no se elimina la protección para integrarlo.
+El propietario @Sramirei, actualmente único administrador, puede hacer push directo
+a `main` o integrar sus PR sin aprobación mediante la excepción de administración.
+Esta excepción también se aplica a futuros administradores; los colaboradores con
+escritura mantienen los requisitos anteriores. La CI continúa ejecutándose.
 
 ## Convenciones
 - TypeScript estricto; React funcional; componentes y lógica por feature.

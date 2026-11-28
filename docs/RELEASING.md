@@ -1,9 +1,10 @@
 # Preparar y publicar una versión
 
 ## Flujo
-1. Acordar alcance, actualizar CHANGELOG, versión y notas en `docs/releases/` por PR.
+1. Acordar alcance, actualizar CHANGELOG, versión y notas en `docs/releases/` mediante PR o push del propietario.
 2. Hacer coincidir package.json, package-lock.json, Cargo.toml, Cargo.lock y tauri.conf.json.
-3. Integrar el PR después de aprobación de CODEOWNER y CI.
+3. Integrar los cambios y comprobar CI. Los PR de colaboradores requieren aprobación
+   de CODEOWNER; el propietario puede usar la excepción descrita en GOVERNANCE.md.
 4. En Actions → Prepare installers → Run workflow, ejecutar sobre `main`.
 5. El workflow repite CI y compila macOS ARM64, macOS Intel y Linux x64.
 6. Adjunta DMG, DEB, RPM, AppImage y SHA256SUMS a un release **draft/prerelease**.
