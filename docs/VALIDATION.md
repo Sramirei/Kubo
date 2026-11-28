@@ -1,3 +1,24 @@
+# Inicio — solo instalaciones confirmadas
+
+2026-11-28: Inicio oculta herramientas no encontradas o sin verificar, y conserva
+las detectadas aunque no respondan en un puerto. Herramientas mantiene el informe
+completo. Se añade estado vacío de instalaciones, separado de búsqueda sin resultados.
+
+Pasaron 14 pruebas frontend/release, cuatro smoke Chrome, lint y build. Las
+regresiones cubren herramientas ausentes y sin verificar, instalaciones sin puerto
+activo, búsquedas y actualización del estado vacío al detectar una instalación.
+El diagnóstico real de este Mac devolvió seis instalaciones detectadas (Apache,
+PHP, MySQL/MariaDB, PostgreSQL, Node.js y Python) y MongoDB no encontrado. Se
+verificó esa salida del núcleo y la selección mediante pruebas de UI; no se
+presenta como una nueva revisión visual del WebView nativo.
+
+Se adapta el smoke nativo Linux al Inicio filtrado y se conserva la comprobación
+del informe completo en Herramientas. Su sintaxis pasa `node --check`; la ejecución
+de ese smoke corresponde a CI Linux, no a este Mac. Los instaladores publicados
+no se reemplazan con este cambio.
+
+---
+
 # Actualización de interfaz — sin publicar
 
 2026-11-28: se eliminan los textos decorativos, los subtítulos, las etiquetas de

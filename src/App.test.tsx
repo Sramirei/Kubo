@@ -50,6 +50,39 @@ describe('environment dashboard', () => {
     expect(screen.getByText('Versión sin verificar')).toBeInTheDocument();
   });
 
+  it('hides absent and unverified installations at home but retains installed tools without a responding port', async () => {
+    const environment: EnvironmentReport = { ...report, services: [
+      { ...report.services[0], portStatus: 'closed', healthStatus: 'not_responding' },
+      { ...report.services[0], id: 'mongodb', name: 'MongoDB', binaryStatus: 'not_found', executable: null },
+      { ...report.services[0], id: 'apache', name: 'Apache', binaryStatus: 'unknown', executable: null },
+    ] };
+    render(<App inspect={async () => environment} />);
+    await screen.findByRole('heading', { name: 'MySQL' });
+    expect(screen.getByText('Puerto 3306 sin respuesta')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'MongoDB' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Apache' })).not.toBeInTheDocument();
+    expect(screen.getByText('1 detectados')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'mongo' } });
+    expect(screen.getByText('No hay coincidencias')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'MongoDB' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Herramientas' }));
+    expect(screen.getByRole('heading', { name: 'MongoDB' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Apache' })).toBeInTheDocument();
+  });
+
+  it('shows an installation empty state and refreshes it when a tool is detected', async () => {
+    const inspect = vi.fn().mockResolvedValueOnce({ ...report, services: [
+      { ...report.services[0], binaryStatus: 'not_found', executable: null },
+    ] }).mockResolvedValueOnce(report);
+    render(<App inspect={inspect} />);
+    expect(await screen.findByText('No se detectaron herramientas instaladas')).toBeInTheDocument();
+    expect(screen.queryByText('No hay coincidencias')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'MySQL' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar diagnóstico' }));
+    expect(await screen.findByRole('heading', { name: 'MySQL' })).toBeInTheDocument();
+    expect(screen.queryByText('No se detectaron herramientas instaladas')).not.toBeInTheDocument();
+  });
+
   it('recovers from an inspection error with retry', async () => {
     const inspect = vi.fn().mockRejectedValueOnce(new Error('Sin acceso al diagnóstico.'))
       .mockResolvedValueOnce(report);

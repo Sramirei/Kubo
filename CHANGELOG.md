@@ -1,6 +1,7 @@
 # Changelog
 
 ## Sin publicar
+- Inicio muestra solo instalaciones confirmadas, aunque sus servicios no estén activos; estado vacío si no hay ninguna.
 - Interfaz centrada en funciones: se retiran eslóganes, subtítulos decorativos y etiquetas de fase.
 - Ayuda contextual en navegación, búsqueda, acciones y detalles de diagnóstico, con mouse y teclado.
 - Tooltips con cierre mediante Escape, una sola ayuda visible y ajuste a la ventana.

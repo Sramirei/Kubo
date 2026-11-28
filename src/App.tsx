@@ -35,9 +35,11 @@ export function App({ inspect = inspectEnvironment }: { inspect?: InspectEnviron
   const selected = sections.find(section => section.name === page)!;
   const CurrentIcon = selected.icon;
   const services = diagnostics.report?.services.filter(service =>
+    (page !== 'Inicio' || service.binaryStatus === 'detected') &&
     (page !== 'Lenguajes' || service.kind === 'runtime') &&
     `${service.name} ${service.port ?? ''}`.toLocaleLowerCase().includes(query.toLocaleLowerCase().trim())) ?? [];
   const detected = services.filter(service => service.binaryStatus === 'detected').length;
+  const noInstallations = page === 'Inicio' && diagnostics.report?.services.every(service => service.binaryStatus !== 'detected');
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -64,7 +66,7 @@ export function App({ inspect = inspectEnvironment }: { inspect?: InspectEnviron
       </div>
       {diagnostics.status === 'loading' && <div className="diagnostic-message" role="status"><RefreshCw size={22} className="spinning" aria-hidden="true" /><h3>Revisando tu entorno</h3><p>Buscando ejecutables y comprobando puertos locales.</p></div>}
       {diagnostics.status === 'error' && <div className="diagnostic-message error" role="alert"><Monitor size={27} aria-hidden="true" /><h3>El diagnóstico no está disponible</h3><p>{diagnostics.error}</p><Tooltip content="Volver a buscar instalaciones y comprobar los puertos locales."><button onClick={() => void diagnostics.refresh()}><RefreshCw size={15} aria-hidden="true" />Reintentar</button></Tooltip></div>}
-      {diagnostics.status === 'ready' && (services.length ? <div className="services-grid">{services.map(service => <ServiceCard key={service.id} service={service} />)}</div> : <div className="diagnostic-message"><Search size={24} aria-hidden="true" /><h3>No hay coincidencias</h3><p>Prueba otro nombre o borra la búsqueda.</p></div>)}
+      {diagnostics.status === 'ready' && (services.length ? <div className="services-grid">{services.map(service => <ServiceCard key={service.id} service={service} />)}</div> : <div className="diagnostic-message"><Search size={24} aria-hidden="true" /><h3>{noInstallations ? 'No se detectaron herramientas instaladas' : 'No hay coincidencias'}</h3><p>{noInstallations ? 'Actualiza el diagnóstico después de instalar una herramienta.' : 'Prueba otro nombre o borra la búsqueda.'}</p></div>)}
       <div className="panel-note"><ShieldCheck size={16} aria-hidden="true" /><span>Solo lectura. Un puerto abierto no confirma qué servicio lo utiliza.</span></div>
     </section>
   );

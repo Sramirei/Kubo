@@ -28,3 +28,10 @@ permanece al pasar el puntero sobre ella y se cierra con Escape o al activar el
 control. Se muestra una sola ayuda a la vez y se mantiene dentro de la ventana.
 Los controles deshabilitados tienen un contenedor enfocable para consultar el motivo.
 Las instrucciones y los errores necesarios no dependen de un tooltip.
+
+Inicio muestra únicamente herramientas con instalación confirmada por el
+diagnóstico (`binaryStatus: detected`), independientemente de su disponibilidad
+en un puerto. Una búsqueda no hace aparecer herramientas ausentes. Si no se
+detecta ninguna instalación, se muestra un estado vacío distinto de una búsqueda
+sin coincidencias. Herramientas conserva el informe completo de detección,
+incluyendo resultados no encontrados o sin verificar.
