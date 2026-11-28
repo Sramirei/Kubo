@@ -1,0 +1,8 @@
+changelog:
+  categories:
+    - title: Funcionalidad
+      labels: [enhancement]
+    - title: Correcciones
+      labels: [bug]
+    - title: Documentación y mantenimiento
+      labels: ['*']

@@ -1,0 +1,17 @@
+name: Reportar un problema
+description: Describe un fallo reproducible.
+labels: [bug]
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Pasos, resultado esperado y resultado real
+      description: No incluyas secretos ni datos personales.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Versión de Kubo, sistema y arquitectura
+    validations:
+      required: true

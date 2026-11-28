@@ -1,0 +1,13 @@
+# Roadmap propuesto
+Seguimiento de la primera entrega: [plan](IMPLEMENTATION_PLAN.md) y
+[evidencias](VALIDATION.md). El control de servicios y las instalaciones no forman
+parte del diagnóstico inicial. CI configurada no equivale a Linux validado.
+
+1. Fundaciones: ADR de stack, scaffold Tauri/React, CI macOS/Linux, navegación y tema fiel al prototipo. Validar compilación real.
+2. Servicios: detección y ciclo de vida de un servicio gestionado, logs, conflictos de puertos y pruebas. Después Apache/PHP/MySQL y asistente inicial.
+3. Proyectos y runtimes: registro de carpetas, detección de versiones, catálogo con instalación verificada y rollback.
+4. Dominios: .test, gestión segura de configuración y reversión.
+5. Bases de datos: MySQL y SQLite primero como propuesta de entrega incremental; después PostgreSQL y MongoDB; backup/restauración.
+6. Distribución: instaladores, licencias, firma, pruebas por SO, documentación pública y release.
+
+Cada fase exige aceptación verificable, tests y registro de limitaciones. El orden es recomendado, no compromiso de fechas. Mantener funcionalidades pendientes explícitas.

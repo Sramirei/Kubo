@@ -1,1 +1,104 @@
+<p align="center"><img src="public/brand/logo-on-dark.webp" width="400" alt="Kubo" /></p>
+
 # Kubo
+
+**Tu entorno de desarrollo local, en un solo lugar.** Una aplicación de escritorio
+para preparar y gestionar herramientas de desarrollo con una experiencia visual
+simple, inspirada en macOS e iOS. Gratuita, local-first y sin cuentas obligatorias.
+macOS y Linux son las primeras plataformas; Docker no es un requisito.
+
+Kubo busca combinar la facilidad de XAMPP con gestión de runtimes, proyectos,
+dominios locales y bases de datos. La alpha inicial es una vertical funcional
+pequeña: diagnosticar el equipo antes de empezar a modificarlo.
+
+## Qué funciona hoy
+
+- App Tauri 2/Rust + React/TypeScript con tema oscuro, teclado y búsqueda.
+- Detección de ejecutables Apache, PHP, MySQL, PostgreSQL, MongoDB, Node.js y Python.
+- Comprobación de puertos locales y detalle de la evidencia encontrada.
+- Carga, error, reintento y actualización; sin datos de demostración como fallback.
+
+Un ejecutable detectado no demuestra que esté activo. Un puerto abierto no
+identifica al programa que lo utiliza. Kubo consulta versiones con argumentos fijos, salida acotada y timeout; verifica
+disponibilidad PostgreSQL con pg_isready sin credenciales. Los procesos externos
+no se arrancan ni detienen. Se reconocen XAMPP, PostgreSQL del instalador y NVM,
+además de las rutas estándar. Consulta el [alcance probado](docs/FUNCTIONAL_AUDIT.md).
+
+## Hacia dónde va
+
+| Etapa | Entrega |
+|---|---|
+| 1 · Fundaciones | Escritorio, navegación, diagnóstico, CI y distribución alpha |
+| 2 · Servicios | Procesos gestionados, inicio/parada, logs, salud; después Apache/PHP/MySQL |
+| 3 · Proyectos y runtimes | Carpetas, configuración, versiones y catálogo verificado |
+| 4 · Dominios | .test, resolución local y reversión de cambios propios |
+| 5 · Bases de datos | MySQL/SQLite primero, consultas y backups; luego otros motores |
+| 6 · Distribución estable | Compatibilidad, accesibilidad, firma, instaladores y actualizaciones |
+
+Las pantallas futuras explican su alcance. Todavía no hay instalación ni control
+de servicios, proyectos persistentes, dominios, cliente de BD o backups reales.
+No uses la alpha como gestor de producción. [Roadmap](docs/ROADMAP.md) ·
+[Requisitos](docs/REQUIREMENTS.md) · [Evidencia actual](docs/VALIDATION.md).
+
+## Instalar
+
+Los instaladores se preparan como borradores y se publican después de revisión.
+Consulta [Releases](https://github.com/Sramirei/Kubo/releases) y la
+[guía de instalación](docs/INSTALLATION.md). Objetivos de la primera matriz:
+DMG para macOS Apple Silicon/Intel y DEB/RPM/AppImage para Linux x86_64.
+Un borrador no es una descarga pública. Las alphas iniciales pueden no estar
+firmadas/notarizadas; revisa sus notas y los checksums antes de instalar.
+
+## Desarrollar
+
+Requiere Node 22.12+, Rust/Cargo 1.100.1 y las
+[dependencias de Tauri](https://v2.tauri.app/start/prerequisites/) de tu SO.
+
+```sh
+git clone https://github.com/Sramirei/Kubo.git
+cd Kubo
+npm ci
+npm run desktop
+```
+
+El launcher localiza rustup sin editar perfiles de shell. No hay secretos ni
+variables de cuenta que configurar. Para la vista web de desarrollo:
+`npm run dev`, después http://127.0.0.1:1420; esa vista no accede al sistema.
+La raíz del repositorio contiene package.json: ejecuta los comandos desde esa carpeta.
+
+```sh
+npm test
+npm run lint
+npm run build
+npm run test:native
+npm run tauri -- build --ci
+```
+
+[Guía de desarrollo y pruebas](docs/DEVELOPMENT.md) ·
+[Estructura y funcionamiento](docs/STRUCTURE.md) ·
+[Arquitectura](docs/ARCHITECTURE.md) · [ADR inicial](docs/adr/0001-desktop-foundation.md).
+
+## Contribuir
+
+Los issues y PR de la comunidad son bienvenidos. Primero lee
+[CONTRIBUTING.md](CONTRIBUTING.md). Los cambios se integran con aprobación de un
+propietario de código, CI y conversaciones resueltas; el pipeline no sustituye
+la decisión de los mantenedores. [Gobernanza y equipo](GOVERNANCE.md) ·
+[Código de conducta](CODE_OF_CONDUCT.md) · [Seguridad](SECURITY.md).
+
+## Documentación
+
+- [Objetivo y contexto](docs/PROJECT_CONTEXT.md), [plan](docs/IMPLEMENTATION_PLAN.md).
+- [Diseño](docs/DESIGN_SYSTEM.md), [revisión](docs/DESIGN_REVIEW.md), [marca](docs/BRANDING.md).
+- [Dependencias y licencias de terceros](docs/DEPENDENCIES.md).
+- [Instalar](docs/INSTALLATION.md), [preparar releases](docs/RELEASING.md), [changelog](CHANGELOG.md).
+- [Configuración de GitHub](docs/REPOSITORY_SETUP.md), [resultados y límites](docs/VALIDATION.md).
+
+Los materiales históricos StackDock en docs/mockups/ se conservan como referencias.
+Los originales de la nueva marca están en assets/brand/sources/ con hashes de
+procedencia. No se redistribuyen fuentes propietarias de Apple.
+
+## Licencia
+
+[MIT](LICENSE) — Copyright (c) 2026 Sebastian Ramirez y contribuidores de Kubo.
+Las contribuciones son bienvenidas y se revisan según GOVERNANCE.md.

@@ -1,0 +1,139 @@
+# Estado actual — ampliación de instalaciones existentes
+
+2026-11-28: raíz consolidada, MIT confirmada y archivos ocultos Git/CI restaurados.
+La auditoría de alcance actual está en FUNCTIONAL_AUDIT.md. Las secciones históricas
+posteriores describen etapas anteriores y no deben leerse como el estado actual.
+
+Verificado en este Mac con el ejecutable real: Node/NVM 22.23.2, Apache/XAMPP
+2.4.56, PHP/XAMPP 8.2.4, MariaDB/XAMPP 10.4.28 y PostgreSQL/instalador 18.6.
+PostgreSQL acepta conexiones en 127.0.0.1:5432. No se leyeron datos ni credenciales.
+La exportación de prueba se guarda fuera del repo en /tmp y no se publica.
+
+Pasaron 10 pruebas frontend/release, 16 pruebas Rust y 3 smoke Chrome.
+Lint, build y Clippy pasan. La regresión Rosetta se reprodujo antes de ampliar
+el timeout XAMPP/macOS a 12 segundos; las sondas se ejecutan en paralelo.
+La UI nativa actual y la ejecución de CI remota se registrarán al verificarse.
+
+---
+
+# Evidencia de la primera entrega
+
+El registro inicial que sigue se conserva como evidencia histórica; las ampliaciones
+de marca, repositorio y distribución se detallan al final.
+
+Fecha: 2026-11-28, America/Bogota. Host: macOS 26.4.1 ARM64.
+Node 22.23.2, npm 10.9.8, Rust/Cargo 1.100.1, Tauri 2.13.0.
+
+## Documentación y diseños
+Leídos AGENTS.md, README.md, skills-lock.json de la carpeta padre y todos los
+documentos iniciales de docs/. PNG inspeccionado y HTML original renderizado en
+Chrome: ocho secciones y cinco tarjetas de servicios simulados. Sólo hay un PNG.
+El código nuevo usa Kubo; los originales HTML/PNG permanecen intactos.
+
+## Frontend
+- `npm install ... --save-exact`: dependencias locales, lockfile generado;
+  auditoría de instalación sin vulnerabilidades.
+- `npm test`: 7 pruebas pasan. Cubren carga sin muestras, error/reintento,
+  eliminación de datos obsoletos, búsqueda vacía, navegación y semántica de puertos.
+- `npm run lint`: pasa, cero warnings.
+- `npm run build`: pasa (TypeScript + Vite). JS 239.19 kB, gzip 75.40 kB;
+  CSS 9.58 kB, gzip 2.87 kB en la ejecución registrada.
+- `KUBO_CHROME_CHANNEL=chrome npm run test:e2e`: 3 smoke pasan en Chrome real:
+  navegación/búsqueda, ausencia de datos de escritorio en web, viewport 720 y 1280
+  sin desbordamiento horizontal. Cero errores de página en el flujo de navegación.
+- `npm audit --omit=dev`: cero vulnerabilidades conocidas en la ejecución registrada.
+
+Las capturas web se generan en `test-results/`, ignorado por Git. Se inspeccionaron
+el original renderizado y la pantalla nueva a 1280 px. No son evidencia de Linux.
+
+## Núcleo y aplicación macOS
+Rustup se instaló con autorización explícita del usuario, sin sudo y con
+`--no-modify-path --profile minimal`. Binario oficial de static.rust-lang.org
+verificado contra su SHA-256 antes de ejecutarse. Rustfmt y Clippy instalados
+como componentes de ese toolchain. No se modificaron perfiles de shell.
+
+- `cargo fmt --manifest-path src-tauri/Cargo.toml`: aplicado.
+- `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`:
+  pasa tras quitar cuatro clones innecesarios de fixtures en las pruebas.
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml`: 8 pruebas pasan.
+  Incluyen sockets loopback reales, cierre de puerto, ejecutabilidad sin ejecutar
+  el archivo, directorios, rutas relativas y ausencia de afirmaciones de versión/salud.
+- `npm run desktop:build -- --debug --ci`: ejecutable nativo generado.
+- `npm run tauri -- build --debug --bundles app --ci`: bundle macOS debug generado,
+  29.63 MiB, en `src-tauri/target/debug/bundle/macos/Kubo.app`.
+- `npm run tauri -- info`: detecta toolchain, Xcode y dependencias correctamente.
+
+Smoke por UI nativa usando Computer Use sobre Kubo.app, servido desde
+`tauri://localhost/`, sin servidor Vite:
+- La ventana muestra siete herramientas; Apache, Node.js y Python detectados.
+- Puerto 5432 abierto y ejecutable PostgreSQL no encontrado en rutas revisadas;
+  la UI conserva «Estado del servicio desconocido» y explica el límite.
+- Detalle desplegable, búsqueda ⌘K por `node`, Escape, navegación a Catálogo y
+  regreso al inicio comprobados mediante el árbol de accesibilidad.
+- Actualizar diagnóstico funciona: hora visible actualizada de 09:39 a 09:40.
+- Iniciar todo/Detener todo permanecen deshabilitados; no se operaron procesos externos.
+
+## Problemas encontrados y resueltos
+- Playwright no tenía Chromium descargado: se usó Chrome instalado sin instalar otro navegador.
+- Encabezado duplicado en pantalla futura: se retiró la repetición y pasó la prueba.
+- Lint de React señaló el patrón de carga en efecto: se simplificó a un ciclo de
+  Promise con cancelación de resultados tardíos; pruebas y lint pasan.
+- Rustup requiere llamarse `rustup-init`: se corrigió el nombre antes de instalar.
+- Una invocación npm sin separador consumió flags de empaquetado: la invocación
+  documentada usa `npm run tauri -- build ...` y produjo el bundle correcto.
+- Computer Use no reconoce un ejecutable sin bundle: se generó y abrió Kubo.app.
+  Una captura de navegación dio error ScreenCaptureKit; el árbol posterior confirmó
+  que la navegación sí se completó. No se eludieron permisos.
+
+## Pendiente y límites
+- CI macOS/Ubuntu está escrita, sin remoto ni ejecución en GitHub. Linux, Intel,
+  otras distros/arquitecturas y mínimos de SO no están certificados.
+- Bundle debug local, sin firma de distribución/notarización, DMG/DEB/RPM/AppImage.
+- R01 parcial: versiones, identidad del proceso y salud requieren una fase posterior.
+  No se etiqueta «detenido» por una conexión rechazada ni «activo» por un puerto abierto.
+- No hay instalación, control de procesos, proyectos persistentes, dominios, cliente
+  de bases de datos o backups reales todavía. Las pantallas futuras lo explican.
+- Tema claro/sistema, revisión completa con lector de pantalla y ampliación de texto
+  siguen pendientes. Contraste base calculado sobre #292c31: texto 12.10:1,
+  secundario 7.08:1, acento 7.06:1, advertencia 8.63:1; no equivale a auditoría WCAG completa.
+- Licencia MIT pendiente de titular y texto final. No hay publicación ni remoto.
+
+La fundación y el smoke nativo macOS están verificados. La aceptación
+multiplataforma de la fase 1 permanece abierta hasta ejecutar el smoke Linux.
+
+## Ampliación: marca, comunidad y distribución
+- Integrados los siete PNG proporcionados después de la revisión inicial. Los
+  originales se copiaron con SHA-256 idéntico; fuentes y mapeo en assets/brand/.
+- Marca real en sidebar/footer, favicon SVG/ICO/PNG, apple-touch-icon, ICNS y PNG
+  nativos. No se generó una nueva identidad. Sharp sólo convierte y escala.
+- Alpha alineada en 0.1.0-alpha.1 en manifiestos npm, Rust y Tauri.
+- Tests frontend (7), smoke Chrome (3), build, lint, tests Rust (8), fmt y Clippy
+  repetidos tras integrar la marca: pasan. Smoke web incluye imagen y favicon cargados.
+- Build release ARM64 compilado y abierto como app macOS; logo real, tema oscuro
+  de ventana y diagnóstico IPC observados desde tauri://localhost/.
+- Se prepararon CI macOS ARM64/Intel y Linux, smoke WebView Linux y workflow de
+  instaladores con checksums y borrador de release. No confundir preparación con ejecución.
+- Repositorio remoto agregado: https://github.com/Sramirei/Kubo. Historial main
+  preservado; no se reemplazó ni se hizo force-push.
+- API verificó squash sin auto-merge, eliminación de ramas integradas, token CI de
+  lectura sin aprobación de PR, aprobación de workflows externos y reporte privado
+  de vulnerabilidades habilitado. Protección de main: ver REPOSITORY_SETUP.md.
+- El empaquetado local DMG intentó embellecer Finder por AppleScript y quedó
+  esperando. Se canceló esa operación propia y se reintentó con CI=true, que omite
+  la decoración de Finder según Tauri. No se otorgaron permisos de Automatización.
+
+Los resultados remotos y de instaladores se incorporarán después de verificar
+las ejecuciones; licencia/publicación siguen supeditadas a la confirmación solicitada.
+
+### Instalador local y prueba de selección de artefactos
+`CI=true npm run tauri -- build --ci` generó Kubo.app release ARM64 (11.40 MiB) y
+Kubo_0.1.0-alpha.1_aarch64.dmg (5.42 MiB). `hdiutil verify` validó el checksum del
+DMG; `lipo -archs` confirmó arm64 y Info.plist referencia icon.icns.
+El icono Apple Touch se comprobó como RGB de 180 px sin canal alfa.
+La recolección inicial encontró una imagen temporal rw.* de un intento interrumpido.
+Se añadió una prueba que reprodujo el fallo; el recolector ahora usa sólo carpetas
+finales de formato y elimina salidas generadas obsoletas. Suite actual: 8 pruebas
+frontend/release y 8 Rust, más 3 smoke web (19 automatizadas en total).
+`node scripts/collect-installers.mjs` conserva un único DMG válido para este host.
+Los hashes de descarga están en dist-release/, ignorado por Git. No se ha copiado
+Kubo a /Applications ni se ha publicado una release.

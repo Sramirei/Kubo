@@ -1,0 +1,22 @@
+{
+  "name": "Kubo",
+  "short_name": "Kubo",
+  "lang": "es",
+  "display": "browser",
+  "start_url": "/",
+  "description": "Vista de desarrollo de Kubo. El diagnóstico requiere la aplicación de escritorio.",
+  "theme_color": "#202226",
+  "background_color": "#202226",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

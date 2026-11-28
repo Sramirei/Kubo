@@ -1,0 +1,19 @@
+# Changelog
+
+## 0.1.0-alpha.1 — 2026-11-28
+- Fundaciones Tauri 2/Rust y React/TypeScript.
+- Diagnóstico local de ejecutables y puertos; sin control de procesos externos.
+- Interfaz minimalista oscura con marca suministrada por el proyecto.
+- Pruebas frontend/Rust, smoke web, CI macOS/Linux y smoke nativo Linux.
+- Preparación de instaladores en borradores de release, con SHA-256.
+- Documentación de producto, arquitectura, instalación, contribuciones y gobernanza.
+
+El alcance real y la evidencia están en docs/VALIDATION.md; esta entrada no
+certifica por sí sola que un workflow o una instalación hayan pasado.
+
+### Validación de instalaciones existentes
+- Raíz del proyecto consolidada; metadatos ocultos de Git/CI restaurados.
+- Licencia MIT confirmada; revisión inicial a cargo de @Sramirei.
+- Detección de XAMPP, PostgreSQL del instalador/Postgres.app, NVM y otros proveedores.
+- Versiones reales mediante sondas acotadas; readiness PostgreSQL sin credenciales.
+- Proveedor y rutas alternativas en UI, deduplicación de enlaces y contador de runtimes corregido.

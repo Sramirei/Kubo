@@ -1,0 +1,2 @@
+# Referencias visuales originales
+`stackdock.html`: prototipo navegable con datos simulados, no instala ni opera servicios reales. Abrir localmente en navegador. El paquete recibido contiene una imagen: `Panel StackDock en modo oscuro.png`. Los textos anteriores mencionaban dos, pero la segunda no está incluida. La referencia disponible y el HTML se revisaron antes de implementar la estética minimalista oscura. StackDock es el nombre histórico; Kubo es el nombre actual solicitado. El HTML y el PNG permanecen intactos.

@@ -1,0 +1,9 @@
+name: Proponer una mejora
+description: Qué necesitas hacer y por qué.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema y propuesta
+    validations:
+      required: true
