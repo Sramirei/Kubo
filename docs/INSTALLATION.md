@@ -7,9 +7,9 @@ verificar descargas o instalar desde gestores del SO.
 
 ## Estado de la primera alpha
 
-v0.1.0-alpha.1 tiene DMG ARM64/Intel, DEB, RPM y AppImage en un borrador
-verificado. Lo revisa el mantenedor antes de hacerlo público; ver
-[evidencia y hashes](evidence/release-v0.1.0-alpha.1.json).
+[v0.1.0-alpha.1](https://github.com/Sramirei/Kubo/releases/tag/v0.1.0-alpha.1)
+está publicada como versión preliminar con DMG ARM64/Intel, DEB, RPM y AppImage.
+Ver [evidencia y hashes](evidence/release-v0.1.0-alpha.1.json).
 
 ## Descargar
 Revisa [Releases](https://github.com/Sramirei/Kubo/releases) y elige tu plataforma.

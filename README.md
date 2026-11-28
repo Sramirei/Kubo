@@ -46,9 +46,9 @@ Los instaladores se preparan como borradores y se publican después de revisión
 Consulta [Releases](https://github.com/Sramirei/Kubo/releases) y la
 [guía de instalación](docs/INSTALLATION.md). Objetivos de la primera matriz:
 DMG para macOS Apple Silicon/Intel y DEB/RPM/AppImage para Linux x86_64.
-La primera alpha `v0.1.0-alpha.1` ya tiene cinco instaladores y checksums en
-borrador. Un borrador no es una descarga pública. Las alphas iniciales pueden no estar
-firmadas/notarizadas; revisa sus notas y los checksums antes de instalar.
+La primera alpha [v0.1.0-alpha.1](https://github.com/Sramirei/Kubo/releases/tag/v0.1.0-alpha.1)
+ya está publicada con cinco instaladores y checksums. Los paquetes macOS no tienen
+firma Developer ID ni notarización; revisa las notas y los checksums antes de instalar.
 
 ## Desarrollar
 

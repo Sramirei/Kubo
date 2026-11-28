@@ -1,8 +1,8 @@
 {
   "version": "v0.1.0-alpha.1",
-  "status": "draft/prerelease",
+  "status": "published/prerelease",
   "commit": "b541bcfa818803c658e2d237ed32740754cc3a6a",
-  "url": "https://github.com/Sramirei/Kubo/releases/tag/untagged-5fe8170184e7d9da58eb",
+  "url": "https://github.com/Sramirei/Kubo/releases/tag/v0.1.0-alpha.1",
   "workflow": "https://github.com/Sramirei/Kubo/actions/runs/46185138948",
   "assets": [
     {
@@ -36,5 +36,6 @@
       "digest": "sha256:ac3fa346111c61ceeba282564783518f98bd94380a8b4203cae6473bf43c47fa"
     }
   ],
-  "verification": "Release asset SHA-256 digests independently compared with SHA256SUMS; CI also checked file contents before upload."
+  "verification": "Release asset SHA-256 digests independently compared with SHA256SUMS; CI also checked file contents before upload.",
+  "published_at": "2026-11-28T23:02:57Z"
 }

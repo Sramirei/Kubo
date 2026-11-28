@@ -53,9 +53,10 @@ revisores después, ver GOVERNANCE.md.
 - CI completa: https://github.com/Sramirei/Kubo/actions/runs/46185138130
 - Preparación de instaladores: https://github.com/Sramirei/Kubo/actions/runs/46185138948
 - Ambos runs finalizaron correctamente para el código b541bcf.
-- Cinco instaladores y SHA256SUMS están en el borrador v0.1.0-alpha.1.
+- Cinco instaladores y SHA256SUMS están publicados en v0.1.0-alpha.1 (prerelease).
 - Digests y referencia del borrador: docs/evidence/release-v0.1.0-alpha.1.json.
-- Publicación del borrador: decisión manual del mantenedor tras revisar las notas.
+- Publicación solicitada por el propietario y realizada el 28 de noviembre de 2026.
+- Descarga pública: https://github.com/Sramirei/Kubo/releases/tag/v0.1.0-alpha.1.
 
 La documentación posterior puede avanzar respecto al commit del release. No
 reutilizar una versión para publicar binarios de otro commit.

@@ -27,7 +27,9 @@ native-macos-intel y native-linux-x64. En macOS se verifica compilación/tests;
 el smoke UI manual corresponde a este Mac ARM64 y el automatizado a Ubuntu.
 Prepare installers, run 46185138948, también finalizó correctamente. Generó
 DMG ARM64, DMG Intel, DEB, RPM y AppImage Linux x86_64, más SHA256SUMS.txt.
-El release v0.1.0-alpha.1 permanece draft/prerelease, con commit b541bcf.
+El release v0.1.0-alpha.1 se publicó como prerelease el 28 de noviembre de 2026,
+con commit b541bcf, por solicitud del propietario.
+Descarga pública: https://github.com/Sramirei/Kubo/releases/tag/v0.1.0-alpha.1.
 La CI verificó los archivos antes de subirlos; una verificación adicional comparó
 los cinco digests SHA-256 de la API de release con el manifiesto adjunto, y el hash
 del propio manifiesto. Todos coinciden. Ver [inventario](evidence/release-v0.1.0-alpha.1.json).
