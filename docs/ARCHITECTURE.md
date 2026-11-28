@@ -3,6 +3,8 @@ Estado 2026-11-28: la base de escritorio se concreta en
 [ADR 0001](adr/0001-desktop-foundation.md). Tauri/React/Rust están implementados;
 los módulos adicionales de este documento siguen siendo propuestas. El primer IPC
 es `inspect_environment`, de solo lectura, permitido únicamente a la ventana local.
+La detección de proveedores, versiones y disponibilidad se concreta en
+[ADR 0002](adr/0002-existing-installations.md): sondas sin shell, acotadas y con timeout.
 
 ## Capas
 React/TypeScript (UI) → IPC Tauri con comandos tipados → núcleo Rust → adaptadores de plataforma y proveedores de servicios. La UI no ejecuta shell ni accede directamente a secretos. No se necesita un backend remoto.

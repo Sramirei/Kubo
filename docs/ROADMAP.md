@@ -11,3 +11,7 @@ parte del diagnóstico inicial. CI configurada no equivale a Linux validado.
 6. Distribución: instaladores, licencias, firma, pruebas por SO, documentación pública y release.
 
 Cada fase exige aceptación verificable, tests y registro de limitaciones. El orden es recomendado, no compromiso de fechas. Mantener funcionalidades pendientes explícitas.
+
+La integración siguiente se concreta en [plan de fase 2](PHASE_2_PLAN.md): empezar
+por un proceso propio con Node existente y mantener separadas las instalaciones
+y bases de datos externas del usuario.

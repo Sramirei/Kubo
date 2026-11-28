@@ -17,7 +17,25 @@ detectadas, versiones y proveedores correctos, tres runtimes y alternativas NVM.
 Se recorrieron las ocho secciones y se verificó MIT en Configuración. La primera
 sonda PostgreSQL de un segundo no respondió; actualizar confirmó accepting. Se
 amplió readiness a tres segundos con timeout de proceso de cinco segundos.
-La CI remota ya inició; resultados definitivos se registrarán al terminar.
+La CI b541bcf verificó Ubuntu 22.04 x86_64 con WebView real, diagnóstico IPC,
+búsqueda de Node y marca. Tras habilitar TAURI_WEBVIEW_AUTOMATION sólo para el
+driver, el smoke pasó. Fuente: run 46185138130, job native-linux-x64.
+Captura preservada: [Linux nativo](evidence/native-linux-b541bcf.png). El runner
+tenía Node 22.23.5; el Mac del usuario tiene 22.23.2. Son evidencias distintas.
+La matriz completa del run 46185138130 pasó: web-checks, native-macos-arm64,
+native-macos-intel y native-linux-x64. En macOS se verifica compilación/tests;
+el smoke UI manual corresponde a este Mac ARM64 y el automatizado a Ubuntu.
+Prepare installers, run 46185138948, también finalizó correctamente. Generó
+DMG ARM64, DMG Intel, DEB, RPM y AppImage Linux x86_64, más SHA256SUMS.txt.
+El release v0.1.0-alpha.1 permanece draft/prerelease, con commit b541bcf.
+La CI verificó los archivos antes de subirlos; una verificación adicional comparó
+los cinco digests SHA-256 de la API de release con el manifiesto adjunto, y el hash
+del propio manifiesto. Todos coinciden. Ver [inventario](evidence/release-v0.1.0-alpha.1.json).
+No equivale a instalación física en todas las distros o todos los macOS. Los
+paquetes macOS no tienen Developer ID/notarización. El DMG local actualizado
+ARM64 también pasó hdiutil verify; su hash difiere del build de CI por metadatos
+de empaquetado, por lo que no se afirma reproducibilidad bit a bit.
+Fuente: https://github.com/Sramirei/Kubo/actions/runs/46185138130
 
 ---
 

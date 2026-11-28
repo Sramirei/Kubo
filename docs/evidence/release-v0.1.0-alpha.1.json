@@ -1,0 +1,40 @@
+{
+  "version": "v0.1.0-alpha.1",
+  "status": "draft/prerelease",
+  "commit": "b541bcfa818803c658e2d237ed32740754cc3a6a",
+  "url": "https://github.com/Sramirei/Kubo/releases/tag/untagged-5fe8170184e7d9da58eb",
+  "workflow": "https://github.com/Sramirei/Kubo/actions/runs/46185138948",
+  "assets": [
+    {
+      "name": "Kubo-0.1.0-alpha.1-1.x86_64.rpm",
+      "size": 3558113,
+      "digest": "sha256:534611b27e624ebbb7a50728db4ca39a8a20d924cd5593596f7a4c483338c3e3"
+    },
+    {
+      "name": "Kubo_0.1.0-alpha.1_aarch64.dmg",
+      "size": 5715884,
+      "digest": "sha256:fb9a54a76f33e4a4bf1272594febe4f14cff35cada043e933e35756c5d8e9c2c"
+    },
+    {
+      "name": "Kubo_0.1.0-alpha.1_amd64.AppImage",
+      "size": 81947128,
+      "digest": "sha256:27f7e659cc24968efb048be25631e4e9f50054584f2828f876097dd46d805adf"
+    },
+    {
+      "name": "Kubo_0.1.0-alpha.1_amd64.deb",
+      "size": 3553498,
+      "digest": "sha256:f6898eaa8f8f0677b51dac697666b95e17aa94cf4de0161e6c9b2754f35a880b"
+    },
+    {
+      "name": "Kubo_0.1.0-alpha.1_x64.dmg",
+      "size": 5791234,
+      "digest": "sha256:59d0a734c1dbe7592c69f9fa992b52342454f00b5606daa2509e0447bee15d3b"
+    },
+    {
+      "name": "SHA256SUMS.txt",
+      "size": 483,
+      "digest": "sha256:ac3fa346111c61ceeba282564783518f98bd94380a8b4203cae6473bf43c47fa"
+    }
+  ],
+  "verification": "Release asset SHA-256 digests independently compared with SHA256SUMS; CI also checked file contents before upload."
+}

@@ -5,6 +5,12 @@ no instala ni inicia servicios. No necesita cuenta, terminal ni Docker para usar
 un paquete que ya esté instalado. Los comandos siguientes son alternativas para
 verificar descargas o instalar desde gestores del SO.
 
+## Estado de la primera alpha
+
+v0.1.0-alpha.1 tiene DMG ARM64/Intel, DEB, RPM y AppImage en un borrador
+verificado. Lo revisa el mantenedor antes de hacerlo público; ver
+[evidencia y hashes](evidence/release-v0.1.0-alpha.1.json).
+
 ## Descargar
 Revisa [Releases](https://github.com/Sramirei/Kubo/releases) y elige tu plataforma.
 Un release en borrador sólo es visible para mantenedores; no significa que ya
