@@ -12,7 +12,12 @@ La exportación de prueba se guarda fuera del repo en /tmp y no se publica.
 Pasaron 10 pruebas frontend/release, 16 pruebas Rust y 3 smoke Chrome.
 Lint, build y Clippy pasan. La regresión Rosetta se reprodujo antes de ampliar
 el timeout XAMPP/macOS a 12 segundos; las sondas se ejecutan en paralelo.
-La UI nativa actual y la ejecución de CI remota se registrarán al verificarse.
+La UI nativa actual se abrió desde la raíz consolidada: seis herramientas
+detectadas, versiones y proveedores correctos, tres runtimes y alternativas NVM.
+Se recorrieron las ocho secciones y se verificó MIT en Configuración. La primera
+sonda PostgreSQL de un segundo no respondió; actualizar confirmó accepting. Se
+amplió readiness a tres segundos con timeout de proceso de cinco segundos.
+La CI remota ya inició; resultados definitivos se registrarán al terminar.
 
 ---
 

@@ -258,8 +258,8 @@ fn postgres_health(
     if let Some(tool) = tools.first() {
         if let Ok(output) = probe::run(
             Path::new(&tool.executable),
-            &["-h", "127.0.0.1", "-p", "5432", "-t", "1"],
-            Duration::from_millis(1500),
+            &["-h", "127.0.0.1", "-p", "5432", "-t", "3"],
+            Duration::from_secs(5),
         ) {
             return match output.code {
                 Some(0) => ("accepting", Some("pg_isready confirma que PostgreSQL acepta conexiones en 127.0.0.1:5432. No identifica la instalación propietaria ni consulta tus datos.")),

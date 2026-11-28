@@ -3,7 +3,9 @@
 El usuario confirmó MIT y @Sramirei como único CODEOWNER inicial el 2026-11-28.
 Después de reubicar archivos faltaban .git, .github y .gitignore en la raíz. Se
 reconstruyeron sin alterar los archivos de usuario; el historial remoto main se
-conservó como base. La carga inicial y las verificaciones remotas siguen en curso.
+conservó como base. La carga inicial autorizada se subió a main como 8ab1746, conservando el commit
+remoto original. CI está en curso; protección estricta se aplicará al cerrar
+bootstrap y verificar los checks, sin habilitar bypass posteriormente.
 El registro histórico de preparación queda a continuación; el estado aplicado se
 actualiza tras consultar GitHub.
 
