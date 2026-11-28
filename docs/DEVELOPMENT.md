@@ -42,6 +42,8 @@ Antes de un PR: `cargo fmt --manifest-path src-tauri/Cargo.toml --check` y
 ## Pruebas nativas
 Linux CI usa tauri-driver, WebKitWebDriver y Xvfb para abrir el WebView real y
 comprobar diagnóstico IPC, búsqueda, marca y controles de solo lectura.
+El script activa TAURI_WEBVIEW_AUTOMATION=true únicamente para el driver y sus
+procesos de prueba; el entorno normal de la app no lo habilita.
 `xvfb-run -a node scripts/native-smoke.mjs` necesita esos drivers y un build debug.
 macOS tiene smoke manual por UI; el driver directo de Tauri no dispone de
 WKWebView driver. No se añade una API de automatización al build de distribución.

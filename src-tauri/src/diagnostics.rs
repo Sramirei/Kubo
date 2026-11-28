@@ -272,19 +272,22 @@ fn postgres_health(
     ("unknown", None)
 }
 
-pub fn inspect() -> EnvironmentReport {
-    let directories = search_directories();
-    let directories = &directories;
-    let services = std::thread::scope(|scope| {
-        let jobs: Vec<_> = SERVICES.iter().map(|definition| scope.spawn(move || {
-        let (binary_status, mut found) = installations(definition.binaries, directories);
-        let mut diagnostic = match binary_status {
-            BinaryStatus::NotFound => Some("No encontrado en las rutas revisadas; puede existir en otra ubicación."),
-            BinaryStatus::Unknown => Some("No se pudieron revisar todas las rutas. Comprueba sus permisos."),
-            BinaryStatus::Detected => None,
-        };
-        if let Some(primary) = found.first_mut() {
-            match probe::run(Path::new(&primary.executable), version_args(definition.id), version_timeout(primary.source, env::consts::OS)) {
+fn inspect_service(
+    definition: &ServiceDefinition,
+    directories: &[discovery::SearchDirectory],
+) -> ServiceReport {
+    let (binary_status, mut found) = installations(definition.binaries, directories);
+    let mut diagnostic = match binary_status {
+        BinaryStatus::NotFound => {
+            Some("No encontrado en las rutas revisadas; puede existir en otra ubicación.")
+        }
+        BinaryStatus::Unknown => {
+            Some("No se pudieron revisar todas las rutas. Comprueba sus permisos.")
+        }
+        BinaryStatus::Detected => None,
+    };
+    if let Some(primary) = found.first_mut() {
+        match probe::run(Path::new(&primary.executable), version_args(definition.id), version_timeout(primary.source, env::consts::OS)) {
                 Ok(output) if output.code == Some(0) => {
                     primary.version = probe::version(definition.id, &output.stdout).or_else(|| probe::version(definition.id, &output.stderr));
                     if primary.version.is_none() { diagnostic = Some("Ejecutable detectado; su respuesta no permitió verificar la versión."); }
@@ -292,19 +295,48 @@ pub fn inspect() -> EnvironmentReport {
                 Err(reason) => diagnostic = Some(reason),
                 _ => diagnostic = Some("La sonda de versión terminó sin éxito. Comprueba arquitectura y dependencias de esa instalación."),
             }
-        }
-        let version = found.first().and_then(|item| item.version.clone());
-        let (health_status, health_detail) = if definition.id == "postgresql" { postgres_health(directories) } else { ("unknown", None) };
-        ServiceReport {
-            id: definition.id,
-            name: if definition.id == "mysql" && version.as_deref().is_some_and(|version| version.contains("MariaDB")) { "MySQL / MariaDB" } else { definition.name },
-            kind: definition.kind, binary_status,
-            executable: found.first().map(|item| item.executable.clone()), version,
-            process_status: "unknown", ownership: "external",
-            port: definition.port, port_status: definition.port.map(probe_port), diagnostic,
-            source: found.first().map(|item| item.source), installations: found, health_status, health_detail,
-        }
-    })).collect();
+    }
+    let version = found.first().and_then(|item| item.version.clone());
+    let (health_status, health_detail) = if definition.id == "postgresql" {
+        postgres_health(directories)
+    } else {
+        ("unknown", None)
+    };
+    ServiceReport {
+        id: definition.id,
+        name: if definition.id == "mysql"
+            && version
+                .as_deref()
+                .is_some_and(|version| version.contains("MariaDB"))
+        {
+            "MySQL / MariaDB"
+        } else {
+            definition.name
+        },
+        kind: definition.kind,
+        binary_status,
+        executable: found.first().map(|item| item.executable.clone()),
+        version,
+        process_status: "unknown",
+        ownership: "external",
+        port: definition.port,
+        port_status: definition.port.map(probe_port),
+        diagnostic,
+        source: found.first().map(|item| item.source),
+        installations: found,
+        health_status,
+        health_detail,
+    }
+}
+
+pub fn inspect() -> EnvironmentReport {
+    let directories = search_directories();
+    let directories = &directories;
+    let services = std::thread::scope(|scope| {
+        let jobs: Vec<_> = SERVICES
+            .iter()
+            .map(|definition| scope.spawn(move || inspect_service(definition, directories)))
+            .collect();
         jobs.into_iter()
             .map(|job| {
                 job.join()

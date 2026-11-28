@@ -4,12 +4,16 @@ import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 import { setTimeout } from 'node:timers/promises';
 
-const driver = spawn('tauri-driver', ['--port', '4444'], { stdio: 'inherit' });
+const driver = spawn('tauri-driver', ['--port', '4444'], {
+  stdio: 'inherit',
+  // Tauri 2 requires this only in the test process for WebKit automation.
+  env: { ...process.env, TAURI_WEBVIEW_AUTOMATION: 'true' },
+});
 const base = 'http://127.0.0.1:4444';
 let session;
 async function request(path, body, method = 'POST') {
   const response = await fetch(`${base}${path}`, { method, headers: { 'Content-Type': 'application/json' },
-    ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(10000) });
+    ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(path === '/session' ? 45000 : 10000) });
   const data = await response.json();
   if (!response.ok || data.value?.error) throw new Error(JSON.stringify(data));
   return data.value;

@@ -68,10 +68,12 @@ pub fn run(path: &Path, args: &[&str], timeout: Duration) -> Result<Output, &'st
         }
     };
     drop(process);
+    let stdout = stdout.join().unwrap_or_default();
+    let stderr = stderr.join().unwrap_or_default();
     let output = Output {
         code: result?,
-        stdout: stdout.join().unwrap_or_default(),
-        stderr: stderr.join().unwrap_or_default(),
+        stdout,
+        stderr,
     };
     Ok(output)
 }
