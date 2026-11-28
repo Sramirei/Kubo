@@ -1,149 +1,159 @@
-# Bases de datos — primera entrega funcional
+# Bases de datos — administrador visual completo
 
-Estado: propuesta pendiente de revisión del propietario. No implementada.
+Estado: alcance ampliado por petición del propietario; diseño propuesto, pendiente
+de revisión visual y técnica. La funcionalidad aún no está implementada.
 
-## Objetivo y alcance
-Convertir la sección Bases de datos del prototipo en un explorador real de bases
-locales, conservando la interfaz minimalista actual. La petición del propietario
-prioriza este módulo sobre la gestión de servicios del plan de fase 2. No se
-cambia Tauri/React/Rust ni se inicia o modifica un servicio externo.
+## Objetivo
+Un administrador integrado en Kubo, comparable en uso a phpMyAdmin y adaptado a
+cada motor soportado: PostgreSQL, MySQL/MariaDB, SQLite y MongoDB. Debe permitir
+explorar datos bien estructurados, editar, ejecutar consultas y administrar objetos,
+conexiones y respaldos. Sustituye la propuesta anterior limitada a lectura; lectura,
+edición y consultas forman parte del producto, no un visor como alcance final.
 
-Primera entrega propuesta: conectar con PostgreSQL, MySQL/MariaDB o un archivo
-SQLite existente; listar tablas, examinar columnas y consultar filas por páginas.
-PostgreSQL está instalado en este Mac; XAMPP proporciona MariaDB, aunque detectar
-un ejecutable no autoriza a iniciarlo ni demuestra que acepte conexiones.
-SQLite no requiere un servidor instalado: se selecciona explícitamente un archivo.
-MongoDB queda para un adaptador posterior.
+El propietario prioriza este módulo sobre el control de servicios. Se conserva
+Tauri/React/TypeScript/Rust, la estética macOS/iOS oscura y el producto gratuito,
+open source y sin cuentas. No se inicia ni reinstala un motor por conectar a él.
 
-## Alternativas y decisión propuesta
-1. Drivers Rust con SQLx (recomendado). Adaptadores para los tres motores, errores
-   tipados, límites y consultas parametrizadas. Añade dependencias de compilación;
-   mantiene las credenciales y las conexiones en el núcleo.
-2. Ejecutables psql/mysql/sqlite3 existentes. Evita parte de las dependencias, pero
-   exige clientes externos y manejo específico de salida, cancelación y errores;
-   no garantiza disponibilidad en los equipos de quienes instalen Kubo.
-3. Cliente SQL completo en una sola entrega. Incluye edición, consultas libres,
-   importación y backups, pero amplía sustancialmente la validación necesaria.
+## Experiencia común
+- Conexiones creadas por el usuario: crear, probar, conectar, editar, desconectar
+  y eliminar el perfil. Detectar un motor no equivale a autenticar una conexión.
+- Árbol de conexiones, bases, esquemas, tablas o colecciones según el motor.
+- Varias pestañas de trabajo conservan su conexión y objeto; un editor nunca
+  ejecuta accidentalmente contra otra conexión al cambiar la selección global.
+- Tabla de datos con encabezados y tipos, columnas redimensionables, ordenación,
+  filtros tipados, búsqueda, paginación y selección de filas/celdas. La búsqueda
+  global de esta sección filtra objetos; no redirige a Inicio.
+- NULL, texto vacío, booleanos, fechas, binarios, JSON y números exactos se
+  representan de forma distinta. Inspector para textos largos y valores anidados.
+- Crear, editar, duplicar y eliminar registros. Edición de celdas y formulario de
+  registro; cambios pendientes visibles, guardar y descartar. Importar/exportar
+  selección, tabla o base según las capacidades reales del adaptador.
+- Estructura: columnas/campos, tipos, valores predeterminados, claves, índices y
+  relaciones. Crear, modificar, renombrar y eliminar objetos con una vista previa
+  del cambio. Pestañas adicionales para vistas, triggers o rutinas cuando existan.
+- Editor SQL para motores relacionales, con pestañas, resaltado, ejecutar selección
+  o script, cancelar, múltiples resultados, errores, duración y filas afectadas.
+- Editor de filtros, proyecciones, ordenación y operaciones documentales para
+  MongoDB; no se presenta un editor SQL como si MongoDB usara ese lenguaje.
+- Historial de consultas opcional y borrable. Nunca guardar resultados o secretos
+  automáticamente en el historial; explicar su ubicación si se habilita.
+- Importación, exportación y respaldos/restauración con formato, destino, progreso,
+  cancelación cuando sea posible y resultado real. Sin límites comerciales o
+  artificiales de cantidad de respaldos; sí sujetos al disco disponible.
+- Roles, permisos, usuarios y mantenimiento cuando el motor y los privilegios de
+  la conexión lo permitan. Mensajes accionables cuando no se tenga permiso.
+- Tooltips en controles, teclado, foco visible, estados vacíos/carga/error y
+  layout compacto. Sin subtítulos decorativos, etiquetas de fase o eslóganes.
 
-El agente propone la alternativa 1 con el alcance incremental anterior. No se
-registra como decisión aprobada hasta la respuesta del propietario.
+## Capacidades por motor
+| Área | PostgreSQL | MySQL / MariaDB | SQLite | MongoDB |
+|---|---|---|---|---|
+| Objetos | Bases, esquemas, tablas y vistas | Bases, tablas y vistas | Archivos, tablas y vistas | Bases, colecciones y vistas compatibles |
+| Datos | Filas y tipos PostgreSQL | Filas y tipos MySQL/MariaDB | Filas y afinidades SQLite | Documentos, BSON y campos anidados |
+| Consultas | SQL y resultados múltiples | SQL y resultados múltiples | SQL y resultados múltiples | Filtros, operaciones y agregaciones |
+| Estructura | Columnas, claves, índices, relaciones | Columnas, claves, índices, relaciones | DDL según versión y restricciones | Índices, validadores y opciones de colección |
+| Programación | Funciones, triggers y rutinas compatibles | Triggers, rutinas y eventos compatibles | Triggers; no usuarios de servidor | Pipelines; no rutinas SQL |
+| Permisos | Roles y privilegios | Usuarios y privilegios | Permisos del archivo; sin roles SQL | Usuarios y roles según despliegue |
+| Transacciones | Según operación y servidor | Según motor de almacenamiento y DDL | Según operación y bloqueo | Según topología y operación |
 
-## Flujo y presentación
-- Lista lateral de conexiones creadas por el usuario, inicialmente vacía. Un motor
-  detectado no crea una conexión autenticada ni filas de ejemplo.
-- Acción «Nueva conexión»: motor, nombre, host local, puerto, base, usuario y
-  contraseña; SQLite usa un selector nativo de archivo existente.
-- «Conectar» verifica credenciales y muestra progreso, éxito o un error accionable.
-- Tras conectar: árbol de tablas con sus esquemas cuando corresponda, pestañas
-  «Datos» y «Estructura», actualizar, desconectar y paginación anterior/siguiente.
-- Datos muestra columnas y valores reales; Estructura muestra nombre, tipo,
-  nulabilidad y clave primaria cuando el motor lo permita.
-- No se muestran pestañas o acciones sin implementación. Tooltips en los controles,
-  nombres accesibles, foco visible, navegación por teclado y estados vacíos claros.
-- La búsqueda de la barra superior filtra tablas en esta sección; no redirige a
-  Inicio ni envía una consulta SQL arbitraria.
+Esta matriz expresa objetivos. Cada función requiere implementación y pruebas del
+adaptador; se mostrará disponible solo cuando funcione con el motor, versión y
+permisos concretos. Redis/Valkey figura en el prototipo histórico, pero requiere
+confirmar un alcance específico de claves/estructuras antes de prometer soporte.
 
-Esquema de organización, usando las superficies y tokens actuales:
+## Edición y operaciones destructivas
+- Las escrituras forman parte del alcance. Puede existir un modo de conexión de
+  solo lectura elegido por el usuario; no se impone a todo el módulo.
+- Las operaciones visuales usan valores parametrizados e identificadores validados
+  y escapados por motor. El editor ejecuta el SQL que el usuario solicita y muestra
+  siempre la conexión/base de destino; no se filtra a SELECT por expresiones regulares.
+- Antes de borrar registros, truncar o eliminar objetos, se muestra el destino,
+  alcance y confirmación adecuada. Operaciones de base completa requieren escribir
+  el nombre del objeto. El SQL libre no se anuncia como seguro por un clasificador
+  superficial; el editor tiene ejecución explícita y advertencia contextual de destino.
+- Ediciones visuales usan clave primaria/identidad y control de concurrencia.
+  Un conflicto no sobrescribe silenciosamente datos que cambiaron fuera de Kubo.
+  Sin identidad inequívoca se permite inspección y SQL explícito, pero no una
+  actualización visual que pueda afectar otra fila por inferencia.
+- Guardar muestra los cambios y el resultado real. Descartar solo deshace cambios
+  todavía no enviados. No prometer rollback de DDL, importaciones o scripts que el
+  motor confirme por separado; distinguir transacciones abiertas de auto-commit.
+- MongoDB conserva ObjectId, fechas, binarios y otros tipos BSON mediante una
+  representación que permita volver a escribirlos sin convertirlos a texto común.
 
-    Bases de datos                       [Nueva conexión]
-    Conexiones / tablas    | Base / tabla       [Actualizar]
-    conexión elegida       | [Datos] [Estructura]
-      esquema.tabla        | tabla de resultados reales
-                           | [Anterior] página N [Siguiente]
+## Conexiones y protección de datos
+- Conexiones locales primero, con datos suministrados explícitamente por el usuario.
+  Abrir un archivo SQLite y crear uno nuevo son acciones distintas del selector nativo.
+- Conexiones remotas forman parte de la evolución del administrador: TLS con
+  validación y, si se incorpora, túnel SSH; no degradar seguridad silenciosamente.
+- Perfiles persistentes sin contraseñas en el archivo de configuración. Secretos en
+  el almacén seguro del SO cuando esté disponible; si no lo está, usar sesión en
+  memoria y avisar que no se guardaron. No usar texto plano como alternativa oculta.
+- No leer credenciales de XAMPP/PostgreSQL ni explorar bases del propietario sin
+  que elija la conexión. No iniciar servicios ni cambiar archivos de configuración
+  del sistema como consecuencia de una operación de cliente.
+- Contraseñas y resultados no se registran en logs, Git, telemetría o mensajes de
+  error. SQLite seleccionado y exportaciones se limitan a rutas elegidas por el usuario.
 
-En ventanas compactas los selectores ocupan la parte superior; la tabla puede
-hacer scroll dentro de su panel sin desbordar toda la aplicación.
+## Rendimiento y ciclo de vida
+- Paginación y virtualización; no cargar bases/tablas completas para dibujar la UI.
+  Evitar conteos completos automáticos; indicar estimaciones como tales.
+- Valores largos se previsualizan con truncado explícito y pueden abrirse completos
+  mediante una acción acotada. Nunca guardar el texto truncado como si fuera el valor
+  original. Importación/exportación usa streaming y progreso para archivos grandes.
+- Resultados transportados con límites de memoria/bytes; permitir continuar o
+  exportar cuando se alcance el límite. No omitir filas al cambiar de página.
+- Consultas con tiempos máximos configurables y cancelación específica por motor.
+  Un socket cerrado no prueba que el servidor haya detenido una consulta.
+- Conexiones, transacciones y operaciones identificadas en Rust. Invalidar
+  respuestas obsoletas al cambiar de objeto o cerrar pestañas. Al cerrar la app,
+  avisar de cambios pendientes/transacciones y liberar los recursos propios.
+- No modificar procesos externos ni prometer impedir cambios de otros clientes.
 
-## Conexiones, permisos y datos
-- Primera entrega limitada a loopback: localhost, 127.0.0.1 y ::1. El adaptador
-  normaliza localhost a loopback y no resuelve hosts arbitrarios. Puertos 1–65535.
-  Conexiones remotas/TLS/SSH se diseñarán aparte, no se degradan silenciosamente.
-- Usuario y contraseña se introducen explícitamente. No se inspeccionan configs,
-  archivos de credenciales, llaveros existentes o bases personales automáticamente.
-- Las conexiones viven durante la sesión. No se persisten perfiles ni secretos en
-  esta entrega. La UI limpia el campo de contraseña tras el intento; Rust conserva
-  únicamente lo necesario para la sesión y nunca serializa opciones ni secretos.
-- Listas de sesiones y operaciones pertenecen al estado administrado por Rust;
-  React recibe identificadores de conexión y objetos de resultado, no contraseñas.
-- SQLite: seleccionar, canonicalizar y comprobar un archivo regular existente;
-  abrir en modo de solo lectura, sin creación ni modificación de esquema.
-- PostgreSQL/MySQL: sesión/transacción de solo lectura para las operaciones de
-  exploración. Solo consultas internas de metadatos y lectura de tablas base;
-  no se ejecutan vistas, funciones elegidas por el usuario ni SQL libre.
-- Los identificadores de esquema/tabla/columna se obtienen de metadatos y se
-  validan contra esa lista antes de componer SQL. Se escapan con las reglas del
-  motor; no se confunden identificadores con parámetros de valores.
-- Los valores de filtros/límites se enlazan como parámetros. No se invoca shell.
+## Arquitectura propuesta
+React/TypeScript → IPC tipado de Tauri → sesiones y adaptadores Rust.
+SQLx es candidato para PostgreSQL, MySQL/MariaDB y SQLite; MongoDB necesita su
+propio driver oficial. El selector de archivos usa Diálogo de Tauri. El almacén
+seguro y la persistencia de perfiles requieren decisiones de implementación propias.
+Se registrará ADR antes de fijar dependencias y contratos. No se instala nada en
+esta fase de diseño.
 
-## Límites y ciclo de vida
-- Máximo cinco conexiones activas y una operación de exploración por conexión.
-- Conexión y consultas con plazo de diez segundos y cierre de conexiones fallidas.
-  Usar límites de ejecución del servidor cuando el motor los ofrezca y cancelación
-  o interrupción específica del driver. Cerrar un socket no demuestra por sí solo
-  que el servidor detuvo una consulta. Timeout invalida el resultado y descarta la
-  sesión; si no se comprueba la detención, la UI y la evidencia explican esa
-  limitación, sin prometer cancelación absoluta.
-- Páginas de 100 filas; pedir una fila adicional determina si existe página siguiente.
-  Orden por clave primaria cuando exista. Sin clave se avisa que el orden puede
-  variar; no se promete una instantánea consistente mientras otro proceso escribe.
-- Celdas limitadas a 4 KiB de presentación y respuesta de hasta 1 MiB, con indicación
-  de truncado. Las consultas limitan el tamaño de las proyecciones antes de traerlas
-  a memoria. La siguiente página continúa desde las filas efectivamente entregadas,
-  no desde un avance fijo de 100 si se alcanzó antes el límite de bytes. Si ni una
-  fila cabe después de limitar celdas, se informa del límite sin saltar registros.
-  No se carga la tabla entera para paginar o contar filas.
-- NULL se distingue de texto vacío; binarios se representan como tales; enteros
-  grandes y decimales no pasan por Number de JavaScript con pérdida de precisión.
-- Desconectar y cerrar Kubo libera conexiones. Cambiar conexión/tabla invalida
-  respuestas anteriores y limpia datos anteriores antes de presentar un error.
-- Errores traducidos a categorías: autenticación, conexión rechazada, timeout,
-  permisos, archivo inválido y sesión expirada. No se devuelve el texto crudo del
-  driver si puede contener credenciales, rutas innecesarias o datos sensibles.
+Cada adaptador declara capacidades, operaciones, tipos y errores. El código común
+no simula funciones de otro motor ni oculta diferencias transaccionales. Los
+respaldos completos pueden necesitar utilidades oficiales compatibles; solo se
+mostrarán como disponibles si su proveedor y formato están verificados.
 
-## Arquitectura y dependencias propuestas
-Se conserva React → IPC Tauri → núcleo Rust. Antes de instalar dependencias se
-registrará ADR 0003 como aprobado y se fijarán versiones compatibles en lockfiles.
-SQLx aporta drivers PostgreSQL, MySQL/MariaDB y SQLite sin requerir las herramientas
-CLI del sistema. El selector de SQLite se abre desde Rust mediante el plugin de
-Diálogo de Tauri; no se expone acceso general al sistema de archivos al frontend.
+## Orden de implementación propuesto
+1. Base de conexiones y espacio de trabajo; vertical PostgreSQL completa para
+   exploración, CRUD visual, estructura y editor SQL con pruebas reales.
+2. MySQL/MariaDB y SQLite con el mismo flujo y sus diferencias verificadas.
+3. MongoDB: documentos, índices, filtros, agregaciones y operaciones BSON.
+4. Respaldos/restauración, administración avanzada y conexiones remotas seguras.
 
-Unidades previstas:
-- src/features/databases/: página, formulario de conexión, árbol, resultados,
-  tipos de IPC, cliente y gestión de estado/pruebas.
-- src-tauri/src/databases/: contratos, registro de sesiones, validación y
-  adaptadores por motor; tests separados de conectividad y representación.
-- src-tauri/src/lib.rs: registro de estado y comandos específicos; permisos IPC
-  limitados a la ventana local, siguiendo la configuración existente.
-- src/App.tsx: sustituir la pantalla pendiente e integrar búsqueda contextual.
-- docs/: ADR, instrucciones, alcance y evidencia de cada motor/plataforma.
+El orden divide el trabajo; no reduce el alcance pedido a solo lectura. PostgreSQL
+se propone primero por la instalación ya detectada en este Mac. No se usará esa
+base para pruebas sin que el propietario introduzca una conexión en la app.
 
-Comandos de dominio: conectar, desconectar, listar tablas, describir tabla y leer
-página. No habrá un comando genérico que ejecute cualquier SQL recibido del IPC.
-Los nombres exactos y DTO se concretan en el plan después de aprobar el alcance.
+## Aceptación y evidencia
+- CRUD, consultas y DDL contra bases aisladas de prueba; verificar cambios en el
+  motor y las filas afectadas, no solo mensajes de éxito de la interfaz.
+- Paginación, filtros, tipos precisos, Unicode, JSON/BSON, NULL, columnas extensas,
+  tablas sin clave primaria y resultados grandes.
+- Claves foráneas, errores de validación, concurrencia, permisos insuficientes,
+  rollback donde exista, auto-commit y errores parciales en scripts/importaciones.
+- Restaurar cada formato exportado o respaldado en una base de prueba aislada y
+  comprobar el resultado; no limitarse a verificar que el archivo existe.
+- Ausencia de secretos en perfiles/logs, cancelación real por motor y limpieza al
+  cerrar. Pruebas de teclado, foco, tooltips y layout en distintos tamaños.
+- macOS y Linux: tests, lint, build, pruebas de integración y smoke nativo.
+  Fixtures solo en tests; mockups con datos ilustrativos, nunca evidencia de ejecución.
 
-## Verificación y aceptación
-- SQLite temporal creado para las pruebas: conexión, esquema, paginación, NULL,
-  texto Unicode, identificadores con comillas y contenido grande. El hash del archivo
-  de prueba permanece igual después de la exploración.
-- PostgreSQL y MariaDB aislados para integración en CI: autenticación fallida,
-  permisos insuficientes, lectura real y ausencia de escrituras. Docker puede ser
-  una herramienta de CI; nunca un requisito del usuario final.
-- Validación de host, puertos y archivo; timeout real por motor, límites, tipos y
-  desconexión. Prueba de paginación truncada por bytes sin omitir filas y caso en
-  que una fila no cabe en el presupuesto.
-- UI: estados vacíos, error/reintento, formulario accesible, navegación, resultados
-  obsoletos, paginación y teclado. Fixtures solamente en pruebas.
-- Smoke de Tauri en Linux y prueba de la app en este Mac. Las bases del propietario
-  solo se usan si él elige una conexión e introduce sus credenciales en la app.
-- Tests/lint/build frontend y tests/fmt/clippy Rust. Si un motor o plataforma no
-  puede verificarse, se documenta como pendiente, sin sustituir datos por ejemplos.
+## Mockup
+[Mockup v1](../../mockups/kubo-databases-editor-v1.png): propuesta visual de la vista de datos con árbol de conexiones,
+editor tabular, cambios pendientes y herramientas de administración. El mockup
+no representa bases reales del propietario ni funcionalidad ya implementada.
 
-## Entregas posteriores
-Editor SQL con cancelación y resultados acotados; persistencia de perfiles y
-secretos en el almacén seguro del SO; edición con confirmación; crear/eliminar
-bases; exportar/restaurar respaldos; MongoDB y conexiones remotas seguras.
-
-## Referencias técnicas
+## Referencias
+- Prototipo original: docs/mockups/stackdock.html.
 - SQLx: https://docs.rs/sqlx/latest/sqlx/
-- Parámetros: https://docs.rs/sqlx/latest/sqlx/fn.query.html
 - Diálogo de Tauri: https://v2.tauri.app/plugin/dialog/
