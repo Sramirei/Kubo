@@ -1,0 +1,28 @@
+.domain-workspace { display: grid; gap: 16px; }
+.domain-list { display: grid; }
+.domain-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px 0; border-top: 1px solid var(--border); }
+.domain-row:first-child { border-top: 0; padding-top: 0; }
+.domain-info { min-width: 0; display: grid; gap: 8px; }
+.domain-path { font-size: 12px; overflow-wrap: anywhere; }
+.domain-meta, .domain-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.domain-meta { color: var(--muted); font-size: 11px; }
+.domain-actions { flex-shrink: 0; font-size: 12px; }
+.domain-info a { color: var(--accent); overflow-wrap: anywhere; font-size: 12px; }
+.domain-note { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 14px; font-size: 12px; }
+.domain-error { color: #f3b3b3; background: #be525210; border: 1px solid #be525240; padding: 10px; border-radius: 8px; overflow-wrap: anywhere; font-size: 12px; }
+.domain-dialog { color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 24px; width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 40px); overflow: auto; }
+.domain-dialog::backdrop { background: #0009; }
+.domain-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; }
+.domain-dialog h3 { margin-top: 18px; }
+.domain-dialog pre { padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; background: #0003; border-radius: 8px; font-size: 11px; max-height: 45vh; overflow: auto; }
+.domain-form { display: grid; gap: 16px; }
+.domain-form label { display: grid; gap: 8px; font-size: 12px; color: var(--muted); }
+.domain-form input, .domain-form select { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
+.domain-form select:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.domain-form p { font-size: 12px; }
+.domain-path-field { display: flex; gap: 8px; }
+.domain-path-field input { flex: 1; }
+.domain-fields { display: grid; grid-template-columns: 100px 1fr; gap: 16px; }
+.domain-form-actions { margin-top: 20px; display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 1100px) { .domain-row { align-items: flex-start; flex-direction: column; gap: 12px; } }
+@media (max-width: 550px) { .domain-fields { grid-template-columns: 1fr; } .domain-dialog { padding: 18px; } .domain-actions { gap: 5px; } }

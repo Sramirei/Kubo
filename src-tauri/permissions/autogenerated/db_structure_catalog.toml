@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-db-structure-catalog"
+description = "Enables the db_structure_catalog command without any pre-configured scope."
+commands.allow = ["db_structure_catalog"]
+
+[[permission]]
+identifier = "deny-db-structure-catalog"
+description = "Denies the db_structure_catalog command without any pre-configured scope."
+commands.deny = ["db_structure_catalog"]

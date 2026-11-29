@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-domain-pick-project"
+description = "Enables the domain_pick_project command without any pre-configured scope."
+commands.allow = ["domain_pick_project"]
+
+[[permission]]
+identifier = "deny-domain-pick-project"
+description = "Denies the domain_pick_project command without any pre-configured scope."
+commands.deny = ["domain_pick_project"]

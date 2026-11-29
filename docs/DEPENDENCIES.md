@@ -39,3 +39,12 @@ de distribución; no se redistribuyen Node, XAMPP o PostgreSQL del usuario.
 - bytes: bloques de COPY, MIT. Son bibliotecas libres, sin servicios externos.
 Se conservan perfiles dev/test compactos y no se instalan paquetes del sistema
 para trabajar en esta entrega.
+
+## Credenciales seguras
+- keyring 3.6.3 (MIT/Apache-2.0), dependencias por plataforma: apple-native para
+  Keychain de macOS; async-secret-service, Tokio y crypto-rust para Secret Service
+  en Linux. Backends explícitos, sin fallback de producción en memoria. No se usa
+  el kernel keyring efímero como sustituto del almacén persistente. Ver ADR 0006.
+- Se necesita un servicio de secretos desbloqueado en el escritorio Linux, como
+  GNOME Keyring. No se instala en el equipo del usuario ni se guarda texto plano
+  cuando falta. CI prepara un servicio aislado para probar la integración.

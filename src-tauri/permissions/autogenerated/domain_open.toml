@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-domain-open"
+description = "Enables the domain_open command without any pre-configured scope."
+commands.allow = ["domain_open"]
+
+[[permission]]
+identifier = "deny-domain-open"
+description = "Denies the domain_open command without any pre-configured scope."
+commands.deny = ["domain_open"]

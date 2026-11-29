@@ -1,0 +1,293 @@
+use super::*;
+fn manager() -> (tempfile::TempDir, DomainManager) {
+    let temp = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(temp.path()).unwrap().join("kubo");
+    let manager = DomainManager::new(root).unwrap();
+    (temp, manager)
+}
+fn project(temp: &tempfile::TempDir) -> String {
+    let p = temp.path().join("project/public");
+    fs::create_dir_all(&p).unwrap();
+    fs::write(p.join("index.php"), "<?php echo 'REAL-PHP-' . (6*7);").unwrap();
+    fs::canonicalize(p.parent().unwrap())
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .into()
+}
+fn available() -> Option<DomainProvider> {
+    providers().into_iter().find(|p| p.available)
+}
+fn input(path: String, id: String, port: u16) -> DomainInput {
+    DomainInput {
+        domain: "kubo-smoke.localhost".into(),
+        project_path: path,
+        provider_id: id,
+        port,
+    }
+}
+#[test]
+fn validates_names_ports_and_injection() {
+    assert_eq!(
+        validate_domain(" My-App.Localhost ").unwrap(),
+        "my-app.localhost"
+    );
+    for name in [
+        "localhost",
+        "app.local",
+        "app.com",
+        "app.test:80",
+        "http://app.test",
+        "*.app.test",
+        "-bad.test",
+        "bad-.test",
+        "app..test",
+        "app.test\nInclude bad",
+        "a_b.test",
+        "á.test",
+    ] {
+        assert!(validate_domain(name).is_err(), "{name}");
+    }
+    for path in [
+        "/tmp/evil\nInclude foo",
+        "/tmp/${ENV}",
+        "/tmp/\"quoted",
+        "/tmp/pipe|cmd",
+        "relative",
+    ] {
+        assert!(safe_path(Path::new(path)).is_err());
+    }
+    let (_temp, m) = manager();
+    assert!(m
+        .create(input("/missing".into(), "unknown".into(), 8080))
+        .is_err());
+    assert!(m
+        .create(input("/missing".into(), "xampp-macos".into(), 80))
+        .is_err());
+}
+#[test]
+fn public_root_and_missing_index() {
+    let temp = tempfile::tempdir().unwrap();
+    assert!(document_root(temp.path().to_str().unwrap()).is_err());
+    let project = project(&temp);
+    assert_eq!(
+        document_root(&project).unwrap().1,
+        format!("{project}/public")
+    );
+    fs::remove_file(Path::new(&project).join("public/index.php")).unwrap();
+    fs::write(Path::new(&project).join("artisan"), "").unwrap();
+    fs::write(Path::new(&project).join("index.php"), "").unwrap();
+    assert!(document_root(&project).is_err());
+}
+#[test]
+#[cfg(unix)]
+fn rejects_public_escape_and_owned_symlinks() {
+    use std::os::unix::fs::symlink;
+    let temp = tempfile::tempdir().unwrap();
+    let external = tempfile::tempdir().unwrap();
+    fs::write(external.path().join("index.php"), "<?php").unwrap();
+    symlink(external.path(), temp.path().join("public")).unwrap();
+    assert!(document_root(temp.path().to_str().unwrap()).is_err());
+    let (_temp, m) = manager();
+    symlink(
+        external.path().join("index.php"),
+        m.root.join("domains.json"),
+    )
+    .unwrap();
+    assert!(DomainManager::new(m.root.clone()).is_err());
+}
+#[test]
+fn persistence_does_not_recover_pid_ownership() {
+    let (_temp, m) = manager();
+    let Some(p) = available() else {
+        return;
+    };
+    let path = project(&_temp);
+    let c = m.create(input(path.clone(), p.id.clone(), 18083)).unwrap();
+    assert_eq!(c.state, "stopped");
+    assert_eq!(c.config.document_root, format!("{path}/public"));
+    assert!(m.create(input(path.clone(), p.id.clone(), 18084)).is_err());
+    let reloaded = DomainManager::new(m.root.clone()).unwrap();
+    assert_eq!(reloaded.list().unwrap()[0].state, "stopped");
+    let plan = reloaded.resolution_plan(&c.config.domain).unwrap();
+    assert!(!plan.applied);
+    assert!(!plan.requires_privilege);
+    reloaded.remove(&c.config.domain).unwrap();
+    assert!(Path::new(&path).join("public/index.php").is_file());
+}
+#[test]
+fn health_requires_status_and_executed_php_body() {
+    for (response, expected) in [
+        ("HTTP/1.1 200 OK\r\n\r\n<?php echo 'TOKEN';", false),
+        ("HTTP/1.1 500 Error\r\n\r\nTOKEN", false),
+        ("HTTP/1.1 200 OK\r\n\r\nTOKEN", true),
+    ] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let worker = std::thread::spawn(move || {
+            let (mut conn, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            let mut byte = [0; 1];
+            while !request.ends_with(b"\r\n\r\n") {
+                conn.read_exact(&mut byte).unwrap();
+                request.push(byte[0]);
+            }
+            assert!(String::from_utf8_lossy(&request).contains("Host: health.localhost:"));
+            conn.write_all(response.as_bytes()).unwrap();
+        });
+        let c = DomainConfig {
+            domain: "health.localhost".into(),
+            project_path: "/tmp".into(),
+            document_root: "/tmp".into(),
+            port,
+            provider_id: "unused".into(),
+        };
+        assert_eq!(health_check(&c, "TOKEN"), expected);
+        worker.join().unwrap();
+    }
+}
+#[test]
+#[ignore = "Starts only an owned Apache/mod_php against a temporary project. Run explicitly on a compatible installation."]
+fn real_apache_php_lifecycle() {
+    let (temp, m) = manager();
+    let p = available().expect("Apache/mod_php installation required");
+    let project = project(&temp);
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let c = m.create(input(project.clone(), p.id, port)).unwrap();
+    let started = m.start(&c.config.domain).unwrap();
+    assert_eq!(started.state, "php_ready", "{:?}", started.error);
+    let mut conn = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    conn.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    write!(
+        conn,
+        "GET / HTTP/1.0\r\nHost: {}:{}\r\n\r\n",
+        c.config.domain, port
+    )
+    .unwrap();
+    let mut body = String::new();
+    conn.read_to_string(&mut body).unwrap();
+    assert!(body.contains("REAL-PHP-42"), "{body}");
+    assert!(!body.contains("<?php"));
+    assert!(m.remove(&c.config.domain).is_err());
+    assert_eq!(m.list().unwrap()[0].state, "php_ready");
+    let log = m.logs(&c.config.domain).unwrap();
+    assert!(log.len() <= LOG_LIMIT + 4);
+    m.stop(&c.config.domain).unwrap();
+    assert!(TcpListener::bind(("127.0.0.1", port)).is_ok());
+    // Occupied external port is detected without taking ownership or stopping it.
+    let external = TcpListener::bind(("127.0.0.1", port)).unwrap();
+    assert_eq!(m.start(&c.config.domain).unwrap().state, "error");
+    m.stop(&c.config.domain).unwrap();
+    assert!(external.local_addr().is_ok());
+    drop(external);
+    m.remove(&c.config.domain).unwrap();
+    assert!(Path::new(&project).join("public/index.php").is_file());
+    assert!(m.list().unwrap().is_empty());
+}
+#[test]
+fn resolution_detects_foreign_and_ipv6_conflicts() {
+    assert_eq!(
+        resolution_from_hosts("app.test", "127.0.0.1 localhost app.test # comment"),
+        "hosts_entry_present"
+    );
+    assert_eq!(
+        resolution_from_hosts("app.test", "127.0.0.1 app.test\n192.0.2.1 app.test"),
+        "hosts_conflict"
+    );
+    assert_eq!(
+        resolution_from_hosts("app.test", "::1 app.test"),
+        "hosts_conflict"
+    );
+    assert_eq!(
+        resolution_from_hosts("app.test", "# 127.0.0.1 app.test"),
+        "hosts_entry_required"
+    );
+    assert_eq!(
+        resolution_from_hosts("app.localhost", ""),
+        "browser_localhost"
+    );
+}
+#[test]
+fn ring_logs_stay_bounded_without_writing_disk() {
+    let ring = Arc::new(Mutex::new(VecDeque::new()));
+    drain(
+        std::io::Cursor::new(vec![b'x'; LOG_LIMIT * 4]),
+        ring.clone(),
+    );
+    let until = Instant::now() + Duration::from_secs(2);
+    while ring.lock().unwrap().len() < LOG_LIMIT && Instant::now() < until {
+        std::thread::yield_now();
+    }
+    assert_eq!(ring.lock().unwrap().len(), LOG_LIMIT);
+}
+#[test]
+fn test_resolution_is_only_a_reviewable_plan() {
+    let (temp, m) = manager();
+    let Some(p) = available() else {
+        return;
+    };
+    let path = project(&temp);
+    let mut request = input(path, p.id, 18085);
+    request.domain = "kubo-plan-fixture.test".into();
+    let c = m.create(request).unwrap();
+    let plan = m.resolution_plan(&c.config.domain).unwrap();
+    assert!(plan.requires_privilege);
+    assert!(!plan.applied);
+    assert!(plan
+        .diff
+        .contains("+127.0.0.1 kubo-plan-fixture.test # kubo-domain:kubo-plan-fixture.test"));
+    assert!(plan.rollback.contains("Eliminar únicamente"));
+}
+#[test]
+#[ignore = "Real Apache/PHP security and front-controller smoke; temporary fixture only."]
+fn real_virtualhost_framework_routes_and_access_guards() {
+    let (temp, m) = manager();
+    let p = available().expect("Apache/mod_php required");
+    let path = project(&temp);
+    fs::write(Path::new(&path).join("public/index.php"), "<?php session_start(); trigger_error('KUBO-OWNED-LOG-FIXTURE', E_USER_WARNING); echo 'REAL-PHP-' . (6*7);").unwrap();
+    fs::write(Path::new(&path).join("public/.htaccess"), "RewriteEngine On\nRewriteCond %{REQUEST_FILENAME} !-f\nRewriteCond %{REQUEST_FILENAME} !-d\nRewriteRule ^ index.php [L]\n").unwrap();
+    fs::write(Path::new(&path).join("public/.env"), "PRIVATE_FIXTURE").unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let c = m.create(input(path.clone(), p.id, port)).unwrap();
+    let started = m.start(&c.config.domain).unwrap();
+    assert_eq!(started.state, "php_ready", "{:?}", started.error);
+    let request = |route: &str, host: &str| {
+        let mut conn = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        conn.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        write!(conn, "GET {route} HTTP/1.0\r\nHost: {host}:{port}\r\n\r\n").unwrap();
+        let mut body = String::new();
+        conn.read_to_string(&mut body).unwrap();
+        body
+    };
+    assert!(request("/framework/route", &c.config.domain).contains("REAL-PHP-42"));
+    let hidden = request("/.env", &c.config.domain);
+    assert!(hidden.starts_with("HTTP/1.1 403"), "{hidden}");
+    assert!(!hidden.contains("PRIVATE_FIXTURE"));
+    let foreign = request("/", "foreign.localhost");
+    assert!(foreign.starts_with("HTTP/1.1 421"), "{foreign}");
+    let until = Instant::now() + Duration::from_secs(2);
+    while !m
+        .logs(&c.config.domain)
+        .unwrap()
+        .contains("KUBO-OWNED-LOG-FIXTURE")
+        && Instant::now() < until
+    {
+        std::thread::yield_now();
+    }
+    assert!(m
+        .logs(&c.config.domain)
+        .unwrap()
+        .contains("KUBO-OWNED-LOG-FIXTURE"));
+    assert!(
+        fs::read_dir(m.root.join(&c.config.domain).join("php-temp"))
+            .unwrap()
+            .count()
+            > 0
+    );
+    m.shutdown();
+    assert!(TcpListener::bind(("127.0.0.1", port)).is_ok());
+}

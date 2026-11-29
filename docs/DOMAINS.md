@@ -1,0 +1,99 @@
+# Dominios locales PHP
+
+El módulo `src-tauri/src/domains` permite registrar una carpeta PHP, generar un virtual host Apache propio de Kubo y ejecutar una instancia separada en `127.0.0.1` con puerto no privilegiado. La vista React está en `src/features/domains/DomainWorkspace.tsx`. Está integrado con App, comandos IPC tipados y permisos exclusivos de la ventana local; el cierre normal de Tauri llama shutdown para parar únicamente sus procesos.
+
+## Uso
+
+1. Disponer de Apache 2.4 y mod_php compatibles. La detección contempla XAMPP macOS/Linux, Apache del sistema en Linux y rutas Homebrew ARM/Intel; no instala componentes. Presencia de binarios no demuestra compatibilidad: esta se valida al iniciar.
+2. Crear un dominio como `mi-app.localhost`, elegir la carpeta del proyecto PHP y un puerto libre entre 1024 y 65535.
+3. Si existe `public/index.php`, se publica esa carpeta. Si no, se necesita `index.php` en la carpeta seleccionada. Laravel/Symfony reconocidos sin `public/index.php` se rechazan. Composer, extensiones, base de datos y configuración del proyecto deben estar preparados previamente por su propietario.
+4. Iniciar. Kubo comprueba sintaxis Apache y ejecución PHP antes de mostrar **PHP listo**. Una petición de sonda con `Host: mi-app.localhost:<puerto>` debe producir un cuerpo exacto calculado por PHP; una página con código fuente PHP o solo un puerto abierto no basta.
+5. Pulsar Abrir en navegador para `http://mi-app.localhost:<puerto>/` en un navegador compatible. La resolución especial de `.localhost` puede variar fuera del navegador; la sonda Host directa no prueba el resolver del SO.
+6. Detener y, si corresponde, eliminar la configuración. Se conservan todos los archivos del proyecto. Cerrar Kubo ejecuta `shutdown()` para terminar sus procesos. La terminación forzada del SO no permite garantizar esa limpieza.
+
+La app ejecuta código PHP con los permisos del usuario. Publica solo proyectos confiables. Las reglas `.htaccess` de front controller se conservan, sin escribirlas. El acceso queda limitado a loopback; el nombre Host diferente se rechaza con 421. No se ofrece HTTPS ni ejecución en 80/443.
+
+## `.test` y consentimiento
+
+Una configuración `.test` puede arrancar Apache y pasar la sonda PHP mientras sigue pendiente de resolución. El botón **Resolución** muestra el cambio propuesto:
+
+```diff
++127.0.0.1 mi-app.test # kubo-domain:mi-app.test
+```
+
+No se ha aplicado ningún cambio: `ResolutionPlan.applied` siempre es `false`. No hay elevación ni escritura en hosts. Para aplicarlo, el usuario debe revisar el archivo actual, confirmar que no hay otra entrada del dominio y consentir la adición exacta en un editor autorizado fuera de Kubo. No reemplazar el archivo completo. Para revertir, eliminar solo la línea idéntica y marcada; ante cambios posteriores, cancelar y revisar. Borrar el dominio de Kubo tampoco modifica hosts.
+
+Una entrada incompatible (incluida `::1`, porque este Apache escucha únicamente IPv4) se marca como conflicto. Una entrada IPv4 ya existente se informa sin atribuir su propiedad a Kubo y no genera un diff de adición. DNS externo, resolvers de sistema, entradas no visibles en hosts y cachés requieren comprobación adicional. La aplicación privilegiada automática queda pendiente de un helper con autorización real del SO, verificación de versión del plan, escritura atómica y reversión de cambios exclusivamente propios. Mientras tanto se recomienda `.localhost`.
+
+## Archivos y procesos
+
+El coordinador proporciona una carpeta exclusiva `<app_data_dir>/domains` a `DomainManager::new`. Se rechazan enlaces simbólicos en su ruta/configuración; no elegir un directorio de proyectos ni de XAMPP como almacén.
+
+```text
+domains/
+  domains.json
+  <dominio>/
+    httpd.conf
+    httpd.pid       # temporal, creado por Apache propio
+    health/index.php
+    php-temp/       # sesiones y temporales propios; datos no vacíos se conservan al quitar configuración
+```
+
+`domains.json` se limita a 128 KiB, 32 dominios y puertos únicos, se valida al leer y se sustituye atómicamente mediante tempfile existente. No guarda PID ni credenciales. La corrupción devuelve un error; no se oculta con datos simulados ni lista vacía. Iniciar vuelve a canonicalizar y comparar la carpeta pública para no usar una configuración obsoleta.
+
+La configuración propia define ServerName, DocumentRoot, Directory, Alias de salud, Listen y módulos. No incluye la configuración de XAMPP/sistema. Se conserva el archivo propio anterior si `httpd -t` rechaza el candidato. Se redirigen `error_log` PHP a `/dev/stderr` (buffer acotado) y `session.save_path`, `upload_tmp_dir`, `sys_temp_dir` a `php-temp/` propio. Así no se heredan las rutas de escritura predeterminadas de XAMPP. Si contiene sesiones u otros datos al eliminar, la carpeta se conserva; solo se elimina vacía. La versión/mod_php de XAMPP se usa desde su instalación existente, sin descargar ni copiar binarios.
+
+Apache se ejecuta en primer plano, con grupo de proceso propio, sin shell y entorno limpio. Al detener solo se señalan procesos cuyo `Child` sigue retenido y vivo; nunca se adoptan PIDs de archivos, puertos ni servicios del sistema. Las salidas se drenan en un anillo de 16 KiB de bytes por proceso (la conversión UTF-8 puede añadir caracteres de sustitución), sin crecimiento de archivos de logs. Los logs se pierden al cerrar Kubo. Las instancias y errores no se reinician automáticamente al abrir la app.
+
+## API de integración
+
+`domains::DomainManager` mantiene un mutex interno. Gestionar un `Arc<DomainManager>` en Tauri y usar `spawn_blocking` para las operaciones de disco/proceso. Conservar un error de inicialización en el estado y devolverlo a la UI, sin abortar la aplicación completa por un registro corrupto.
+
+| IPC esperado por `client.ts` | API Rust | Resultado |
+| --- | --- | --- |
+| `domain_providers` | `domains::providers()` | `Vec<DomainProvider>` |
+| `domain_list` | `manager.list()` | `Result<Vec<DomainStatus>, String>` |
+| `domain_create` `{ input }` | `manager.create(input)` | `Result<DomainStatus, String>` |
+| `domain_start` `{ domain }` | `manager.start(&domain)` | `Result<DomainStatus, String>` |
+| `domain_stop` `{ domain }` | `manager.stop(&domain)` | `Result<DomainStatus, String>` |
+| `domain_remove` `{ domain }` | `manager.remove(&domain)` | `Result<(), String>` |
+| `domain_logs` `{ domain }` | `manager.logs(&domain)` | `Result<String, String>` |
+| `domain_resolution_plan` `{ domain }` | `manager.resolution_plan(&domain)` | `Result<ResolutionPlan, String>` |
+| `domain_pick_project` | diálogo nativo existente, selección de carpeta | `Result<Option<String>, String>` |
+
+`DomainInput` usa JSON camelCase: `{ domain, projectPath, port, providerId }`. `DomainStatus` contiene `{ config, state, url, resolution, error }`. `state`: `stopped`, `php_ready`, `error`. Fallos operativos de inicio retornan **Ok con state=error** para preservar evidencia visible en lista; errores de petición/registro retornan Err. `php_ready` refleja la prueba de arranque y la existencia del proceso; no se repite la petición PHP con cada actualización para no hacer tráfico a la aplicación. La lista detecta salida del Child.
+
+`resolution`: `browser_localhost`, `hosts_entry_present`, `hosts_entry_required`, `hosts_conflict`. No mezclarla con el estado del servidor. El frontend oculta el enlace cuando falta resolución o existe conflicto.
+
+Registrar los nueve comandos en `generate_handler!`, en el AppManifest de `build.rs` y en los permisos de la capability local. Conectar el diálogo de carpeta por backend con `tauri-plugin-dialog` existente; no se necesitan nuevas dependencias frontend. Invocar `manager.shutdown()` en el handler de salida Tauri aceptada; terminar el proceso del SO no garantiza ejecutar Drop. El método también se puede usar para cierre explícito. `Drop` de cada proceso ofrece una protección adicional.
+
+App importa `DomainWorkspace`, lo muestra en Dominios locales y pasa `query` para filtrar por nombre, carpeta o puerto. El componente no dibuja otro h1. Eliminar el placeholder histórico de esa sección y ajustar el buscador. La vista web rechaza llamadas al sistema de forma explícita. Las pruebas UI usan un cliente inyectable y no son evidencia de IPC nativo.
+
+## Validación 2026-11-29
+
+En macOS, sobre XAMPP ya instalado: `Apache/2.4.56`, `PHP 8.2.4`, mod_php existente. Las pruebas se ejecutaron en un proyecto temporal exclusivo, sin modificar proyectos de usuario, `/etc/hosts`, archivos de XAMPP ni servicios externos.
+
+- Smoke real: configuración `httpd -t`, arranque separado, sonda PHP con Host, GET a app temporal devuelve `REAL-PHP-42`, parada libera puerto, conflicto con listener externo no lo detiene, eliminación conserva proyecto.
+- Smoke real de rutas y acceso: front controller `.htaccess` responde a `/framework/route`, `.env` devuelve 403 sin filtrar contenido, Host ajeno devuelve 421 y `shutdown()` libera el puerto. Una advertencia PHP llega al buffer propio y una sesión genera su archivo en `php-temp/` propio.
+- Pruebas unitarias: validación de dominios/rutas, public root y symlink externo, registro sin propiedad PID, detección de conflictos hosts, comparación exacta de cuerpo PHP/status, buffer de logs acotado y plan `.test` no aplicado.
+- UI: alta, selección de carpeta, inicio/parada, bloqueo de eliminar mientras corre, confirmación y preservación del proyecto, errores, plan explícitamente no aplicado y rechazo fuera de Tauri.
+
+Para verificar el módulo dentro del crate integrado:
+
+```sh
+cargo test --manifest-path src-tauri/Cargo.toml domains::tests
+cargo test --manifest-path src-tauri/Cargo.toml domains::tests::real_ -- --ignored --nocapture
+npx vitest run src/features/domains/DomainWorkspace.test.tsx
+npx eslint src/features/domains --max-warnings 0
+npm run build
+```
+
+El módulo está conectado al crate Tauri, sus comandos/permisos y la navegación.
+Los smoke anteriores se repitieron contra el crate integrado, además del harness
+inicial. Abrir en navegador usa IPC con el nombre del dominio registrado; Rust
+revalida estado/resolución y ejecuta el abridor del SO mediante argumentos, sin shell.
+No admite URLs arbitrarias desde JavaScript. El cierre normal llama shutdown.
+Linux, Homebrew, otros Apache/mod_php, interacción nativa completa, resolución real
+del navegador y edición privilegiada requieren evidencia adicional. CI prepara
+Apache/mod_php en Linux y las pruebas reales, sin instalar componentes en el equipo
+personal. Ver [validación integrada](VALIDATION.md).

@@ -23,6 +23,10 @@ La primera vertical PostgreSQL implementa sesiones y adaptadores según
 y solo se usan en sesión; núcleo y editor visual separados de la conexión SQL.
 [ADR 0005](adr/0005-database-explorer-profiles.md) añade perfiles nativos sin
 contraseña, exploración por base/esquema y administración mediante conexión de mantenimiento.
+[ADR 0006](adr/0006-secure-automatic-connections.md) amplía ese perfil con contraseña
+en Keychain/Secret Service y restauración automática, siempre dentro del núcleo.
+[Dominios PHP](DOMAINS.md) usa Apache/mod_php existente con configuración y procesos
+propios; no modifica instalaciones externas ni hosts de forma implícita.
 El [alcance real](DATABASES.md) distingue esta entrega de los objetivos siguientes.
 
 Interfaz común para conectar, listar, consultar, cancelar y respaldar; capacidades por motor (SQL frente a documentos). Paginación y límites, protección de secretos, consultas parametrizadas donde corresponda, confirmación para operaciones destructivas. Adaptadores de backup específicos; validar restauraciones en entorno aislado.

@@ -1,3 +1,58 @@
+# Reconexión segura, estructura y dominios PHP — 2026-11-29
+
+Implementación integrada de credenciales Keychain/Secret Service con reconexión
+secuencial/idempotente, editor visual de estructura y dominios Apache/PHP propios.
+Ver [ADR 0006](adr/0006-secure-automatic-connections.md), [paridad](PHPMYADMIN_PARITY.md)
+y [dominios](DOMAINS.md). No se declara paridad completa con phpMyAdmin.
+
+Resultados locales del código integrado:
+- `npm test`: 68 pruebas correctas en ocho archivos.
+- `npm run lint`, `npm run build`, `cargo fmt --check` y `git diff --check`: correctos.
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml`: 37 correctas; siete
+  integraciones/nativas ignoradas por defecto y ejecutadas explícitamente debajo.
+- `node scripts/test-postgres.mjs`: dos integraciones correctas (CRUD/CSV y bases).
+- `node scripts/test-postgres.mjs --structure`: una integración correcta de DDL,
+  restricciones/FK, permisos de rol, rollback, quoting y borrados RESTRICT.
+- `node scripts/test-postgres.mjs --secure-store`: una integración correcta. Autentica
+  en PostgreSQL desechable, guarda credencial, desconecta, crea otro DatabaseState
+  y reconecta leyendo Keychain; repetir no duplica sesiones. Limpia perfil y secreto.
+- `KUBO_TEST_KEYCHAIN=1 cargo test --locked --manifest-path src-tauri/Cargo.toml native_keychain_roundtrip -- --ignored`:
+  una prueba correcta de escritura/lectura/borrado de entrada propia temporal.
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml domains::tests::real_ -- --ignored`:
+  dos smoke reales correctos con XAMPP existente, configuración Kubo y proyecto
+  temporal: ejecución PHP, rutas .htaccess, bloqueo .env/Host ajeno, sesiones/temporales
+  propios, warning en logs en memoria, parada/liberación de puerto y proyecto preservado.
+- `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`:
+  correcto, sin advertencias.
+- `KUBO_CHROME_CHANNEL=chrome npm run test:e2e`: 12 correctas, incluidos estructura
+  visual, asistente, dominios y búsqueda sin salir de su sección, responsive 720/1280.
+
+Las pruebas PostgreSQL usan cluster/puerto temporales distintos de 5432 y no escriben
+bases personales. Las pruebas Keychain no leen ni reemplazan entradas ajenas.
+Los tests unitarios de secretos usan MemoryStore y prueban compensación ante fallo
+de metadata, ausencia de fallback plano y migración de perfiles antiguos.
+No se almacena ni imprime ninguna contraseña del usuario como evidencia.
+
+Las capturas [dominios](evidence/domains-browser-fixture.png) y
+[estructura](evidence/structure-browser-fixture.png) son renderer con datos de prueba
+explícitos. No acreditan un proyecto real del usuario. PHP y Keychain reales están
+comprobados por las integraciones nativas descritas. El nuevo flujo de selección
+nativa de carpeta, apertura del navegador y cierre Tauri requiere QA manual completo;
+la parada está comprobada en el núcleo y conectada a RunEvent::Exit.
+
+CI incorpora Apache/mod_php, estructura y Secret Service aislado en Linux. Sus
+resultados se registran aparte; configuración no equivale a smoke Linux aprobado.
+Los instaladores alpha publicados siguen siendo anteriores a estos cambios.
+
+Pendientes explícitos: MySQL/MariaDB/SQLite/MongoDB, TLS remoto, backups SQL y
+restauración, roles/privilegios y relaciones con editores visuales completos,
+HTTPS/80/443 y aplicación privilegiada automática de hosts. .localhost:puerto
+es funcional sin modificar hosts; .test ofrece propuesta/diff y reversión, no
+aplicación automática. Falta carpeta/dominio concretos para activar una app del usuario.
+
+Se borraron únicamente targets generados de los dos harnesses temporales completados;
+se conserva target de la app abierta (aprox. 3.3 GiB), código y assets originales.
+
 # Explorador de bases, esquemas y perfiles — 2026-11-29
 
 Se añade jerarquía base/esquema/tabla, esquemas vacíos con USAGE, búsqueda de tablas

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-domain-start"
+description = "Enables the domain_start command without any pre-configured scope."
+commands.allow = ["domain_start"]
+
+[[permission]]
+identifier = "deny-domain-start"
+description = "Denies the domain_start command without any pre-configured scope."
+commands.deny = ["domain_start"]

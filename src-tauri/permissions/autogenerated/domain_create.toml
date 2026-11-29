@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-domain-create"
+description = "Enables the domain_create command without any pre-configured scope."
+commands.allow = ["domain_create"]
+
+[[permission]]
+identifier = "deny-domain-create"
+description = "Denies the domain_create command without any pre-configured scope."
+commands.deny = ["domain_create"]

@@ -27,6 +27,20 @@
     "allow-db-database-operation",
     "allow-db-profiles",
     "allow-db-save-profile",
-    "allow-db-remove-profile"
+    "allow-db-remove-profile",
+    "allow-db-remember-connection",
+    "allow-db-reconnect-profile",
+    "allow-db-structure-catalog",
+    "allow-db-structure-operation",
+    "allow-domain-providers",
+    "allow-domain-list",
+    "allow-domain-create",
+    "allow-domain-start",
+    "allow-domain-stop",
+    "allow-domain-remove",
+    "allow-domain-logs",
+    "allow-domain-resolution-plan",
+    "allow-domain-pick-project",
+    "allow-domain-open"
   ]
 }

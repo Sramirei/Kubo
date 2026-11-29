@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { Copy, KeyRound, MoreHorizontal, Pencil, Plus, RefreshCw, Trash2, Unplug } from 'lucide-react';
+import { Copy, MoreHorizontal, Pencil, Plus, RefreshCw, Trash2, Unplug } from 'lucide-react';
 import type { ConnectionInfo, ConnectionProfile, ServerCatalog, DatabaseOperationInput, DataPage, DataRow, DatabaseClient, TableInfo, TableOperationInput } from './types';
-import { databaseClient, errorMessage, qualifiedName, quoteIdentifier } from './client';
+import { databaseClient, errorMessage, qualifiedName } from './client';
 import { Action, Modal } from './Controls';
 import { ConnectionDialog } from './ConnectionDialog';
 import { ConnectionTree, tableMenuItems } from './ConnectionTree';
@@ -14,6 +14,8 @@ import { RecordEditor } from './RecordEditor';
 import { SqlEditor } from './SqlEditor';
 import { TransferPanel } from './TransferPanel';
 import { TableOperations } from './TableOperations';
+import { StructureEditor, StructureCreator } from './StructureEditor';
+import type { StructureInput } from './StructureEditor';
 import { DatabaseOperations } from './DatabaseOperations';
 import { ConfirmationDialog } from './ConfirmationDialog';
 import type { Confirmation } from './ConfirmationDialog';
@@ -30,8 +32,11 @@ export function DatabaseWorkspace({ client = databaseClient, query }: { client?:
   const [table, setTable] = useState<TableInfo | null>(null);
   const [page, setPage] = useState<DataPage | null>(null);
   const [tab, setTab] = useState<Tab>('Datos');
+  const [profileErrors,setProfileErrors]=useState<Record<string,string>>({});
   const [profiles,setProfiles]=useState<ConnectionProfile[]>([]);
   const [reconnectProfile,setReconnectProfile]=useState<ConnectionProfile|undefined>();
+  const [showCreator,setShowCreator]=useState(false);
+  const [creatorSchema,setCreatorSchema]=useState('public');
   const [showConnect, setShowConnect] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -85,14 +90,35 @@ export function DatabaseWorkspace({ client = databaseClient, query }: { client?:
   useEffect(()=>{
     if(client===databaseClient&&!isTauri())return;
     let disposed=false;const revision=profileRevision.current;
-    void client.profiles().then(items=>{if(!disposed&&revision===profileRevision.current)setProfiles(items);}).catch(error=>{if(!disposed&&revision===profileRevision.current)setError(errorMessage(error));});
+    void (async()=>{
+      let stored:ConnectionProfile[];
+      try{stored=await client.profiles();}catch(error){if(!disposed&&revision===profileRevision.current)setError(errorMessage(error));return;}
+      if(disposed||revision!==profileRevision.current)return;
+      setProfiles(stored);
+      if(!stored.some(profile=>profile.autoConnect))return;
+      setBusy(true);
+      for(const profile of stored.filter(profile=>profile.autoConnect)){
+        if(disposed)break;
+        try{
+          const info=await client.reconnectProfile(profile.id);
+          if(disposed)break;
+          setSessions(items=>items.some(s=>s.info.id===info.id)?items:[...items,{info,tables:[],transactionOpen:false,sql:defaultSql,sqlVersion:0}]);
+          setConnection(previous=>previous??info.id);
+          try{
+            const tables=await client.catalog(info.id);const server=await client.serverCatalog(info.id);
+            if(!disposed)setSessions(items=>items.map(s=>s.info.id===info.id?{...s,tables,server}:s));
+          }catch(error){if(!disposed)setProfileErrors(items=>({...items,[profile.id]:`Conectado; no se pudo leer el catálogo. ${errorMessage(error)}`}));}
+        }catch(error){if(!disposed)setProfileErrors(items=>({...items,[profile.id]:errorMessage(error)}));}
+      }
+      if(!disposed)setBusy(false);
+    })();
     return()=>{disposed=true;};
   },[client]);
   const matchingProfile=(info:ConnectionInfo)=>profiles.find(p=>p.host===info.host&&p.port===info.port&&p.database===info.database&&p.user===info.user);
   async function remember(info:ConnectionInfo, id?:string) {
     ++profileRevision.current;
-    const profile:ConnectionProfile={id:id??crypto.randomUUID(),name:info.name,host:info.host,port:info.port,database:info.database,user:info.user};
-    try {setProfiles(await client.saveProfile(profile));}catch(error){setError(`Conectado, pero no se pudo guardar el perfil. ${errorMessage(error)}`);}
+    const profileId=id??crypto.randomUUID();
+    try {setProfiles(await client.rememberConnection(info.id,profileId));setProfileErrors(items=>{const next={...items};delete next[profileId];return next;});}catch(error){setError(`Conectado, pero no se pudo guardar la contraseña para reconectar. ${errorMessage(error)}`);}
   }
   async function loadCatalog(id: string) {
     const request = (catalogRequests.current.get(id) ?? 0) + 1;
@@ -103,7 +129,7 @@ export function DatabaseWorkspace({ client = databaseClient, query }: { client?:
     return tables;
   }
   async function connected(info: ConnectionInfo, persist=false) {
-    setSessions(items => [...items, { info, tables: [], transactionOpen: false, sql: defaultSql, sqlVersion: 0 }]);
+    setSessions(items => items.some(s=>s.info.id===info.id)?items:[...items, { info, tables: [], transactionOpen: false, sql: defaultSql, sqlVersion: 0 }]);
     setConnection(info.id); setShowConnect(false); setTable(null); setPage(null); setSelected(null); setEditor(null); setError(''); setNotice(''); setTab('Datos'); ++epoch.current; setBusy(true);
     if(persist)await remember(info,reconnectProfile?.id??matchingProfile(info)?.id);
     setReconnectProfile(undefined);
@@ -153,6 +179,14 @@ export function DatabaseWorkspace({ client = databaseClient, query }: { client?:
     const profile=matchingProfile(current.info);
     await connected(next,false);
     if(profile)await remember(next,profile.id);
+  }
+  async function reconnectSaved(profile:ConnectionProfile) {
+    if(busy||!await confirmDiscard())return;
+    if(!profile.autoConnect){setReconnectProfile(profile);setShowConnect(true);return;}
+    setBusy(true);
+    try{const info=await client.reconnectProfile(profile.id);setProfileErrors(items=>{const next={...items};delete next[profile.id];return next;});await connected(info,false);}
+    catch(error){setProfileErrors(items=>({...items,[profile.id]:errorMessage(error)}));}
+    finally{setBusy(false);}
   }
   async function forgetProfile(profile:ConnectionProfile) {
     if(busy||!await confirm(`¿Eliminar la conexión guardada «${profile.name}»? No se elimina la base de datos.`))return;
@@ -248,6 +282,16 @@ export function DatabaseWorkspace({ client = databaseClient, query }: { client?:
       if (connection === id) { setConnection(null); setTable(null); setPage(null); setSelected(null); setEditor(null); setDeleting(null); ++epoch.current; }
     } catch (error) { setError(errorMessage(error)); } finally { setBusy(false); }
   }
+  async function structureMutation(input:StructureInput) {
+    if(busy||operation.current)throw new Error('Espera a que termine la operación actual.');
+    operation.current=true;setBusy(true);setError('');
+    try{await client.structureOperation(input);setPage(null);setSelected(null);}
+    finally{operation.current=false;setBusy(false);}
+  }
+  async function openCreator() {
+    if(busy||!current||!await confirmDiscard())return;
+    setEditor(null);if(tab==='Insertar')setTab('Datos');setCreatorSchema(table?.schema??current.server?.schemas[0]??'public');setShowCreator(true);
+  }
   async function performOperation(target: TableInfo, operationName: TableOperationInput['operation'], newName?: string) {
     if (!current || busy || operation.current || !await confirmDiscard()) return;
     const name = `${target.schema}.${target.name}`;
@@ -290,14 +334,14 @@ export function DatabaseWorkspace({ client = databaseClient, query }: { client?:
   const editorPane = editor && page && table ? <RecordEditor key={`${editor.id}:${JSON.stringify([table.schema, table.name])}`} columns={page.columns} row={editor.row} mode={editor.mode} busy={busy} onSave={save} onClose={async () => { if (await confirmDiscard()) { setEditor(null); if (tab === 'Insertar') setTab('Datos'); } }} /> : null;
   return <section className="db-workspace" aria-label="Administrador de bases de datos">
     <div className="db-workspace-actions"><Action tip="Conectar a una base PostgreSQL existente" className="db-primary" disabled={busy} onClick={async () => { if (await confirmDiscard()) { setEditor(null); if (tab === 'Insertar') setTab('Datos'); setReconnectProfile(undefined); setShowConnect(true); } }}><Plus size={15} />Nueva conexión</Action></div>
-    <div className="db-layout"><ConnectionTree profiles={profiles} onReconnect={async profile=>{if(busy||!await confirmDiscard())return;setEditor(null);if(tab==='Insertar')setTab('Datos');setReconnectProfile(profile);setShowConnect(true);}} onForget={profile=>void forgetProfile(profile)} onDatabase={name=>void switchDatabase(name)} onDatabaseSummary={operations=>void databaseSummary(operations)} sessions={sessions} connection={connection} table={table} query={query} busy={busy} onChooseConnection={id => void selectConnection(id)} onRemoveConnection={id => void removeConnection(id)} onChooseTable={target => void chooseTable(target)} onTableAction={tableAction} />
+    <div className="db-layout"><ConnectionTree profiles={profiles} profileErrors={profileErrors} onReconnect={profile=>void reconnectSaved(profile)} onEditProfile={async profile=>{if(busy||!await confirmDiscard())return;setEditor(null);if(tab==='Insertar')setTab('Datos');setReconnectProfile(profile);setShowConnect(true);}} onForget={profile=>void forgetProfile(profile)} onDatabase={name=>void switchDatabase(name)} onDatabaseSummary={operations=>void databaseSummary(operations)} sessions={sessions} connection={connection} table={table} query={query} busy={busy} onChooseConnection={id => void selectConnection(id)} onRemoveConnection={id => void removeConnection(id)} onChooseTable={target => void chooseTable(target)} onTableAction={tableAction} />
       <div className="db-main">{!current ? <div className="db-welcome"><h2>{sessions.length ? 'Selecciona una conexión' : 'Conecta una base de datos'}</h2><p>{sessions.length ? 'Elige una conexión del panel lateral para explorar sus tablas.' : 'Añade una conexión con el usuario y los permisos que quieras utilizar.'}</p></div> : <>
         <div className="db-pane-heading"><div><h2><button className="db-breadcrumb" aria-label={`Resumen de la base ${current.info.database}`} disabled={busy} onClick={()=>void databaseSummary()}>{current.info.database}</button>{table ? ` / ${table.schema}.${table.name}` : ''}</h2><small>PostgreSQL {current.info.version} · {current.info.user}{current.transactionOpen ? ' · Transacción SQL abierta' : ''}</small></div><div className="db-operation-bar"><Action tip="Actualizar el listado y los datos de la tabla" disabled={busy} onClick={() => void refresh()} aria-label="Actualizar tablas"><RefreshCw size={15} />Actualizar</Action><Action tip="Cerrar la sesión conservando el perfil guardado y la base de datos" disabled={busy} onClick={() => void removeConnection(current.info.id,false)} aria-label="Desconectar"><Unplug size={15} />Desconectar</Action></div></div>
-        <div className="db-tabs" role="tablist" aria-label="Vista de base de datos">{(['Datos', 'Estructura', 'SQL', 'Insertar', 'Importar', 'Exportar', 'Operaciones'] as const).map(name => <button key={name} role="tab" aria-selected={tab === name} disabled={busy || (!['SQL','Datos','Operaciones'].includes(name) && !table) || ((name === 'Insertar' || name === 'Importar') && !canInsert)} onClick={() => void openTab(name)}>{name}</button>)}<Action tip="Preparar CREATE TABLE en el editor para revisarlo y ejecutarlo" disabled={busy} onClick={() => void openSql(`CREATE TABLE ${quoteIdentifier(table?.schema ?? 'public')}."nueva_tabla" (\n  id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,\n  nombre text NOT NULL\n);`)}>Nueva tabla</Action></div>
+        <div className="db-tabs" role="tablist" aria-label="Vista de base de datos">{(['Datos', 'Estructura', 'SQL', 'Insertar', 'Importar', 'Exportar', 'Operaciones'] as const).map(name => <button key={name} role="tab" aria-selected={tab === name} disabled={busy || (!['SQL','Datos','Operaciones'].includes(name) && !table) || ((name === 'Insertar' || name === 'Importar') && !canInsert)} onClick={() => void openTab(name)}>{name}</button>)}<Action tip="Crear una tabla o un esquema con el asistente visual" disabled={busy} onClick={()=>void openCreator()}>Nueva tabla</Action></div>
         {table && <div className="db-table-actions"><Action aria-label="Acciones de tabla" tip="Menú de acciones sobre la tabla seleccionada" aria-haspopup="menu" disabled={busy} onClick={event => tableMenu.open(event, `Acciones de ${table.schema}.${table.name}`, tableMenuItems(table, busy, tableAction))}><MoreHorizontal size={16} />Acciones de tabla</Action></div>}
         {error && <p role="alert" className="db-error">{error}</p>}{notice && <p className="db-notice" role="status">{notice}</p>}{busy && <p role="status" className="db-help">Procesando…</p>}
         <div hidden={tab !== 'SQL'}><SqlEditor key={`${connection}:${current.sqlVersion}`} client={client} blocked={busy} onBusy={setBusy} connectionId={current.info.id} database={`${current.info.name} / ${current.info.database}`} sql={current.sql} onSqlChange={value => updateSession(current.info.id, { sql: value })} onTransaction={open => updateSession(current.info.id, { transactionOpen: open })} onChanged={() => { setPage(null); setSelected(null); const generation = epoch.current; const request = loadCatalog(current.info.id); const catalogVersion = catalogRequests.current.get(current.info.id); void request.catch(error => { if (epoch.current === generation && catalogRequests.current.get(current.info.id) === catalogVersion) setError(errorMessage(error)); }); }} onSessionClosed={() => { catalogRequests.current.delete(current.info.id); setSessions(items => items.filter(session => session.info.id !== current.info.id)); setConnection(null); setPage(null); setTable(null); setSelected(null); setError('La sesión se cerró. Vuelve a conectar para continuar.'); }} /></div>
-        {!table&&tab==='Datos'&&<section className="db-database-summary"><h2>Base de datos {current.info.database}</h2><p>{current.server?.schemas.length??0} esquemas · {current.tables.length} tablas y vistas</p><div className="db-operation-bar"><Action tip="Preparar la creación de una base en SQL para revisarla antes de ejecutar" disabled={busy} onClick={()=>void openSql('CREATE DATABASE "nueva_base";')}>Nueva base de datos</Action><Action tip="Administrar toda la base de datos" disabled={busy} onClick={()=>void openTab('Operaciones')}>Operaciones de base de datos</Action><Action tip="Crear un esquema con SQL revisable" disabled={busy} onClick={()=>void openSql('CREATE SCHEMA "nuevo_esquema";')}>Nuevo esquema</Action></div>{current.server?.schemas.map(schema=><div className="db-summary-schema" key={schema}><h3>{schema}</h3>{current.tables.filter(t=>t.schema===schema).map(t=><Action key={t.name} tip={`Examinar ${schema}.${t.name}`} disabled={busy} onClick={()=>void chooseTable(t)}>{t.name}</Action>)}{!current.tables.some(t=>t.schema===schema)&&<p className="db-help">Esquema vacío</p>}</div>)}</section>}
+        {!table&&tab==='Datos'&&<section className="db-database-summary"><h2>Base de datos {current.info.database}</h2><p>{current.server?.schemas.length??0} esquemas · {current.tables.length} tablas y vistas</p><div className="db-operation-bar"><Action tip="Preparar la creación de una base en SQL para revisarla antes de ejecutar" disabled={busy} onClick={()=>void openSql('CREATE DATABASE "nueva_base";')}>Nueva base de datos</Action><Action tip="Administrar toda la base de datos" disabled={busy} onClick={()=>void openTab('Operaciones')}>Operaciones de base de datos</Action><Action tip="Crear un esquema con el asistente visual" disabled={busy} onClick={()=>void openCreator()}>Nuevo esquema</Action></div>{current.server?.schemas.map(schema=><div className="db-summary-schema" key={schema}><h3>{schema}</h3>{current.tables.filter(t=>t.schema===schema).map(t=><Action key={t.name} tip={`Examinar ${schema}.${t.name}`} disabled={busy} onClick={()=>void chooseTable(t)}>{t.name}</Action>)}{!current.tables.some(t=>t.schema===schema)&&<p className="db-help">Esquema vacío</p>}</div>)}</section>}
         {!table&&tab==='Operaciones'&&<DatabaseOperations key={current.info.database} database={current.info.database} busy={busy} onOperation={performDatabaseOperation}/>}
 
         {table && tab === 'Datos' && page && <>
@@ -309,11 +353,12 @@ export function DatabaseWorkspace({ client = databaseClient, query }: { client?:
           {!page.editable && <p className="db-help">La edición y eliminación visual requieren una tabla con clave primaria. Puedes insertar en tablas normales y usar SQL para cambios explícitos.</p>}
         </>}
         {table && tab === 'Insertar' && page && <div className="db-insert-panel">{editorPane}</div>}
-        {table && tab === 'Estructura' && page && <><div className="db-operation-bar"><Action tip="Preparar una modificación de columnas para revisar en SQL" onClick={() => void openSql(`ALTER TABLE ${qualifiedName(table)}\n  ADD COLUMN "nueva_columna" text;`)}>Modificar estructura</Action><Action tip="Abrir las operaciones de renombrado, vaciado o eliminación" onClick={() => void openTab('Operaciones')}>Operaciones de tabla</Action></div><div className="db-table-scroll"><table className="db-table"><thead><tr><th>Columna</th><th>Tipo</th><th>NULL</th><th>Predeterminado</th></tr></thead><tbody>{page.columns.map(column => <tr key={column.name}><td>{column.primaryKey && <KeyRound size={12} />} {column.name}</td><td>{column.dataType}</td><td>{column.nullable ? 'Sí' : 'No'}</td><td>{column.generated ? 'Generado' : column.defaultValue ?? '—'}</td></tr>)}</tbody></table></div></>}
+        {table&&tab==='Estructura'&&<><div className="db-operation-bar"><Action tip="Preparar una modificación avanzada para revisarla en SQL" disabled={busy} onClick={()=>void openSql(`ALTER TABLE ${qualifiedName(table)}\n  ADD COLUMN "nueva_columna" text;`)}>Modificar estructura</Action></div><StructureEditor table={table} connectionId={current.info.id} busy={busy} onDescribe={client.structureCatalog} onMutate={structureMutation} confirm={confirm} onChanged={()=>loadCatalog(current.info.id).then(()=>{})}/></>}
         {table && (tab === 'Importar' || tab === 'Exportar') && <TransferPanel key={`${connection}:${JSON.stringify(table)}:${tab}`} mode={tab} client={client} connectionId={current.info.id} table={table} busy={busy} onBusy={setBusy} confirm={confirm} onImported={async () => { setPage(null); setSelected(null); await loadCatalog(current.info.id); }} />}
         {table && tab === 'Operaciones' && <TableOperations key={JSON.stringify(table)} table={table} busy={busy} onOperation={(name, newName) => performOperation(table, name, newName)} />}
       </>}{notice&&!current&&<p role="status" className="db-notice">{notice}</p>}{error && !current && <p role="alert" className="db-error">{error}</p>}</div></div>
     {confirmation && <ConfirmationDialog value={confirmation} onClose={() => { pendingConfirmation.current = null; setConfirmation(null); }} />}
+    {showCreator&&current&&<Modal title="Crear tabla o esquema" busy={busy} onClose={()=>setShowCreator(false)}><label className="db-confirm-input">Esquema de la nueva tabla<select value={creatorSchema} disabled={busy} onChange={event=>setCreatorSchema(event.target.value)}>{Array.from(new Set([creatorSchema,...(current.server?.schemas??[])])).map(name=><option key={name}>{name}</option>)}</select></label><StructureCreator connectionId={current.info.id} schema={creatorSchema} busy={busy} onMutate={structureMutation} onChanged={()=>loadCatalog(current.info.id).then(()=>{})}/></Modal>}
     {showConnect && <ConnectionDialog profile={reconnectProfile} client={client} onConnected={(info,persist) => void connected(info,persist)} onClose={() => setShowConnect(false)} />}
     {deleting && <Modal title="Eliminar registro" busy={busy} onClose={() => setDeleting(null)}><p>Se eliminará un registro de {current?.info.database} / {table?.schema}.{table?.name}. Esta operación se confirma inmediatamente.</p>{error && <p role="alert" className="db-error">{error}</p>}<div className="db-form-actions"><button disabled={busy} onClick={() => setDeleting(null)}>Cancelar</button><button className="db-danger" disabled={busy} onClick={() => void remove()}>Eliminar registro</button></div></Modal>}
     {tableMenu.popup}

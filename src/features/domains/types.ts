@@ -1,0 +1,23 @@
+export interface DomainInput { domain: string; projectPath: string; port: number; providerId: string }
+export interface DomainConfig extends DomainInput { documentRoot: string }
+export interface DomainStatus {
+  config: DomainConfig;
+  state: 'stopped' | 'php_ready' | 'error';
+  url: string;
+  resolution: 'browser_localhost' | 'hosts_entry_present' | 'hosts_entry_required' | 'hosts_conflict';
+  error: string | null;
+}
+export interface DomainProvider { id: string; label: string; apachePath: string; available: boolean; reason: string | null }
+export interface ResolutionPlan { domain: string; target: string; diff: string; rollback: string; requiresPrivilege: boolean; applied: boolean; instructions: string }
+export interface DomainsClient {
+  providers(): Promise<DomainProvider[]>;
+  list(): Promise<DomainStatus[]>;
+  create(input: DomainInput): Promise<DomainStatus>;
+  start(domain: string): Promise<DomainStatus>;
+  stop(domain: string): Promise<DomainStatus>;
+  remove(domain: string): Promise<void>;
+  logs(domain: string): Promise<string>;
+  resolutionPlan(domain: string): Promise<ResolutionPlan>;
+  open(domain:string):Promise<void>;
+  pickProject(): Promise<string | null>;
+}

@@ -1,6 +1,9 @@
 # Changelog
 
 ## Sin publicar
+- Contraseñas en Keychain/Secret Service, conexión automática y reintento por perfil sin exponer secretos en UI/IPC.
+- Asistentes de tablas/esquemas, edición visual de columnas/índices y catálogo real de restricciones/FK.
+- Dominios PHP con Apache/mod_php existente, virtual host propio, inicio/parada, prueba PHP, logs y plan revisable de resolución .test.
 - Explorador por bases y esquemas (incluidos vacíos), búsqueda de tablas, resumen y operaciones de base con confirmación por nombre.
 - Perfiles de conexión persistentes sin contraseña; desconectar conserva el perfil y eliminar conexión lo borra.
 - Selector de motor navegable con disponibilidad explícita, alias «local host» y formulario de registros sin checkboxes con Valor/NULL/Predeterminado.

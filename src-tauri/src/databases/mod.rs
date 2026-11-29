@@ -1,8 +1,10 @@
 mod actions;
+pub mod credentials;
 mod explorer;
 mod postgres;
 pub mod profiles;
 mod query;
+pub mod structure;
 #[cfg(test)]
 mod tests;
 mod types;
@@ -24,6 +26,8 @@ pub struct DatabaseState {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
     next: AtomicU64,
     connecting: Mutex<()>,
+    restoring: Mutex<()>,
+    saved_sessions: Mutex<HashMap<String, String>>,
 }
 
 struct Session {
@@ -192,6 +196,10 @@ impl DatabaseState {
     }
     pub async fn disconnect(&self, id: &str) -> Result<(), String> {
         let session = self.sessions.lock().await.remove(id);
+        self.saved_sessions
+            .lock()
+            .await
+            .retain(|_, value| value != id);
         if let Some(session) = session {
             for task in &session.tasks {
                 task.abort();
@@ -310,5 +318,62 @@ impl DatabaseState {
             Ok(Err(error)) if error.as_db_error().is_some_and(|e|e.code().code()=="25P02" || e.code().code()=="57014") => Ok(()),
             _ => Err("Se solicitó la cancelación, pero no se confirmó la disponibilidad de la sesión. Desconecta antes de volver a ejecutar.".into()),
         }
+    }
+}
+
+impl DatabaseState {
+    pub async fn profile_from_session(
+        &self,
+        id: &str,
+        profile_id: String,
+    ) -> Result<(ConnectionProfile, String), String> {
+        let session = self.session(id).await?;
+        let profile = ConnectionProfile {
+            id: profile_id,
+            name: session.info.name.clone(),
+            host: session.info.host.clone(),
+            port: session.info.port,
+            database: session.info.database.clone(),
+            user: session.info.user.clone(),
+            auto_connect: true,
+        };
+        let password =
+            String::from_utf8(session.config.get_password().unwrap_or_default().to_vec())
+                .map_err(|_| "Credencial no disponible.".to_owned())?;
+        Ok((profile, password))
+    }
+    pub async fn mark_saved_session(&self, profile_id: String, id: String) {
+        self.saved_sessions.lock().await.insert(profile_id, id);
+    }
+    pub async fn reconnect_saved(
+        &self,
+        profile: ConnectionProfile,
+        password: String,
+    ) -> Result<ConnectionInfo, String> {
+        let _guard = self.restoring.lock().await;
+        let existing = self.saved_sessions.lock().await.get(&profile.id).cloned();
+        if let Some(id) = existing {
+            if let Ok(session) = self.session(&id).await {
+                if !session.client.is_closed() && !session.sql.is_closed() {
+                    return Ok(session.info.clone());
+                }
+            }
+            self.disconnect(&id).await?;
+        }
+        let info = self
+            .connect(ConnectionInput {
+                name: profile.name,
+                host: profile.host,
+                port: profile.port,
+                database: profile.database,
+                user: profile.user,
+                password,
+            })
+            .await?;
+        self.saved_sessions
+            .lock()
+            .await
+            .insert(profile.id, info.id.clone());
+        Ok(info)
     }
 }

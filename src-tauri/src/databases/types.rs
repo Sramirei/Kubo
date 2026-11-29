@@ -24,7 +24,7 @@ pub struct ConnectionInfo {
     pub version: String,
 }
 
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct TableRef {
     pub schema: String,
     pub name: String,
@@ -38,7 +38,7 @@ pub struct TableInfo {
     pub kind: String,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ColumnInfo {
     pub name: String,
@@ -205,6 +205,8 @@ pub struct DatabaseOperationResult {
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ConnectionProfile {
+    #[serde(default, rename = "autoConnect")]
+    pub auto_connect: bool,
     pub id: String,
     pub name: String,
     pub host: String,

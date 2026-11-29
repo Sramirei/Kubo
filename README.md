@@ -17,7 +17,7 @@ de diagnóstico; el código fuente incorpora ahora la primera vertical del admin
 - Detección de ejecutables Apache, PHP, MySQL, PostgreSQL, MongoDB, Node.js y Python.
 - Comprobación de puertos locales y detalle de la evidencia encontrada.
 - Carga, error, reintento y actualización; sin datos de demostración como fallback.
-- En código fuente: administrador PostgreSQL local con perfiles guardados sin contraseña, bases/esquemas, CRUD visual,
+- En código fuente: administrador PostgreSQL local con credenciales en el almacén seguro y conexión automática, bases/esquemas, CRUD visual,
   estructura y SQL con resultados múltiples/cancelación. [Uso y límites](docs/DATABASES.md).
 
 Un ejecutable detectado no demuestra que esté activo. Un puerto abierto no
@@ -37,8 +37,9 @@ además de las rutas estándar. Consulta el [alcance probado](docs/FUNCTIONAL_AU
 | 5 · Bases de datos | MySQL/SQLite primero, consultas y backups; luego otros motores |
 | 6 · Distribución estable | Compatibilidad, accesibilidad, firma, instaladores y actualizaciones |
 
-Las pantallas futuras explican su alcance. Todavía no hay instalación ni control
-de servicios, proyectos persistentes, dominios, adaptadores adicionales de BD o backups reales.
+Las pantallas futuras explican su alcance. Todavía no hay instalación ni gestión general
+de servicios externos, proyectos persistentes, dominios .test aplicados automáticamente, adaptadores adicionales de BD o backups reales.
+Dominios PHP en código fuente reutiliza Apache/mod_php existente con virtual hosts propios y puertos locales; consulta [uso y límites](docs/DOMAINS.md).
 No uses la alpha como gestor de producción. [Roadmap](docs/ROADMAP.md) ·
 [Requisitos](docs/REQUIREMENTS.md) · [Evidencia actual](docs/VALIDATION.md).
 

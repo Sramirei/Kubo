@@ -27,11 +27,19 @@ compatibles en un directorio propio, nunca reutilizar un datadir ajeno por infer
 
 Controlar explícitamente un servicio externo requeriría un diseño de permisos y
 una acción consentida por el usuario; no se resuelve enviando sudo desde la UI.
-La conexión a bases existentes será otra acción con credenciales suministradas
-por el usuario y almacenadas de forma segura, sin leerlas automáticamente de configs.
+La conexión a bases existentes ya se implementa con credenciales explícitas y
+almacén seguro del SO, sin leerlas automáticamente de configs.
 
 ## Criterio de aceptación
 Una persona puede iniciar, observar, detener y reiniciar el proceso creado por Kubo
 sin terminal, con evidencia de salud y errores accionables. El smoke demuestra que
 Node/NVM, XAMPP y PostgreSQL externos conservan sus archivos y procesos. La gestión
 de proyectos, cliente SQL, catálogo, dominios y backups sigue su roadmap posterior.
+
+## Vertical Apache/PHP implementada
+La prioridad del usuario añade [dominios locales PHP](DOMAINS.md): configuración
+y proceso propio por dominio, comprobación real PHP, inicio/parada, logs acotados,
+proyecto existente y document root public/. No se gestiona el servicio externo de
+XAMPP ni se modifican sus configs. .localhost:puerto funciona sin privilegios; .test
+solo prepara el cambio de resolución revisable. Node gestionado y helper privilegiado
+siguen pendientes. Evidencia integrada en VALIDATION.md.

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-domain-stop"
+description = "Enables the domain_stop command without any pre-configured scope."
+commands.allow = ["domain_stop"]
+
+[[permission]]
+identifier = "deny-domain-stop"
+description = "Denies the domain_stop command without any pre-configured scope."
+commands.deny = ["domain_stop"]

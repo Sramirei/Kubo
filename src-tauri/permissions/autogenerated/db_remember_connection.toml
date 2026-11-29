@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-db-remember-connection"
+description = "Enables the db_remember_connection command without any pre-configured scope."
+commands.allow = ["db_remember_connection"]
+
+[[permission]]
+identifier = "deny-db-remember-connection"
+description = "Denies the db_remember_connection command without any pre-configured scope."
+commands.deny = ["db_remember_connection"]

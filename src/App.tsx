@@ -7,6 +7,7 @@ import type { InspectEnvironment } from './features/diagnostics/types';
 import { useDiagnostics } from './features/diagnostics/useDiagnostics';
 import { ServiceCard } from './features/diagnostics/ServiceCard';
 import { Tooltip } from './Tooltip';
+import { DomainWorkspace } from './features/domains/DomainWorkspace';
 import { DatabaseWorkspace } from './features/databases/DatabaseWorkspace';
 
 const sections = [
@@ -25,7 +26,7 @@ const upcoming: Partial<Record<Section, string>> = {
   Proyectos: 'El registro de carpetas y la configuración de arranque de proyectos todavía no están disponibles.',
   'Bases de datos': 'Las conexiones, las consultas y los respaldos de bases de datos todavía no están disponibles.',
   Catálogo: 'La instalación y actualización de herramientas todavía no están disponibles.',
-  'Dominios locales': 'La configuración de dominios .test todavía no está disponible.',
+
 };
 
 export function App({ inspect = inspectEnvironment }: { inspect?: InspectEnvironment }) {
@@ -77,13 +78,13 @@ export function App({ inspect = inspectEnvironment }: { inspect?: InspectEnviron
     <aside className="sidebar"><div className="brand"><span className="brand-mark"><img src="/brand/symbol.png" alt="" width="32" height="36" /></span><span>Kubo</span></div>
       <nav aria-label="Navegación principal">{sections.map(({ name, icon: Icon, description }) => <Tooltip key={name} content={description} placement="right"><button onClick={() => navigate(name)} aria-label={name} aria-current={page === name ? 'page' : undefined}><Icon size={20} aria-hidden="true" /><span>{name}</span></button></Tooltip>)}</nav>
     </aside>
-    <div className="workspace"><header className="toolbar"><label className="search"><Search size={17} aria-hidden="true" /><Tooltip content={page === 'Bases de datos' ? 'Filtra tablas por nombre o esquema. ⌘K o Ctrl+K enfoca la búsqueda.' : 'Filtra los servicios por nombre o puerto. Atajo: ⌘K o Ctrl+K; Escape borra la búsqueda.'} className="search-field-tooltip"><input ref={search} type="search" aria-label={page === 'Bases de datos' ? 'Buscar tablas' : 'Buscar servicios'} placeholder={page === 'Bases de datos' ? 'Buscar tablas…' : 'Buscar servicios o puertos…'} value={query} onChange={event => {
-        setQuery(event.target.value); if (!['Inicio', 'Lenguajes', 'Herramientas', 'Bases de datos'].includes(page)) setPage('Inicio');
+    <div className="workspace"><header className="toolbar"><label className="search"><Search size={17} aria-hidden="true" /><Tooltip content={page === 'Bases de datos' ? 'Filtra tablas por nombre o esquema. ⌘K o Ctrl+K enfoca la búsqueda.' : page==='Dominios locales'?'Filtra dominios por nombre, carpeta o puerto.': 'Filtra los servicios por nombre o puerto. Atajo: ⌘K o Ctrl+K; Escape borra la búsqueda.'} className="search-field-tooltip"><input ref={search} type="search" aria-label={page === 'Bases de datos' ? 'Buscar tablas' : page === 'Dominios locales'?'Buscar dominios':'Buscar servicios'} placeholder={page === 'Bases de datos' ? 'Buscar tablas…' : page === 'Dominios locales'?'Buscar dominios o proyectos…':'Buscar servicios o puertos…'} value={query} onChange={event => {
+        setQuery(event.target.value); if (!['Inicio', 'Lenguajes', 'Herramientas', 'Bases de datos', 'Dominios locales'].includes(page)) setPage('Inicio');
       }} /></Tooltip><kbd>⌘ / Ctrl K</kbd></label>
       <Tooltip className="refresh-tooltip" content={diagnostics.status === 'loading' ? 'Revisando instalaciones y puertos locales…' : 'Volver a detectar instalaciones, versiones y disponibilidad de los puertos.'}><button className="icon-button" aria-label="Actualizar diagnóstico" disabled={diagnostics.status === 'loading'} onClick={() => void diagnostics.refresh()}><RefreshCw size={17} aria-hidden="true" /></button></Tooltip></header>
       <main id="main" tabIndex={-1}><div className="page-heading"><h1>{page}</h1></div>
         <div hidden={page !== 'Bases de datos'}><DatabaseWorkspace query={page === 'Bases de datos' ? query : ''} /></div>
-        {page === 'Bases de datos' ? null : ['Inicio', 'Lenguajes', 'Herramientas'].includes(page) ? <>{diagnosticPanel}
+        {page === 'Dominios locales'?<DomainWorkspace query={query}/>: page === 'Bases de datos' ? null : ['Inicio', 'Lenguajes', 'Herramientas'].includes(page) ? <>{diagnosticPanel}
           {page === 'Inicio' && <><div className="overview-grid"><section className="panel recent-projects"><div className="panel-heading"><div className="panel-title"><Folder size={20} aria-hidden="true" /><h2>Proyectos recientes</h2></div><Tooltip content="Abrir la sección de proyectos y consultar su disponibilidad."><button className="text-button" onClick={() => navigate('Proyectos')}>Ver proyectos <ArrowRight size={15} aria-hidden="true" /></button></Tooltip></div><div className="empty-projects"><Folder size={30} strokeWidth={1.3} aria-hidden="true" /><p>El registro de proyectos todavía no está disponible.</p></div></section>
           <section className="panel environment"><div className="panel-title"><Activity size={20} aria-hidden="true" /><h2>Este entorno</h2></div><dl><div><dt>Plataforma</dt><dd>{diagnostics.report ? `${diagnostics.report.platform} · ${diagnostics.report.architecture}` : 'Sin verificar'}</dd></div><div><dt>Última revisión</dt><dd>{diagnostics.report ? new Date(diagnostics.report.inspectedAt).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) : 'Pendiente'}</dd></div><div><dt>Modo</dt><dd>Diagnóstico de solo lectura</dd></div></dl></section></div>
           <div className="quick-grid">{(['Bases de datos', 'Catálogo', 'Dominios locales'] as const).map(name => { const item = sections.find(section => section.name === name)!; const Icon = item.icon; return <Tooltip key={name} className="quick-tooltip" content={item.description}><button className="quick-card" aria-label={name} onClick={() => navigate(name)}><div><Icon size={24} strokeWidth={1.5} aria-hidden="true" /><ArrowRight size={17} aria-hidden="true" /></div><h2>{name}</h2></button></Tooltip>; })}</div></>}

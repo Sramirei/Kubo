@@ -647,3 +647,58 @@ async fn postgres_workspace_roundtrip_explorer() {
         .is_err());
     state.disconnect(&info.id).await.unwrap();
 }
+
+#[tokio::test]
+#[ignore = "requires private PostgreSQL and explicit native credential-store QA"]
+async fn postgres_secure_reconnect() {
+    assert_eq!(std::env::var("KUBO_TEST_PG_ISOLATED").as_deref(), Ok("1"));
+    assert_eq!(std::env::var("KUBO_TEST_KEYCHAIN").as_deref(), Ok("1"));
+    let port = std::env::var("KUBO_TEST_PG_PORT").unwrap().parse().unwrap();
+    assert_ne!(port, 5432);
+    let state = DatabaseState::default();
+    let info = state
+        .connect(ConnectionInput {
+            name: "Secure QA".into(),
+            host: "127.0.0.1".into(),
+            port,
+            database: "postgres".into(),
+            user: std::env::var("KUBO_TEST_PG_USER").unwrap(),
+            password: "isolated-qa-password".into(),
+        })
+        .await
+        .unwrap();
+    let temporary = tempfile::tempdir().unwrap();
+    let path = temporary.path().join("connections.json");
+    let profile_id = format!("qa-reconnect-{}", std::process::id());
+    let (profile, password) = state
+        .profile_from_session(&info.id, profile_id.clone())
+        .await
+        .unwrap();
+    credentials::remember(&credentials::NativeStore, &path, profile, &password).unwrap();
+    state.disconnect(&info.id).await.unwrap();
+    let result = async {
+        let (profile, password) = credentials::load(&credentials::NativeStore, &path, &profile_id)?;
+        let restarted = DatabaseState::default();
+        let next = restarted
+            .reconnect_saved(profile.clone(), password.clone())
+            .await?;
+        let repeated = restarted.reconnect_saved(profile, password).await?;
+        assert_eq!(
+            next.id, repeated.id,
+            "idempotent restore must not duplicate backend sessions"
+        );
+        assert!(!restarted
+            .server_catalog(&next.id)
+            .await?
+            .databases
+            .is_empty());
+        restarted.disconnect(&next.id).await?;
+        Ok::<_, String>(())
+    }
+    .await;
+    credentials::remove(&credentials::NativeStore, &path, &profile_id).unwrap();
+    result.unwrap();
+    assert!(!std::fs::read_to_string(path)
+        .unwrap()
+        .contains("isolated-qa-password"));
+}

@@ -16,9 +16,12 @@ test.beforeEach(async ({ page }) => {
         if (command === 'inspect_environment') return { platform: 'fixture', architecture: 'test', inspectedAt: Date.now(), services: [] };
         if (command === 'db_connect') return { id: 'qa', name: 'Fixture UI', host: '127.0.0.1', port: 5432, database: 'fixture_ui', user: 'test', version: 'fixture' };
         if (command === 'db_profiles') return [];
+        if (command === 'db_remember_connection') return [];
         if (command === 'db_save_profile') return [args.profile];
         if (command === 'db_server_catalog') return {databases:[{name:'fixture_ui',owner:'test',connectable:true}],schemas:['public','empty_schema']};
         if (command === 'db_catalog') return [{ schema: 'public', name: 'registros', kind: 'r' }];
+        if (command === 'db_structure_catalog') return {columns,indexes:[{name:'registros_pkey',definition:'CREATE UNIQUE INDEX registros_pkey ON public.registros (id)',unique:true,primary:true,valid:true,constraintBacked:true}],constraints:[],editable:true};
+        if (command === 'db_structure_operation') { const input=args.input as {action:{kind:string;column:{name:string;dataType:{kind:string};nullable:boolean}}}; if(input.action.kind==='addColumn'){const c=input.action.column;columns.push({name:c.name,dataType:c.dataType.kind,nullable:c.nullable,defaultValue:null,primaryKey:false,generated:false,typeSql:'pg_catalog.text'} as typeof columns[number]);} return; }
         if (command === 'db_read') return { columns, rows: records.map(record => ({ cells: [{ value: record.id, truncated: false }, { value: record.nombre, truncated: false }], identity: { tableoid: '1', ctid: record.id, xmin: '1' } })), offset: 0, hasMore: false, editable: true };
         if (command === 'db_mutate') {
           const input = args.input as { identity: { ctid: string }; values: { nombre?: string } };
@@ -106,4 +109,19 @@ test('schemas, table search, database navigation and checkbox-free inserts', asy
  await page.getByRole('button',{name:'Nueva conexión',exact:true}).click();
  await expect(page.getByRole('combobox',{name:'Motor',exact:true})).toBeEnabled();
  await expect(page.getByRole('option',{name:/MySQL/})).toBeDisabled();
+});
+
+
+test('visual structure operations and creation wizard are reachable',async({page})=>{
+ await openWorkspace(page);
+ await page.getByRole('tab',{name:'Estructura',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Estructura de public.registros'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'registros_pkey · Primario'})).toBeVisible();
+ await page.getByLabel('Nombre de columna',{exact:true}).fill('notas');
+ await page.getByRole('button',{name:'Añadir columna',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Eliminar columna notas…'})).toBeVisible();
+ await page.screenshot({path:'test-results/database-visual-structure-fixture.png',fullPage:true});
+ await page.getByRole('button',{name:'Nueva tabla',exact:true}).click();
+ await expect(page.getByRole('dialog',{name:'Crear tabla o esquema'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Crear esquema',exact:true})).toBeDisabled();
 });

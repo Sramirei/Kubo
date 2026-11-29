@@ -4,6 +4,8 @@ import { DatabaseWorkspace } from './DatabaseWorkspace';
 import type { DatabaseClient } from './types';
 
 const client = (): DatabaseClient => ({
+ structureCatalog:vi.fn().mockResolvedValue({columns:[],indexes:[],constraints:[],editable:true}),structureOperation:vi.fn().mockResolvedValue(undefined),
+ rememberConnection:vi.fn().mockResolvedValue([]),reconnectProfile:vi.fn().mockRejectedValue('No credential in fixture'),
  serverCatalog:vi.fn().mockResolvedValue({databases:[{name:'prueba',owner:'test',connectable:true},{name:'otra',owner:'test',connectable:true}],schemas:['public','vacio']}),
  switchDatabase:vi.fn().mockResolvedValue({id:'switched',name:'Prueba',host:'127.0.0.1',port:5432,database:'otra',user:'test',version:'18'}),
  databaseOperation:vi.fn().mockResolvedValue({closedSessionIds:[],error:null}),profiles:vi.fn().mockResolvedValue([]),saveProfile:vi.fn().mockResolvedValue([]),removeProfile:vi.fn().mockResolvedValue([]),
@@ -337,11 +339,10 @@ describe('database explorer',()=>{
 
 
 describe('saved connections and database failures',()=>{
- it('persists only metadata after connecting',async()=>{
+ it('asks Rust to remember an authenticated session without sending a password again',async()=>{
   const api=client();await connect(api);
-  const profile=vi.mocked(api.saveProfile).mock.calls[0][0];
-  expect(profile).toMatchObject({name:'Prueba',host:'127.0.0.1',port:5432,database:'prueba',user:'test'});
-  expect(profile).not.toHaveProperty('password');
+  expect(api.rememberConnection).toHaveBeenCalledWith('1',expect.any(String));
+  expect(api.saveProfile).not.toHaveBeenCalled();
  });
  it('loads saved profiles with a blank password and does not auto-connect',async()=>{
   const api=client();vi.mocked(api.profiles).mockResolvedValue([{id:'saved',name:'Guardada',host:'127.0.0.1',port:5432,database:'prueba',user:'test'}]);
@@ -373,7 +374,7 @@ describe('saved connections and database failures',()=>{
 
 
 it('disconnects while retaining the saved profile',async()=>{
- const api=client();vi.mocked(api.saveProfile).mockImplementation(async profile=>[profile]);vi.mocked(api.profiles).mockResolvedValue([{id:'saved',name:'Prueba',host:'127.0.0.1',port:5432,database:'prueba',user:'test'}]);
+ const api=client();vi.mocked(api.rememberConnection).mockImplementation(async (_id,id)=>[{id,name:'Prueba',host:'127.0.0.1',port:5432,database:'prueba',user:'test',autoConnect:true}]);vi.mocked(api.profiles).mockResolvedValue([{id:'saved',name:'Prueba',host:'127.0.0.1',port:5432,database:'prueba',user:'test'}]);
  await connect(api);
  fireEvent.click(screen.getByRole('button',{name:'Desconectar'}));
  fireEvent.click(await screen.findByRole('button',{name:'Continuar'}));
@@ -386,7 +387,7 @@ it('disconnects while retaining the saved profile',async()=>{
 it('does not overwrite a newly saved profile with a late startup response',async()=>{
  const api=client();let resolve!: (profiles:[])=>void;
  vi.mocked(api.profiles).mockReturnValue(new Promise(done=>{resolve=done;}));
- vi.mocked(api.saveProfile).mockImplementation(async profile=>[profile]);
+ vi.mocked(api.rememberConnection).mockImplementation(async (_id,id)=>[{id,name:'Prueba',host:'127.0.0.1',port:5432,database:'prueba',user:'test',autoConnect:true}]);
  await connect(api);
  fireEvent.click(screen.getByRole('button',{name:'Desconectar'}));
  fireEvent.click(await screen.findByRole('button',{name:'Continuar'}));

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-domain-remove"
+description = "Enables the domain_remove command without any pre-configured scope."
+commands.allow = ["domain_remove"]
+
+[[permission]]
+identifier = "deny-domain-remove"
+description = "Denies the domain_remove command without any pre-configured scope."
+commands.deny = ["domain_remove"]

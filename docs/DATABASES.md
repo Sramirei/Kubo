@@ -2,7 +2,7 @@
 
 ## Disponible en código fuente
 La primera vertical funciona con PostgreSQL local. Bases de datos permite:
-- Guardar perfiles sin contraseña, reconectar, desconectar o eliminar la conexión sin borrar la base.
+- Guardar conexiones con contraseña en el almacén seguro del sistema, conectar automáticamente y desconectar/eliminar sin borrar la base.
 - Explorar bases del servidor → esquemas (incluidos vacíos) → tablas/vistas; buscar por nombre o esquema y abrir menús con clic derecho.
 - Ver columnas, tipos, nulabilidad, valores predeterminados y claves primarias.
 - Consultar filas con filtro, ordenación y paginación sin cargar toda la tabla.
@@ -35,18 +35,41 @@ Detectar PostgreSQL no crea una conexión ni inicia el servidor. El puerto prede
 Los hosts remotos todavía se rechazan; el conector actual usa NoTLS solamente en loopback.
 El selector de motor se puede abrir y muestra qué adaptadores están pendientes.
 
-«Guardar conexión» recuerda nombre, host, puerto, base y usuario. La contraseña nunca
-se escribe en disco: las conexiones guardadas aparecen al reabrir y solicitan la
-contraseña al reconectar (puede quedar vacía si el servidor permite autenticar así).
-No se abre ninguna conexión automáticamente. «Solo esta sesión» evita guardar el perfil.
-Los metadatos se guardan atómicamente en `connections.json` dentro del directorio de
-configuración Tauri de `dev.kubo.desktop`, fuera del repositorio. No es una copia
-ni un almacenamiento de los datos de PostgreSQL.
+«Guardar conexión» guarda la contraseña en Keychain de macOS o Secret Service en
+Linux y activa la conexión automática al iniciar. El secreto nunca se devuelve a
+JavaScript ni se muestra al editar: el campo de contraseña comienza vacío y permite
+reemplazarla. Nombre, host, puerto, base y usuario se guardan en `connections.json`
+dentro del directorio de configuración Tauri de `dev.kubo.desktop`; la contraseña
+no está en ese JSON, localStorage, argumentos de procesos ni logs.
+
+Los perfiles antiguos necesitan introducir la contraseña una vez en Editar conexión
+para activar esta función, porque antes no se guardaba. «Solo esta sesión» permite
+conectar sin persistir la nueva credencial. Desbloquea o permite el acceso al llavero
+si el SO lo solicita. Si el almacén falla, Kubo avisa y no usa texto plano como
+alternativa; la sesión autenticada puede seguir funcionando.
+
+La restauración automática es secuencial e idempotente, con el límite de cinco
+sesiones. Un servidor inaccesible o un llavero bloqueado produce un error por perfil
+y reintento explícito; no hay un bucle de intentos. PostgreSQL conserva los datos;
+la configuración de conexión no es un respaldo. Ver [ADR 0006](adr/0006-secure-automatic-connections.md).
 
 Desconectar conserva el perfil. El menú ⋯ → Eliminar conexión cierra la sesión y
-elimina su perfil guardado. Cerrar Kubo libera las conexiones y conserva los perfiles;
+elimina su perfil guardado y su credencial del almacén seguro. Cerrar Kubo libera las conexiones y conserva los perfiles;
 las escrituras ya confirmadas siguen en PostgreSQL, las transacciones pendientes
 se revierten y los borradores SQL/ediciones sin guardar no persisten.
+
+## Estructura visual
+Estructura muestra columnas, índices, restricciones y claves foráneas entrantes y
+salientes. Permite añadir/renombrar/eliminar columnas y crear/eliminar índices B-tree
+simples o compuestos, opcionalmente únicos. Los índices ligados a restricciones se
+administran desde SQL. Borrar una columna requiere escribir su nombre completo y
+puede eliminar los índices y restricciones propios de esa columna; las dependencias
+externas se protegen con RESTRICT. No se usa CASCADE.
+
+«Nueva tabla» abre el asistente visual de tablas y esquemas. Elige el esquema destino,
+columnas y tipos; permite una PK e identificadores IDENTITY enteros. Las definiciones
+avanzadas se realizan con SQL. Solo se modifican tablas ordinarias con permisos
+reales de propietario. [Comparación y pendientes de phpMyAdmin](PHPMYADMIN_PARITY.md).
 
 ## Editar datos
 El icono de lápiz abre el inspector. Modifica campos y pulsa Guardar cambios.

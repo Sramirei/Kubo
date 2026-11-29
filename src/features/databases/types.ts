@@ -1,3 +1,4 @@
+import type { StructureCatalog, StructureInput } from './StructureEditor';
 export interface ConnectionInput { name: string; host: string; port: number; database: string; user: string; password: string }
 export interface ConnectionInfo extends Omit<ConnectionInput, 'password'> { id: string; version: string }
 export interface TableRef { schema: string; name: string }
@@ -19,9 +20,13 @@ export interface DatabaseClient {
   switchDatabase(id:string,database:string):Promise<ConnectionInfo>;
   databaseOperation(input:DatabaseOperationInput):Promise<DatabaseOperationResult>;
   profiles():Promise<ConnectionProfile[]>;
+  rememberConnection(id:string,profileId:string):Promise<ConnectionProfile[]>;
+  reconnectProfile(id:string):Promise<ConnectionInfo>;
   saveProfile(profile:ConnectionProfile):Promise<ConnectionProfile[]>;
   removeProfile(id:string):Promise<ConnectionProfile[]>;
   catalog(id: string): Promise<TableInfo[]>;
+  structureCatalog(id:string,table:TableRef):Promise<StructureCatalog>;
+  structureOperation(input:StructureInput):Promise<void>;
   describe(id: string, table: TableRef): Promise<ColumnInfo[]>;
   read(input: ReadInput): Promise<DataPage>;
   mutate(input: MutationInput): Promise<number>;
@@ -38,7 +43,7 @@ export interface CsvPreview { columns: string[]; rows: number; sample: string[][
 export interface ExportResult { cancelled: boolean; rows: number; bytes: number }
 export interface TableOperationInput { connectionId: string; table: TableRef; operation: 'rename' | 'truncate' | 'drop'; newName?: string }
 
-export interface ConnectionProfile extends Omit<ConnectionInput, 'password'> { id: string }
+export interface ConnectionProfile extends Omit<ConnectionInput, 'password'> { id: string; autoConnect?:boolean }
 export interface ServerCatalog { databases: {name:string;owner:string;connectable:boolean}[]; schemas:string[] }
 export interface DatabaseOperationInput {connectionId:string;database:string;operation:'rename'|'drop';newName?:string}
 export interface DatabaseOperationResult {closedSessionIds:string[];error:string|null}

@@ -141,3 +141,15 @@
 .db-record-field select { margin-top:6px; width:100%; font-size:11px; }
 .db-record-guide { grid-column:1/-1; padding:0; }
 .db-record-field .db-help { display:block; padding:4px 0; overflow-wrap:anywhere; }
+
+.db-saved-connection { flex-wrap:wrap; }
+.db-saved-connection > .db-error { flex-basis:100%; font-size:11px; }
+
+.db-structure fieldset { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; width:100%; min-width:0; border:1px solid var(--border); border-radius:8px; padding:14px; }
+.db-structure legend { padding:0 5px; font-size:11px; color:var(--muted); }
+.db-structure fieldset label { width:100%; }
+.db-structure label:has(input[type=checkbox]) { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.db-structure input[type=checkbox] { accent-color:var(--accent); width:16px; height:16px; }
+.db-structure .db-table td:last-child { white-space:normal; min-width:190px; max-width:280px; overflow:visible; }
+.db-structure .db-table td:last-child button { margin:2px; font-size:11px; white-space:normal; }
+@media (max-width:900px) { .db-structure fieldset { grid-template-columns:minmax(0,1fr); } }
