@@ -1,3 +1,47 @@
+# Explorador de bases, esquemas y perfiles — 2026-11-29
+
+Se añade jerarquía base/esquema/tabla, esquemas vacíos con USAGE, búsqueda de tablas
+sin perder la vista de datos, retorno al resumen desde la ruta y menú de base,
+cambio de base y operaciones Renombrar/Eliminar con confirmación por nombre.
+El motor se puede desplegar; adaptadores pendientes permanecen deshabilitados.
+«local host» se reconoce como alias loopback. No se habilitan conexiones remotas.
+
+El formulario de registros usa Valor/NULL/Predeterminado sin checkboxes; conserva
+la diferencia entre NULL, cadena vacía y columna omitida. Los perfiles se guardan
+sin contraseña en app_config_dir; desconectar conserva perfil y eliminar conexión
+lo quita. La reconexión requiere contraseña y no se ejecuta automáticamente.
+
+Comandos y resultados locales:
+- `npm test`: 53 pruebas, cinco archivos, todas correctas.
+- `npm run lint` y `npm run build`: correctos.
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml`: 22 pruebas correctas,
+  dos integraciones ignoradas por defecto y ejecutadas explícitamente a continuación.
+- `node scripts/test-postgres.mjs`: dos integraciones correctas en cluster temporal,
+  puerto aleatorio distinto de 5432. Comprueba cambio de base, esquema vacío,
+  renombrado con comillas, borrado, protección de bases del sistema y rechazo con
+  un cliente externo que sigue pudiendo ejecutar SELECT. Incluye la integración
+  previa de CRUD, SQL y CSV. No se modifica el PostgreSQL personal del usuario.
+- `KUBO_CHROME_CHANNEL=chrome npm run test:e2e`: nueve pruebas correctas con Chrome
+  ya instalado. La ejecución inicial sin esta variable no encontró Chromium de
+  Playwright; no se descargó otro navegador para ahorrar disco.
+- `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`,
+  `cargo fmt` y `git diff --check`: correctos.
+
+Las pruebas de perfiles verifican persistencia/relectura/borrado y rechazo de
+campos password. Una regresión RED→GREEN protege perfiles recién guardados frente
+a una respuesta tardía del listado inicial. La UI conserva el destino anterior si
+falla el cambio de base y reconcilia las sesiones ya cerradas aunque falle el DDL.
+
+La evidencia [explorador](evidence/database-explorer-browser-fixture.png) es un
+renderer con datos artificiales explícitos «Fixture UI», no una conexión real.
+La prueba real PostgreSQL está en Rust; la nueva UI nativa macOS/Linux y el diálogo
+de archivos todavía requieren QA manual por plataforma. La app macOS de desarrollo
+compila y sigue ejecutándose con Vite local. CI de esta revisión se comprueba aparte;
+los instaladores alpha publicados no incluyen todavía esta actualización.
+
+Se reutiliza target sin instalaciones adicionales; ocupa aproximadamente 2.9 GiB.
+No se borran artefactos de la aplicación mientras permanece abierta.
+
 # Acciones de tablas y registros — 2026-11-29
 
 Se implementan plegado del árbol, eliminación explícita de conexiones, clic derecho

@@ -1,5 +1,7 @@
 mod actions;
+mod explorer;
 mod postgres;
+pub mod profiles;
 mod query;
 #[cfg(test)]
 mod tests;
@@ -34,6 +36,7 @@ struct Session {
     cancel_gate: Mutex<()>,
     active_operation: Mutex<Option<String>>,
     tasks: Vec<tokio::task::JoinHandle<()>>,
+    config: tokio_postgres::Config,
 }
 impl Drop for Session {
     fn drop(&mut self) {
@@ -44,7 +47,7 @@ impl Drop for Session {
 }
 
 fn validate_host(host: &str) -> Result<&str, String> {
-    match host { "localhost" | "127.0.0.1" => Ok("127.0.0.1"), "::1" => Ok("::1"),
+    match host.trim() { "localhost" | "local host" | "LOCALHOST" | "127.0.0.1" => Ok("127.0.0.1"), "::1" => Ok("::1"),
         _ => Err("Introduce localhost, 127.0.0.1 o ::1. Las conexiones remotas todavía no están disponibles.".into()) }
 }
 fn quote_ident(value: &str) -> String {
@@ -64,6 +67,10 @@ fn db_error(error: tokio_postgres::Error) -> String {
     };
     let message = match db.code().code() {
         "28P01" | "28000" => "Usuario o contraseña incorrectos",
+        "55006" => {
+            "La base de datos tiene otras sesiones activas. Ciérralas antes de renombrar o eliminar"
+        }
+        "42P04" => "Ya existe una base de datos con ese nombre",
         "3D000" => "La base de datos no existe",
         "42501" => "El usuario no tiene permisos para esta operación",
         "23505" => "Ya existe un registro con esa clave única",
@@ -170,6 +177,7 @@ impl DatabaseState {
         };
         let session = Session {
             info: info.clone(),
+            config,
             client,
             sql,
             sql_pid,

@@ -17,7 +17,7 @@ de diagnóstico; el código fuente incorpora ahora la primera vertical del admin
 - Detección de ejecutables Apache, PHP, MySQL, PostgreSQL, MongoDB, Node.js y Python.
 - Comprobación de puertos locales y detalle de la evidencia encontrada.
 - Carga, error, reintento y actualización; sin datos de demostración como fallback.
-- En código fuente: administrador PostgreSQL local con conexiones, tablas, CRUD visual,
+- En código fuente: administrador PostgreSQL local con perfiles guardados sin contraseña, bases/esquemas, CRUD visual,
   estructura y SQL con resultados múltiples/cancelación. [Uso y límites](docs/DATABASES.md).
 
 Un ejecutable detectado no demuestra que esté activo. Un puerto abierto no

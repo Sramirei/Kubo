@@ -170,3 +170,45 @@ pub struct TableOperationInput {
     pub operation: TableOperation,
     pub new_name: Option<String>,
 }
+
+#[derive(Serialize)]
+pub struct DatabaseInfo {
+    pub name: String,
+    pub owner: String,
+    pub connectable: bool,
+}
+#[derive(Serialize)]
+pub struct ServerCatalog {
+    pub databases: Vec<DatabaseInfo>,
+    pub schemas: Vec<String>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DatabaseOperation {
+    Rename,
+    Drop,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatabaseOperationInput {
+    pub connection_id: String,
+    pub database: String,
+    pub operation: DatabaseOperation,
+    pub new_name: Option<String>,
+}
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatabaseOperationResult {
+    pub closed_session_ids: Vec<String>,
+    pub error: Option<String>,
+}
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConnectionProfile {
+    pub id: String,
+    pub name: String,
+    pub host: String,
+    pub port: u16,
+    pub database: String,
+    pub user: String,
+}

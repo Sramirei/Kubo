@@ -6,6 +6,12 @@ async function call<T>(command: string, args: Record<string, unknown>): Promise<
 }
 export const databaseClient: DatabaseClient = {
   connect: input => call('db_connect', { input }),
+  serverCatalog: id => call('db_server_catalog',{id}),
+  switchDatabase: (id,database) => call('db_switch_database',{id,database}),
+  databaseOperation: input => call('db_database_operation',{input}),
+  profiles: () => call('db_profiles',{}),
+  saveProfile: profile => call('db_save_profile',{profile}),
+  removeProfile: id => call('db_remove_profile',{id}),
   disconnect: id => call('db_disconnect', { id }),
   catalog: id => call('db_catalog', { id }),
   describe: (id, table) => call('db_describe', { id, table }),

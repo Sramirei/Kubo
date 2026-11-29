@@ -121,6 +121,55 @@ async fn db_table_operation(
     state.table_operation(input).await
 }
 
+#[tauri::command]
+async fn db_server_catalog(
+    state: tauri::State<'_, databases::DatabaseState>,
+    id: String,
+) -> Result<databases::ServerCatalog, String> {
+    state.server_catalog(&id).await
+}
+#[tauri::command]
+async fn db_switch_database(
+    state: tauri::State<'_, databases::DatabaseState>,
+    id: String,
+    database: String,
+) -> Result<databases::ConnectionInfo, String> {
+    state.switch_database(&id, &database).await
+}
+#[tauri::command]
+async fn db_database_operation(
+    state: tauri::State<'_, databases::DatabaseState>,
+    input: databases::DatabaseOperationInput,
+) -> Result<databases::DatabaseOperationResult, String> {
+    state.database_operation(input).await
+}
+fn profiles_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    use tauri::Manager;
+    Ok(app
+        .path()
+        .app_config_dir()
+        .map_err(|_| "No se pudo localizar la configuración local.".to_owned())?
+        .join("connections.json"))
+}
+#[tauri::command]
+fn db_profiles(app: tauri::AppHandle) -> Result<Vec<databases::ConnectionProfile>, String> {
+    databases::profiles::list(&profiles_path(&app)?)
+}
+#[tauri::command]
+fn db_save_profile(
+    app: tauri::AppHandle,
+    profile: databases::ConnectionProfile,
+) -> Result<Vec<databases::ConnectionProfile>, String> {
+    databases::profiles::change(&profiles_path(&app)?, Some(profile), None)
+}
+#[tauri::command]
+fn db_remove_profile(
+    app: tauri::AppHandle,
+    id: String,
+) -> Result<Vec<databases::ConnectionProfile>, String> {
+    databases::profiles::change(&profiles_path(&app)?, None, Some(&id))
+}
+
 pub fn run() {
     // Contributor-only check: explicit credentials arrive over stdin, never argv or logs.
     if std::env::args().nth(1).as_deref() == Some("--check-database") {
@@ -174,7 +223,13 @@ pub fn run() {
             db_export_csv,
             db_preview_import,
             db_import_csv,
-            db_table_operation
+            db_table_operation,
+            db_server_catalog,
+            db_switch_database,
+            db_database_operation,
+            db_profiles,
+            db_save_profile,
+            db_remove_profile
         ])
         .run(tauri::generate_context!())
         .expect("No se pudo iniciar Kubo");

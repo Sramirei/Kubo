@@ -15,6 +15,12 @@ export interface QueryOutcome { results: QueryResult[]; error: string | null; wa
 export interface DatabaseClient {
   connect(input: ConnectionInput): Promise<ConnectionInfo>;
   disconnect(id: string): Promise<void>;
+  serverCatalog(id:string):Promise<ServerCatalog>;
+  switchDatabase(id:string,database:string):Promise<ConnectionInfo>;
+  databaseOperation(input:DatabaseOperationInput):Promise<DatabaseOperationResult>;
+  profiles():Promise<ConnectionProfile[]>;
+  saveProfile(profile:ConnectionProfile):Promise<ConnectionProfile[]>;
+  removeProfile(id:string):Promise<ConnectionProfile[]>;
   catalog(id: string): Promise<TableInfo[]>;
   describe(id: string, table: TableRef): Promise<ColumnInfo[]>;
   read(input: ReadInput): Promise<DataPage>;
@@ -31,3 +37,8 @@ export interface CsvInput { connectionId: string; table: TableRef; csv: string }
 export interface CsvPreview { columns: string[]; rows: number; sample: string[][] }
 export interface ExportResult { cancelled: boolean; rows: number; bytes: number }
 export interface TableOperationInput { connectionId: string; table: TableRef; operation: 'rename' | 'truncate' | 'drop'; newName?: string }
+
+export interface ConnectionProfile extends Omit<ConnectionInput, 'password'> { id: string }
+export interface ServerCatalog { databases: {name:string;owner:string;connectable:boolean}[]; schemas:string[] }
+export interface DatabaseOperationInput {connectionId:string;database:string;operation:'rename'|'drop';newName?:string}
+export interface DatabaseOperationResult {closedSessionIds:string[];error:string|null}

@@ -1,19 +1,22 @@
 import { useState } from 'react';
 import type { ColumnInfo, DataRow } from './types';
 import { Action } from './Controls';
+type ValueMode = 'value' | 'null' | 'default';
 export function RecordEditor({ columns, row, mode, busy, onSave, onClose }: {columns: ColumnInfo[];row: DataRow|null;mode:'insert'|'update'|'duplicate';busy:boolean;onSave(values:Record<string,string|null>):Promise<void>;onClose():void}) {
- const initial=Object.fromEntries(columns.map((c,i)=>[c.name,row?row.cells[i].value:(!c.nullable&&!c.defaultValue?'':null)]));
- const [values,setValues]=useState<Record<string,string|null>>(initial);
- const [included,setIncluded]=useState<Set<string>>(()=>new Set(mode==='duplicate'?columns.filter(c=>!c.primaryKey&&!c.generated).map(c=>c.name):mode==='insert'?columns.filter(c=>!c.generated&&!c.nullable&&!c.defaultValue).map(c=>c.name):[]));
- const changed=mode==='update'?Object.fromEntries(Object.entries(values).filter(([name,value])=>value!==initial[name])):Object.fromEntries(Object.entries(values).filter(([name])=>included.has(name)));
- const dirty=Object.keys(changed).length>0;
- return <aside className="db-record" aria-label="Editor de registro"><div className="db-pane-heading"><h2>{mode==='update'?'Editar registro':mode==='duplicate'?'Duplicar registro':'Nuevo registro'}</h2><Action tip="Descartar edición" aria-label="Cerrar editor" disabled={busy} onClick={()=>{onClose();}}>×</Action></div>
+ const initial=Object.fromEntries(columns.map((c,i)=>[c.name,row?row.cells[i].value:null]));
+ const [values,setValues]=useState<Record<string,string>>(()=>Object.fromEntries(columns.map(c=>[c.name,initial[c.name]??''])));
+ const [modes,setModes]=useState<Record<string,ValueMode>>(()=>Object.fromEntries(columns.map(c=>[c.name,c.generated||((mode==='insert'&&c.defaultValue)||(mode==='duplicate'&&c.primaryKey))?'default':row?initial[c.name]===null?'null':'value':c.nullable?'null':'value'])));
+ const changed=Object.fromEntries(columns.filter(c=>!c.generated&&modes[c.name]!=='default'&&(mode!=='update'||(modes[c.name]==='null'?null:values[c.name])!==initial[c.name])).map(c=>[c.name,modes[c.name]==='null'?null:values[c.name]]));
+ return <aside className="db-record" aria-label="Editor de registro"><div className="db-pane-heading"><h2>{mode==='update'?'Editar registro':mode==='duplicate'?'Duplicar registro':'Nuevo registro'}</h2><Action tip="Descartar edición" aria-label="Cerrar editor" disabled={busy} onClick={onClose}>×</Action></div>
  <form onSubmit={event=>{event.preventDefault();void onSave(changed);}}>
+ <p className="db-help db-record-guide">Introduce el valor de cada campo. NULL significa sin valor; Predeterminado deja que PostgreSQL lo genere. Un texto vacío se guarda como texto vacío.</p>
  {columns.map(column=><div className="db-record-field" key={column.name}>
-  <label>{column.name}<small>{column.dataType}{column.primaryKey?' · clave primaria':''}</small><textarea aria-label={column.name} rows={2} disabled={busy||column.generated||(mode!=='update'&&!included.has(column.name))} value={values[column.name]??''} onChange={event=>setValues({...values,[column.name]:event.target.value})}/></label>
-  {!column.generated&&<div className="db-field-options"><label><input type="checkbox" checked={values[column.name]===null} disabled={busy||(mode!=='update'&&!included.has(column.name))} onChange={event=>setValues({...values,[column.name]:event.target.checked?null:''})}/>NULL</label>{mode!=='update'&&<label><input type="checkbox" checked={included.has(column.name)} disabled={busy} onChange={event=>setIncluded(previous=>{const next=new Set(previous);if(event.target.checked)next.add(column.name);else next.delete(column.name);return next;})}/>Enviar valor</label>}</div>}
-  {mode!=='update'&&!included.has(column.name)&&<small className="db-help">{column.generated?'Generado por PostgreSQL':column.defaultValue?'Usará su valor predeterminado':'Columna omitida: PostgreSQL aplicará sus reglas'}</small>}
+  <label>{column.name}<small>{column.dataType}{column.primaryKey?' · clave primaria':''}</small><textarea aria-label={column.name} rows={2} disabled={busy||column.generated||modes[column.name]!=='value'} placeholder={modes[column.name]==='default'?'Predeterminado':modes[column.name]==='null'?'NULL':undefined} value={modes[column.name]==='value'?values[column.name]:''} onChange={event=>{setValues({...values,[column.name]:event.target.value});setModes({...modes,[column.name]:'value'});}}/></label>
+  <select aria-label={`Modo de ${column.name}`} disabled={busy||column.generated} value={modes[column.name]} onChange={event=>setModes({...modes,[column.name]:event.target.value as ValueMode})}>
+   <option value="value">Valor</option>{column.nullable&&<option value="null">NULL · sin valor</option>}{(mode!=='update'||column.generated)&&<option value="default">{column.generated?'Generado por PostgreSQL':'Predeterminado'}</option>}
+  </select>
+  {modes[column.name]==='default'&&<small className="db-help">{column.defaultValue??'Se aplicarán las reglas de la columna'}</small>}
  </div>)}
- <div className="db-form-actions"><button type="button" disabled={busy} onClick={()=>{onClose();}}>Descartar</button><button className="db-primary" disabled={busy||(mode==='update'&&!dirty)}>Guardar cambios</button></div>
+ <div className="db-form-actions"><button type="button" disabled={busy} onClick={onClose}>Descartar</button><button className="db-primary" disabled={busy||(mode==='update'&&!Object.keys(changed).length)}>Guardar cambios</button></div>
  </form></aside>;
 }

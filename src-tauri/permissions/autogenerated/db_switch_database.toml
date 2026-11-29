@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-db-switch-database"
+description = "Enables the db_switch_database command without any pre-configured scope."
+commands.allow = ["db_switch_database"]
+
+[[permission]]
+identifier = "deny-db-switch-database"
+description = "Denies the db_switch_database command without any pre-configured scope."
+commands.deny = ["db_switch_database"]

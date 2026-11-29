@@ -122,3 +122,22 @@
 .db-operations label { display: grid; gap: 8px; font-size: 12px; width: min(360px,100%); }
 .db-row-actions button { white-space: nowrap; }
 @media (max-width: 900px) { .db-insert-panel .db-record > form { grid-template-columns: minmax(0,1fr); } .db-pane-heading { flex-wrap: wrap; } }
+
+.db-table-search { display:grid; gap:6px; padding:12px; font-size:11px; color:var(--muted); }
+.db-table-search input { width:100%; font-size:12px; }
+.db-schema { padding-left:10px; border-left:1px solid var(--border); margin-left:5px; }
+.db-schema > button { display:flex; gap:5px; color:var(--muted); }
+.db-schema .db-empty { padding:6px 10px; font-size:10px; }
+.db-connection .db-tree-row > .db-tree-title { flex:1; width:auto; min-width:0; }
+.db-breadcrumb { border:0; background:transparent; padding:0; min-height:24px; font:inherit; color:var(--accent); text-decoration:underline; text-underline-offset:4px; }
+.db-database-summary { padding:18px; display:grid; gap:16px; }
+.db-database-summary p { font-size:12px; color:var(--muted); }
+.db-summary-schema { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:12px 0; border-top:1px solid var(--border); }
+.db-summary-schema h3 { width:100%; font-size:13px; }
+.db-saved-connection { display:flex; gap:4px; padding:8px; border-bottom:1px solid var(--border); }
+.db-saved-connection > .tooltip-trigger:first-child { min-width:0; flex:1; }
+.db-saved-connection button { width:100%; text-align:left; flex-direction:column; align-items:flex-start; overflow-wrap:anywhere; }
+.db-saved-connection small { font-size:10px; color:var(--muted); }
+.db-record-field select { margin-top:6px; width:100%; font-size:11px; }
+.db-record-guide { grid-column:1/-1; padding:0; }
+.db-record-field .db-help { display:block; padding:4px 0; overflow-wrap:anywhere; }

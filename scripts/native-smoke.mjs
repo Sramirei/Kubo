@@ -80,6 +80,7 @@ try {
   await execute('const button=[...document.querySelectorAll("button")].find(b=>b.textContent==="Nueva conexión");button.click();');
   await waitFor('return Boolean(document.querySelector("dialog[open] input[name=user]"))');
   await execute('for(const [name,value] of Object.entries(arguments[0])){const input=document.querySelector(`dialog input[name=${name}]`);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(input,String(value));input.dispatchEvent(new Event("input",{bubbles:true}));}',[{name:'QA temporal',host:'127.0.0.1',port:fixture.port,user:fixture.user,database:fixture.database}]);
+  await execute('const select=[...document.querySelectorAll("dialog select")].find(s=>[...s.options].some(o=>o.value==="no"));select.value="no";select.dispatchEvent(new Event("change",{bubbles:true}));');
   await execute('document.querySelector("dialog form").requestSubmit()');
   await waitFor(`return Boolean(document.querySelector('.db-tree button[aria-label="public.kubo_qa"]'))`);
   await execute(`document.querySelector('.db-tree button[aria-label="public.kubo_qa"]').click()`);

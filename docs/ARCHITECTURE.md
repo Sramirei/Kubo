@@ -21,6 +21,8 @@ Manifiestos versionados: id, versión, plataforma/arquitectura, URL, hash, licen
 La primera vertical PostgreSQL implementa sesiones y adaptadores según
 [ADR 0003](adr/0003-database-workspace.md). Las credenciales llegan explícitamente
 y solo se usan en sesión; núcleo y editor visual separados de la conexión SQL.
+[ADR 0005](adr/0005-database-explorer-profiles.md) añade perfiles nativos sin
+contraseña, exploración por base/esquema y administración mediante conexión de mantenimiento.
 El [alcance real](DATABASES.md) distingue esta entrega de los objetivos siguientes.
 
 Interfaz común para conectar, listar, consultar, cancelar y respaldar; capacidades por motor (SQL frente a documentos). Paginación y límites, protección de secretos, consultas parametrizadas donde corresponda, confirmación para operaciones destructivas. Adaptadores de backup específicos; validar restauraciones en entorno aislado.

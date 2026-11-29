@@ -2,13 +2,14 @@
 
 ## Disponible en código fuente
 La primera vertical funciona con PostgreSQL local. Bases de datos permite:
-- Crear y quitar conexiones de sesión sin borrar la base; árbol plegable y acciones de conexión.
-- Listar tablas/vistas y abrir su menú con clic derecho o el botón de acciones.
+- Guardar perfiles sin contraseña, reconectar, desconectar o eliminar la conexión sin borrar la base.
+- Explorar bases del servidor → esquemas (incluidos vacíos) → tablas/vistas; buscar por nombre o esquema y abrir menús con clic derecho.
 - Ver columnas, tipos, nulabilidad, valores predeterminados y claves primarias.
 - Consultar filas con filtro, ordenación y paginación sin cargar toda la tabla.
 - Insertar, editar, duplicar y borrar registros; selección de fila, acciones con texto, doble clic y menú contextual.
 - Exportar tablas/vistas completas a CSV e importar CSV en tablas existentes con vista previa y transacción atómica.
 - Renombrar, vaciar o eliminar tablas/vistas con confirmación; sin CASCADE.
+- Renombrar o eliminar bases de usuario desde su resumen → Operaciones, con confirmación por nombre.
 - Ejecutar SQL seleccionado o scripts, ver varios resultados, cancelar y controlar
   transacciones con COMMIT/ROLLBACK en el editor.
 - Preparar CREATE TABLE y ALTER TABLE desde acciones de estructura para
@@ -16,7 +17,7 @@ La primera vertical funciona con PostgreSQL local. Bases de datos permite:
   usuario PostgreSQL tenga autorizadas; no se limita a SELECT.
 
 MySQL/MariaDB, SQLite, MongoDB, relaciones/índices con editores visuales dedicados,
-backups/restauración, perfiles persistentes y conexiones
+backups/restauración y conexiones
 remotas siguen siendo entregas pendientes. No hay controles que los simulen.
 El mockup es la dirección visual del administrador completo, no una certificación
 de cada pestaña o motor en esta vertical.
@@ -27,17 +28,37 @@ de cada pestaña o motor en esta vertical.
    usuario y contraseña de una instalación PostgreSQL que ya esté funcionando.
 3. Pulsa Conectar. Kubo autentica y lista solo los objetos accesibles a ese usuario.
 4. Selecciona una tabla para cargar Datos o Estructura. SQL funciona también sin
-   seleccionar tabla. La búsqueda superior filtra nombres de objetos.
+   seleccionar tabla. «Buscar tablas» en Conexiones filtra nombres y esquemas, sin cambiar los datos de la tabla abierta.
 
-Detectar PostgreSQL no crea una conexión ni inicia el servidor. La contraseña no
-se guarda y las conexiones duran esta sesión. Al desconectar o cerrar Kubo hay que
-introducir las credenciales otra vez. El puerto predeterminado es 5432.
+Detectar PostgreSQL no crea una conexión ni inicia el servidor. El puerto predeterminado es 5432.
+`localhost`, `local host` y `127.0.0.1` apuntan al loopback IPv4; `::1` usa IPv6.
+Los hosts remotos todavía se rechazan; el conector actual usa NoTLS solamente en loopback.
+El selector de motor se puede abrir y muestra qué adaptadores están pendientes.
+
+«Guardar conexión» recuerda nombre, host, puerto, base y usuario. La contraseña nunca
+se escribe en disco: las conexiones guardadas aparecen al reabrir y solicitan la
+contraseña al reconectar (puede quedar vacía si el servidor permite autenticar así).
+No se abre ninguna conexión automáticamente. «Solo esta sesión» evita guardar el perfil.
+Los metadatos se guardan atómicamente en `connections.json` dentro del directorio de
+configuración Tauri de `dev.kubo.desktop`, fuera del repositorio. No es una copia
+ni un almacenamiento de los datos de PostgreSQL.
+
+Desconectar conserva el perfil. El menú ⋯ → Eliminar conexión cierra la sesión y
+elimina su perfil guardado. Cerrar Kubo libera las conexiones y conserva los perfiles;
+las escrituras ya confirmadas siguen en PostgreSQL, las transacciones pendientes
+se revierten y los borradores SQL/ediciones sin guardar no persisten.
 
 ## Editar datos
 El icono de lápiz abre el inspector. Modifica campos y pulsa Guardar cambios.
-NULL y texto vacío son diferentes. En registros nuevos, «Enviar valor» decide si
-la columna se envía; las omitidas usan sus valores predeterminados o las reglas
-del motor. Las columnas generadas se omiten. Duplicar no copia la clave primaria.
+El formulario usa campos de valor y un selector por columna, sin checkboxes:
+- Valor: envía exactamente el contenido, incluido el texto vacío.
+- NULL · sin valor: envía NULL; disponible en columnas que lo permiten.
+- Predeterminado: al insertar omite la columna para que PostgreSQL aplique su default.
+
+Los identificadores automáticos se dejan en Predeterminado; las columnas generadas
+se omiten y no se editan. Duplicar no copia la clave primaria, pero conserva los
+otros valores aunque la columna tenga un default. Editar envía solo los cambios;
+NULL y texto vacío nunca se confunden.
 
 Las ediciones/borrados visuales requieren clave primaria y se identifican mediante
 la tabla física, ubicación y versión PostgreSQL (`tableoid`, `ctid`, `xmin`). Si
@@ -148,3 +169,33 @@ Vaciar/eliminar requieren escribir el nombre completo `esquema.objeto`.
 Se confirman aparte de las transacciones abiertas en SQL. Durante estas acciones
 no se puede iniciar SQL ni cambiar el destino; un fallo al actualizar el catálogo
 después no se presenta como si una operación ya confirmada se hubiera revertido.
+
+
+## Bases de datos y esquemas
+El árbol muestra las bases no plantilla del servidor. Las que no permiten CONNECT
+al usuario se muestran deshabilitadas. Al abrir otra base se autentica con las
+credenciales de la sesión mantenidas únicamente en memoria. Solo después de conectar
+se cierra la sesión anterior; si falla, se conserva la vista anterior. Se confirma
+el descarte de SQL/transacciones pendientes. Si había perfil guardado, se actualiza
+su base seleccionada. Con cinco sesiones abiertas puede ser necesario desconectar
+una antes de cambiar de base (el cambio necesita una plaza temporal).
+
+Cada base despliega sus esquemas con permiso USAGE, incluidos los vacíos; no se
+muestran esquemas de sistema. Los nombres schema.tabla siguen visibles en la ruta,
+los tooltips y el nombre accesible de los botones. La búsqueda superior y la del
+árbol se aplican conjuntamente.
+
+Pulsa el nombre de la base en la ruta superior para volver a su resumen. El menú ⋯
+o clic derecho de su nodo permite abrir Resumen u Operaciones. En el resumen se
+pueden preparar CREATE DATABASE y CREATE SCHEMA para revisión en SQL.
+Operaciones permite renombrar o eliminar la base seleccionada. Ambas requieren
+escribir el nombre actual; eliminar destruye todos sus esquemas y datos.
+
+Kubo abre una conexión de mantenimiento a `postgres`, comprueba existencia/propiedad
+y el nombre destino, y cierra únicamente sus sesiones de la base afectada. Las
+credenciales deben poder conectar a `postgres`. No termina conexiones de otras
+aplicaciones ni usa DROP FORCE. Si PostgreSQL rechaza la acción por sesiones externas,
+se informa de que las sesiones propias ya se cerraron y se permite reconectar.
+No se reabre automáticamente la sesión cerrada: se actualiza el perfil y se
+solicita reconexión. PostgreSQL aplica los permisos reales. Las bases `postgres`,
+`template0` y `template1` están protegidas en estos controles.

@@ -15,6 +15,9 @@ test.beforeEach(async ({ page }) => {
         if (command.startsWith('plugin:event|')) return 1;
         if (command === 'inspect_environment') return { platform: 'fixture', architecture: 'test', inspectedAt: Date.now(), services: [] };
         if (command === 'db_connect') return { id: 'qa', name: 'Fixture UI', host: '127.0.0.1', port: 5432, database: 'fixture_ui', user: 'test', version: 'fixture' };
+        if (command === 'db_profiles') return [];
+        if (command === 'db_save_profile') return [args.profile];
+        if (command === 'db_server_catalog') return {databases:[{name:'fixture_ui',owner:'test',connectable:true}],schemas:['public','empty_schema']};
         if (command === 'db_catalog') return [{ schema: 'public', name: 'registros', kind: 'r' }];
         if (command === 'db_read') return { columns, rows: records.map(record => ({ cells: [{ value: record.id, truncated: false }, { value: record.nombre, truncated: false }], identity: { tableoid: '1', ctid: record.id, xmin: '1' } })), offset: 0, hasMore: false, editable: true };
         if (command === 'db_mutate') {
@@ -72,3 +75,35 @@ for (const width of [720, 1280, 1580]) {
     await page.screenshot({ path: `test-results/database-actions-${width}.png`, fullPage: true });
   });
 }
+
+test('schemas, table search, database navigation and checkbox-free inserts', async ({page})=>{
+ await openWorkspace(page);
+ await page.getByRole('searchbox',{name:'Buscar tablas de la conexión',exact:true}).fill('ausente');
+ await expect(page.getByRole('button',{name:'public.registros',exact:true})).toHaveCount(0);
+ await expect(page.getByText('Ana de prueba',{exact:true})).toBeVisible();
+ await page.getByRole('searchbox',{name:'Buscar tablas de la conexión',exact:true}).clear();
+ await page.getByRole('button',{name:'Esquema public',exact:true}).click();
+ await expect(page.getByRole('button',{name:'public.registros',exact:true})).toBeHidden();
+ await page.getByRole('button',{name:'Esquema public',exact:true}).click();
+ await page.getByRole('tab',{name:'Insertar',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Nuevo registro'})).toBeVisible();
+ await expect(page.locator('.db-record input[type=checkbox]')).toHaveCount(0);
+ await expect(page.getByLabel('Modo de nombre',{exact:true})).toHaveValue('value');
+ await page.screenshot({path:'test-results/database-explorer-insert.png',fullPage:true});
+ await page.getByRole('button',{name:'Resumen de la base fixture_ui'}).click();
+ await page.getByRole('button',{name:'Continuar',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Base de datos fixture_ui'})).toBeVisible();
+ await expect(page.getByText('Esquema vacío',{exact:true}).last()).toBeVisible();
+ await page.screenshot({path:'test-results/database-explorer-overview.png',fullPage:true});
+ await page.getByRole('button',{name:'Acciones de la base fixture_ui'}).click();
+ await page.getByRole('menuitem',{name:'Operaciones de base de datos…'}).click();
+ await expect(page.getByRole('button',{name:'Eliminar base de datos…'})).toBeVisible();
+ await page.getByRole('button',{name:'Eliminar base de datos…'}).click();
+ await expect(page.getByRole('button',{name:'Continuar',exact:true})).toBeDisabled();
+ await page.getByLabel('Escribe fixture_ui',{exact:true}).fill('fixture_ui');
+ await expect(page.getByRole('button',{name:'Continuar',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'Cancelar',exact:true}).click();
+ await page.getByRole('button',{name:'Nueva conexión',exact:true}).click();
+ await expect(page.getByRole('combobox',{name:'Motor',exact:true})).toBeEnabled();
+ await expect(page.getByRole('option',{name:/MySQL/})).toBeDisabled();
+});

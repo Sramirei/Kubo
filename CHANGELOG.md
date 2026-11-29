@@ -1,6 +1,9 @@
 # Changelog
 
 ## Sin publicar
+- Explorador por bases y esquemas (incluidos vacíos), búsqueda de tablas, resumen y operaciones de base con confirmación por nombre.
+- Perfiles de conexión persistentes sin contraseña; desconectar conserva el perfil y eliminar conexión lo borra.
+- Selector de motor navegable con disponibilidad explícita, alias «local host» y formulario de registros sin checkboxes con Valor/NULL/Predeterminado.
 - Árbol plegable, eliminación explícita de conexiones y menús de tablas/registros con teclado y clic derecho.
 - Barra Insertar/Importar/Exportar/Operaciones y acciones de datos con selección, texto y doble clic.
 - CSV completo, vista previa de importación, COPY atómico y operaciones PostgreSQL de renombrado/vaciado/eliminación.

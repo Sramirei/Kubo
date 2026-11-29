@@ -524,3 +524,126 @@ async fn csv_and_table_actions_roundtrip(state: &DatabaseState, id: &str, schema
         .await
         .is_err());
 }
+
+#[test]
+fn accepts_common_localhost_spelling_without_enabling_remote_access() {
+    assert_eq!(validate_host(" local host ").unwrap(), "127.0.0.1");
+    assert_eq!(validate_host("LOCALHOST").unwrap(), "127.0.0.1");
+    assert!(validate_host("postgres.example.com").is_err());
+}
+
+#[tokio::test]
+#[ignore = "requires private disposable cluster"]
+async fn postgres_workspace_roundtrip_explorer() {
+    assert_eq!(std::env::var("KUBO_TEST_PG_ISOLATED").as_deref(), Ok("1"));
+    let port = std::env::var("KUBO_TEST_PG_PORT").unwrap().parse().unwrap();
+    assert_ne!(port, 5432);
+    let state = DatabaseState::default();
+    let info = state
+        .connect(ConnectionInput {
+            name: "Explorer QA".into(),
+            host: "local host".into(),
+            port,
+            database: "postgres".into(),
+            user: std::env::var("KUBO_TEST_PG_USER").unwrap(),
+            password: String::new(),
+        })
+        .await
+        .unwrap();
+    let session = state.session(&info.id).await.unwrap();
+    let name = format!("kubo_explorer_{}", std::process::id());
+    session
+        .client
+        .batch_execute(&format!("CREATE DATABASE {}", quote_ident(&name)))
+        .await
+        .unwrap();
+    let server = state.server_catalog(&info.id).await.unwrap();
+    assert!(server
+        .databases
+        .iter()
+        .any(|d| d.name == name && d.connectable));
+    let next = state.switch_database(&info.id, &name).await.unwrap();
+    let next_session = state.session(&next.id).await.unwrap();
+    next_session
+        .client
+        .batch_execute("CREATE SCHEMA empty_schema")
+        .await
+        .unwrap();
+    assert!(state
+        .server_catalog(&next.id)
+        .await
+        .unwrap()
+        .schemas
+        .contains(&"empty_schema".into()));
+    let renamed = format!("{name}\" renamed");
+    let result = state
+        .database_operation(DatabaseOperationInput {
+            connection_id: next.id.clone(),
+            database: name.clone(),
+            operation: DatabaseOperation::Rename,
+            new_name: Some(renamed.clone()),
+        })
+        .await
+        .unwrap();
+    assert!(result.error.is_none(), "{:?}", result.error);
+    assert_eq!(result.closed_session_ids, vec![next.id.clone()]);
+    assert!(state.session(&next.id).await.is_err());
+    assert!(state
+        .server_catalog(&info.id)
+        .await
+        .unwrap()
+        .databases
+        .iter()
+        .any(|d| d.name == renamed));
+    // An external client must survive an attempted DROP; never use FORCE.
+    let reopened = state.switch_database(&info.id, &renamed).await.unwrap();
+    let reopened_session = state.session(&reopened.id).await.unwrap();
+    let (external, external_driver) = reopened_session.config.connect(NoTls).await.unwrap();
+    let external_task = tokio::spawn(async move {
+        let _ = external_driver.await;
+    });
+    let rejected = state
+        .database_operation(DatabaseOperationInput {
+            connection_id: reopened.id.clone(),
+            database: renamed.clone(),
+            operation: DatabaseOperation::Drop,
+            new_name: None,
+        })
+        .await
+        .unwrap();
+    assert!(rejected
+        .error
+        .as_deref()
+        .is_some_and(|e| e.contains("55006")));
+    assert_eq!(rejected.closed_session_ids, vec![reopened.id]);
+    assert_eq!(
+        external
+            .query_one("SELECT 1", &[])
+            .await
+            .unwrap()
+            .get::<_, i32>(0),
+        1
+    );
+    drop(external);
+    external_task.abort();
+    let result = state
+        .database_operation(DatabaseOperationInput {
+            connection_id: info.id.clone(),
+            database: renamed,
+            operation: DatabaseOperation::Drop,
+            new_name: None,
+        })
+        .await
+        .unwrap();
+    assert!(result.error.is_none());
+    assert!(state
+        .database_operation(DatabaseOperationInput {
+            connection_id: info.id.clone(),
+            database: "postgres".into(),
+            operation: DatabaseOperation::Drop,
+            new_name: None
+        })
+        .await
+        .is_err());
+    state.disconnect(&info.id).await.unwrap();
+}
