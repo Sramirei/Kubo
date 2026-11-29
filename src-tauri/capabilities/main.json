@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Diagn\u00f3stico y administrador de bases locales, \u00fanicamente ventana principal.",
+  "description": "Diagnóstico y administrador de bases locales, únicamente ventana principal.",
   "windows": [
     "main"
   ],
@@ -17,6 +17,10 @@
     "allow-db-cancel",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
-    "core:window:allow-destroy"
+    "core:window:allow-destroy",
+    "allow-db-export-csv",
+    "allow-db-preview-import",
+    "allow-db-import-csv",
+    "allow-db-table-operation"
   ]
 }

@@ -1,3 +1,4 @@
+mod actions;
 mod postgres;
 mod query;
 #[cfg(test)]
@@ -69,6 +70,12 @@ fn db_error(error: tokio_postgres::Error) -> String {
         "23503" => "Una relación entre tablas impide esta operación",
         "23502" => "Falta un valor obligatorio",
         "22P02" | "22007" | "22003" => "Un valor no corresponde al tipo de la columna",
+        "22P04" => "CSV inválido: revisa campos, comillas y representación de NULL",
+        "2BP01" => {
+            "Hay objetos dependientes. Revisa las dependencias antes de eliminar; no se usa CASCADE"
+        }
+        "42P07" => "Ya existe un objeto con ese nombre",
+        "23514" => "Un valor incumple una restricción CHECK de la tabla",
         "42601" => "Revisa la sintaxis de la consulta",
         "57014" => "La consulta fue cancelada o alcanzó su tiempo máximo",
         "55P03" => "El objeto está bloqueado por otra operación",
@@ -215,6 +222,43 @@ impl DatabaseState {
             .try_lock()
             .map_err(|_| "Espera a que termine la operación actual.".to_owned())?;
         postgres::mutate(&session.client, input).await
+    }
+    pub async fn export_csv(
+        &self,
+        id: &str,
+        table: TableRef,
+        path: &std::path::Path,
+    ) -> Result<CsvExport, String> {
+        let session = self.session(id).await?;
+        let _guard = session
+            .browse_gate
+            .try_lock()
+            .map_err(|_| "Espera a que termine la operación actual.".to_owned())?;
+        actions::export_csv(&session.client, &table, path).await
+    }
+    pub async fn preview_import(&self, input: CsvImportInput) -> Result<CsvPreview, String> {
+        let session = self.session(&input.connection_id).await?;
+        let _guard = session
+            .browse_gate
+            .try_lock()
+            .map_err(|_| "Espera a que termine la operación actual.".to_owned())?;
+        actions::preview_import(&session.client, &input).await
+    }
+    pub async fn import_csv(&self, input: CsvImportInput) -> Result<u64, String> {
+        let session = self.session(&input.connection_id).await?;
+        let _guard = session
+            .browse_gate
+            .try_lock()
+            .map_err(|_| "Espera a que termine la operación actual.".to_owned())?;
+        actions::import_csv(&session.client, &input).await
+    }
+    pub async fn table_operation(&self, input: TableOperationInput) -> Result<(), String> {
+        let session = self.session(&input.connection_id).await?;
+        let _guard = session
+            .browse_gate
+            .try_lock()
+            .map_err(|_| "Espera a que termine la operación actual.".to_owned())?;
+        actions::table_operation(&session.client, &input).await
     }
     pub async fn execute(&self, input: QueryInput) -> Result<QueryOutcome, String> {
         let session = self.session(&input.connection_id).await?;

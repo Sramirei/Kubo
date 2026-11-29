@@ -1,3 +1,41 @@
+# Acciones de tablas y registros — 2026-11-29
+
+Se implementan plegado del árbol, eliminación explícita de conexiones, clic derecho
+y menús accesibles de tablas/registros, selección de fila y barra de acciones con
+Datos/Estructura/SQL/Insertar/Importar/Exportar/Operaciones. PostgreSQL permite
+CSV completo, preview/importación atómica y renombrar/vaciar/eliminar con RESTRICT.
+Ver [uso](DATABASES.md) y [ADR 0004](adr/0004-table-actions-csv.md).
+
+Verificación local: 40 tests frontend/release; 20 tests Rust y una integración
+PostgreSQL explícita con cluster desechable; ocho smoke Chrome, lint, build, fmt,
+Clippy y bundle macOS ARM64. La integración cubre CSV con NULL/vacío/literal\N,
+Unicode, comillas, saltos y valores mayores que la previsualización; rollback por
+restricción, cabeceras inválidas, atomicidad de exportación y operaciones de tabla.
+También comprueba metadatos de identificadores BY DEFAULT AS IDENTITY para que
+Insertar no envíe una cadena vacía por defecto.
+
+Las regresiones de UI cubren eliminar la conexión correcta sin borrar su base,
+plegar sin perder la tabla abierta, clic derecho/teclado/foco, selección y edición,
+confirmaciones, CSV, mantenimiento con SQL bloqueado, resultado confirmado aunque
+falle actualizar catálogo y cancelación sin paneles vacíos. Se protege el borrador
+SQL antes de reemplazarlo por una plantilla de tabla.
+
+[Captura de interfaz con fixture de navegador](evidence/database-actions-browser-fixture.png):
+es un renderer con bridge de prueba, no una conexión nativa ni datos del usuario.
+Se verifica el layout con datos a 720, 1280 y 1580 px. El smoke nativo Linux se
+amplió para probar plegado, menú de tabla, inserción con identidad, importación CSV
+y retirada de conexión sobre PostgreSQL temporal. Su resultado CI se registra al
+terminar. El diálogo OS de Guardar/Cancelar requiere prueba manual por escritorio;
+las pruebas aisladas verifican la escritura y publicación del CSV. No se modifica
+la base personal del propietario durante esta validación.
+
+Disco: se conservaron perfiles compactos y no se instaló software del sistema.
+Las nuevas bibliotecas de diálogo/CSV llevan target a aproximadamente 2,8 GB;
+el espacio disponible observado se mantiene en 8,6 GiB. No se limpiaron archivos
+ajenos, instaladores ni datos.
+
+---
+
 # Administrador PostgreSQL — primera vertical
 
 2026-11-28: diseño/mockup aprobados. Se implementan sesiones locales, catálogo de

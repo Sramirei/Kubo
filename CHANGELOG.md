@@ -1,6 +1,9 @@
 # Changelog
 
 ## Sin publicar
+- Árbol plegable, eliminación explícita de conexiones y menús de tablas/registros con teclado y clic derecho.
+- Barra Insertar/Importar/Exportar/Operaciones y acciones de datos con selección, texto y doble clic.
+- CSV completo, vista previa de importación, COPY atómico y operaciones PostgreSQL de renombrado/vaciado/eliminación.
 - Administrador PostgreSQL: conexiones locales, explorador, CRUD visual con concurrencia, estructura y editor SQL.
 - Resultados múltiples, cancelación por operación y transacciones separadas del editor visual.
 - Perfiles Rust compactos y comando `clean:build` para reducir el uso de disco.

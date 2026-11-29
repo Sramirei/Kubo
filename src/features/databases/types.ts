@@ -21,4 +21,13 @@ export interface DatabaseClient {
   mutate(input: MutationInput): Promise<number>;
   execute(input: QueryInput): Promise<QueryOutcome>;
   cancel(id: string, operationId: string): Promise<void>;
+  exportCsv(id: string, table: TableRef): Promise<ExportResult>;
+  previewImport(input: CsvInput): Promise<CsvPreview>;
+  importCsv(input: CsvInput): Promise<number>;
+  tableOperation(input: TableOperationInput): Promise<void>;
 }
+
+export interface CsvInput { connectionId: string; table: TableRef; csv: string }
+export interface CsvPreview { columns: string[]; rows: number; sample: string[][] }
+export interface ExportResult { cancelled: boolean; rows: number; bytes: number }
+export interface TableOperationInput { connectionId: string; table: TableRef; operation: 'rename' | 'truncate' | 'drop'; newName?: string }

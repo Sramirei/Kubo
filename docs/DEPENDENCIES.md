@@ -29,3 +29,13 @@ de costes; se decidirán antes de la distribución.
 MIT fue confirmada por el titular e incorporada en LICENSE. La revisión completa
 de avisos transitivos y proveedores de futuros binarios se mantiene como requisito
 de distribución; no se redistribuyen Node, XAMPP o PostgreSQL del usuario.
+
+## Acciones y CSV
+- tauri-plugin-dialog: selector nativo de guardado; MIT o Apache-2.0. Linux usa
+  xdg-portal en vez de GTK directo para conservar la familia Tauri 2.13 existente.
+  Su dependencia interna plugin-fs no implica permisos generales de filesystem JS.
+- csv: validación de cabeceras/filas y vista previa antes de COPY; MIT o Unlicense.
+- tempfile: publicar una exportación completa de forma atómica; MIT o Apache-2.0.
+- bytes: bloques de COPY, MIT. Son bibliotecas libres, sin servicios externos.
+Se conservan perfiles dev/test compactos y no se instalan paquetes del sistema
+para trabajar en esta entrega.

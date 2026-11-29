@@ -38,12 +38,30 @@
     "publisher": "Kubo contributors",
     "homepage": "https://github.com/Sramirei/Kubo",
     "shortDescription": "Gestor visual de entornos de desarrollo locales",
-    "longDescription": "Kubo es una aplicación gratuita y local-first para conocer y gestionar entornos de desarrollo. La versión inicial ofrece diagnóstico de ejecutables y puertos, sin modificar procesos externos.",
+    "longDescription": "Kubo es una aplicaci\u00f3n gratuita y local-first para conocer y gestionar entornos de desarrollo. La versi\u00f3n inicial ofrece diagn\u00f3stico de ejecutables y puertos, sin modificar procesos externos.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/256x256.png",
       "icons/icon.icns"
-    ]
+    ],
+    "linux": {
+      "deb": {
+        "depends": [
+          "xdg-desktop-portal"
+        ],
+        "recommends": [
+          "xdg-desktop-portal-gtk | xdg-desktop-portal-gnome | xdg-desktop-portal-kde"
+        ]
+      },
+      "rpm": {
+        "depends": [
+          "xdg-desktop-portal"
+        ],
+        "recommends": [
+          "xdg-desktop-portal-gtk"
+        ]
+      }
+    }
   }
 }

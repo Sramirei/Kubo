@@ -93,3 +93,32 @@
 .sql-number { color: #e7c78a; }
 .sql-identifier { color: #bbd6ed; }
 @media (forced-colors: active) { .db-code pre { display: none; } .db-workspace .db-code textarea { color: FieldText; } }
+.db-session-heading, .db-tree-row { display: flex; align-items: center; min-width: 0; gap: 2px; }
+.db-session-heading > .tooltip-trigger:first-child, .db-tree-row > .tooltip-trigger:first-child { flex: 1; min-width: 0; }
+.db-session-heading > .tooltip-trigger:last-child, .db-tree-row > .tooltip-trigger:last-child { flex: 0 0 30px; }
+.db-connection .db-menu-trigger { width: 30px; padding: 5px; justify-content: center; }
+.db-connection .db-tree-title { width: 100%; font-weight: 600; margin: 5px 0; }
+.db-context-menu { position: fixed; z-index: 110; width: 230px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; padding: 5px; background: #32353b; border: 1px solid #ffffff2a; border-radius: 10px; box-shadow: 0 8px 35px #0007; }
+.db-context-menu button { display: flex; width: 100%; border: 0; background: transparent; justify-content: flex-start; text-align: left; padding: 8px 10px; font-size: 12px; }
+.db-context-menu button:hover:enabled, .db-context-menu button:focus-visible { background: #b19ae528; outline-offset: -2px; }
+.db-context-menu .danger { color: #ffc1c1; }
+.db-table-actions { display: flex; justify-content: flex-end; padding: 8px 12px 0; }
+.db-table-actions button { font-size: 12px; }
+.db-filter-bar { padding: 0 12px 4px; margin-left: 0; justify-content: flex-end; }
+.db-table tbody tr[aria-selected=true] { background: #b19ae525; }
+.db-table input[type=radio] { accent-color: var(--accent); }
+.db-insert-panel { padding: 12px; max-width: 800px; }
+.db-insert-panel .db-record { border: 0; max-height: none; }
+.db-insert-panel .db-record > form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+.db-insert-panel .db-form-actions { grid-column: 1 / -1; }
+.db-transfer, .db-operations { padding: 20px; display: grid; gap: 18px; }
+.db-transfer > p, .db-operations p { font-size: 12px; }
+.db-transfer .db-help, .db-operations .db-help { padding: 0; }
+.db-transfer > .tooltip-trigger { justify-self: start; }
+.db-file-input { display: grid; gap: 8px; font-size: 12px; }
+.db-file-input input { width: 100%; }
+.db-transfer caption { text-align: left; padding: 8px; color: var(--muted); }
+.db-operations > form, .db-operations > div { border: 1px solid var(--border); border-radius: 8px; padding: 15px; display: grid; justify-items: start; gap: 12px; }
+.db-operations label { display: grid; gap: 8px; font-size: 12px; width: min(360px,100%); }
+.db-row-actions button { white-space: nowrap; }
+@media (max-width: 900px) { .db-insert-panel .db-record > form { grid-template-columns: minmax(0,1fr); } .db-pane-heading { flex-wrap: wrap; } }

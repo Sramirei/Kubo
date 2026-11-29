@@ -69,6 +69,58 @@ async fn db_cancel(
     state.cancel(&id, &operation_id).await
 }
 
+#[tauri::command]
+async fn db_export_csv(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, databases::DatabaseState>,
+    id: String,
+    table: databases::TableRef,
+) -> Result<databases::CsvExport, String> {
+    use tauri_plugin_dialog::DialogExt;
+    // Only Rust chooses the filesystem destination; no filesystem IPC capability.
+    let path = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .add_filter("CSV", &["csv"])
+            .set_file_name("kubo-export.csv")
+            .blocking_save_file()
+    })
+    .await
+    .map_err(|_| "No se pudo abrir el diálogo de guardado.".to_owned())?;
+    let Some(path) = path else {
+        return Ok(databases::CsvExport {
+            cancelled: true,
+            rows: 0,
+            bytes: 0,
+        });
+    };
+    let path = path
+        .into_path()
+        .map_err(|_| "Selecciona un archivo local para guardar el CSV.".to_owned())?;
+    state.export_csv(&id, table, &path).await
+}
+#[tauri::command]
+async fn db_preview_import(
+    state: tauri::State<'_, databases::DatabaseState>,
+    input: databases::CsvImportInput,
+) -> Result<databases::CsvPreview, String> {
+    state.preview_import(input).await
+}
+#[tauri::command]
+async fn db_import_csv(
+    state: tauri::State<'_, databases::DatabaseState>,
+    input: databases::CsvImportInput,
+) -> Result<u64, String> {
+    state.import_csv(input).await
+}
+#[tauri::command]
+async fn db_table_operation(
+    state: tauri::State<'_, databases::DatabaseState>,
+    input: databases::TableOperationInput,
+) -> Result<(), String> {
+    state.table_operation(input).await
+}
+
 pub fn run() {
     // Contributor-only check: explicit credentials arrive over stdin, never argv or logs.
     if std::env::args().nth(1).as_deref() == Some("--check-database") {
@@ -107,6 +159,7 @@ pub fn run() {
         return;
     }
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(databases::DatabaseState::default())
         .invoke_handler(tauri::generate_handler![
             inspect_environment,
@@ -117,7 +170,11 @@ pub fn run() {
             db_read,
             db_mutate,
             db_execute,
-            db_cancel
+            db_cancel,
+            db_export_csv,
+            db_preview_import,
+            db_import_csv,
+            db_table_operation
         ])
         .run(tauri::generate_context!())
         .expect("No se pudo iniciar Kubo");

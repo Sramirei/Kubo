@@ -13,6 +13,10 @@ export const databaseClient: DatabaseClient = {
   mutate: input => call('db_mutate', { input }),
   execute: input => call('db_execute', { input }),
   cancel: (id, operationId) => call('db_cancel', { id, operationId }),
+  exportCsv: (id, table) => call('db_export_csv', { id, table }),
+  previewImport: input => call('db_preview_import', { input }),
+  importCsv: input => call('db_import_csv', { input }),
+  tableOperation: input => call('db_table_operation', { input }),
 };
 export const errorMessage = (error: unknown) => typeof error === 'string' ? error : error instanceof Error ? error.message : 'No se pudo completar la operación. Intenta de nuevo.';
 export const quoteIdentifier = (name: string) => `"${name.replaceAll('"', '""')}"`;

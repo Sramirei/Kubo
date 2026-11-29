@@ -10,6 +10,10 @@ fn main() {
             "db_mutate",
             "db_execute",
             "db_cancel",
+            "db_export_csv",
+            "db_preview_import",
+            "db_import_csv",
+            "db_table_operation",
         ]),
     ))
     .expect("No se pudo generar la configuración de Kubo");

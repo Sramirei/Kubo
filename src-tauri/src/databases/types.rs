@@ -135,3 +135,38 @@ pub struct QueryOutcome {
     pub transaction_open: bool,
     pub session_closed: bool,
 }
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CsvImportInput {
+    pub connection_id: String,
+    pub table: TableRef,
+    pub csv: String,
+}
+#[derive(Debug, Serialize)]
+pub struct CsvPreview {
+    pub columns: Vec<String>,
+    pub rows: u64,
+    pub sample: Vec<Vec<String>>,
+}
+#[derive(Serialize)]
+pub struct CsvExport {
+    pub cancelled: bool,
+    pub rows: u64,
+    pub bytes: u64,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TableOperation {
+    Rename,
+    Truncate,
+    Drop,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TableOperationInput {
+    pub connection_id: String,
+    pub table: TableRef,
+    pub operation: TableOperation,
+    pub new_name: Option<String>,
+}
