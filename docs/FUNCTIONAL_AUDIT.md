@@ -47,7 +47,7 @@ no prueba por sí sola qué instalación es propietaria del listener.
 | Herramientas | Diagnóstico y explicación de su alcance | Consola de logs y herramientas de configuración |
 | Configuración | Información de versión, privacidad, plataformas y licencia | Preferencias persistentes |
 | Proyectos | Navegación y explicación del alcance | Registrar/arrancar proyectos reales |
-| Bases de datos | Navegación y explicación del alcance | Conexiones, consultas, edición, backups |
+| Bases de datos | PostgreSQL: conexión, tablas, estructura, CRUD visual y SQL | Otros motores, respaldos, perfiles persistentes y administración visual avanzada |
 | Catálogo | Navegación y explicación del alcance | Instalar/actualizar/verificar paquetes |
 | Dominios locales | Navegación y explicación del alcance | .test, resolver, certificados y reversión |
 | Iniciar/Detener todo | Deshabilitados explícitamente | Ciclo de vida de procesos propios en fase 2 |

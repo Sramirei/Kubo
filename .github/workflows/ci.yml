@@ -62,6 +62,9 @@ jobs:
       - run: npm ci
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: PostgreSQL isolated integration
+        if: runner.os == 'Linux'
+        run: npm run test:database
       - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - run: npm run desktop:build -- --debug --ci
       - name: Install native driver
@@ -74,4 +77,4 @@ jobs:
         if: runner.os == 'Linux' && always()
         with:
           name: native-linux-smoke
-          path: test-results/native-linux.png
+          path: test-results/native*linux.png

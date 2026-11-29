@@ -17,11 +17,18 @@ test('web preview is honest, searchable and navigable', async ({ page }) => {
   await expect(page.locator('.upcoming')).toContainText(/todavía no/);
   await page.getByRole('button', { name: 'Volver al inicio' }).click();
   await expect(page.getByRole('alert')).toBeVisible();
-  for (const section of ['Proyectos', 'Bases de datos', 'Dominios locales']) {
+  for (const section of ['Proyectos', 'Dominios locales']) {
     await page.getByRole('navigation').getByRole('button', { name: section, exact: true }).click();
     await expect(page.getByRole('heading', { name: section, exact: true })).toBeVisible();
     await expect(page.locator('.upcoming')).toContainText(/todavía no/);
   }
+  await page.getByRole('navigation').getByRole('button', { name: 'Bases de datos', exact: true }).click();
+  await expect(page.getByText('No hay conexiones')).toBeVisible();
+  await page.getByRole('button', { name: 'Nueva conexión' }).click();
+  await page.getByLabel('Usuario', { exact: true }).fill('test');
+  await page.getByRole('button', { name: 'Conectar', exact: true }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Abre Kubo como aplicación de escritorio');
+  await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
   await page.getByRole('navigation').getByRole('button', { name: 'Configuración' }).click();
   await expect(page.getByText('MIT · Código abierto')).toBeVisible();
   for (const section of ['Lenguajes', 'Herramientas']) {

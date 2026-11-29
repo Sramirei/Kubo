@@ -1,0 +1,24 @@
+export interface ConnectionInput { name: string; host: string; port: number; database: string; user: string; password: string }
+export interface ConnectionInfo extends Omit<ConnectionInput, 'password'> { id: string; version: string }
+export interface TableRef { schema: string; name: string }
+export interface TableInfo extends TableRef { kind: string }
+export interface ColumnInfo { name: string; dataType: string; nullable: boolean; defaultValue: string | null; primaryKey: boolean; generated: boolean; typeSql: string }
+export interface RowIdentity { tableoid: string; ctid: string; xmin: string }
+export interface Cell { value: string | null; truncated: boolean }
+export interface DataRow { cells: Cell[]; identity: RowIdentity | null }
+export interface DataPage { columns: ColumnInfo[]; rows: DataRow[]; offset: number; hasMore: boolean; editable: boolean }
+export interface ReadInput { connectionId: string; table: TableRef; offset: number; sort: string | null; descending: boolean; filter: string }
+export interface MutationInput { connectionId: string; table: TableRef; action: 'insert' | 'update' | 'delete'; values: Record<string, string | null>; identity: RowIdentity | null }
+export interface QueryInput { connectionId: string; operationId: string; sql: string; timeoutSeconds: number }
+export interface QueryResult { columns: string[]; rows: (string | null)[][]; affectedRows: number }
+export interface QueryOutcome { results: QueryResult[]; error: string | null; warning: string | null; elapsedMs: number; transactionOpen: boolean; sessionClosed: boolean }
+export interface DatabaseClient {
+  connect(input: ConnectionInput): Promise<ConnectionInfo>;
+  disconnect(id: string): Promise<void>;
+  catalog(id: string): Promise<TableInfo[]>;
+  describe(id: string, table: TableRef): Promise<ColumnInfo[]>;
+  read(input: ReadInput): Promise<DataPage>;
+  mutate(input: MutationInput): Promise<number>;
+  execute(input: QueryInput): Promise<QueryOutcome>;
+  cancel(id: string, operationId: string): Promise<void>;
+}

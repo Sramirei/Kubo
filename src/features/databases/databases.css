@@ -1,0 +1,95 @@
+.db-workspace { margin-top: -6px; }
+.db-workspace-actions { display: flex; justify-content: flex-end; margin: -52px 0 22px; }
+.db-primary { background: var(--accent); color: #211a32; border-color: transparent; font-weight: 600; }
+.db-primary:hover:enabled { background: #d1c2ff; }
+.db-danger { background: #b44949; border-color: transparent; color: white; }
+.db-layout { display: grid; grid-template-columns: 215px minmax(0,1fr); gap: 14px; min-height: 550px; }
+.db-connections, .db-main { border: 1px solid var(--border); border-radius: 11px; background: var(--panel); min-width: 0; }
+.db-pane-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px; border-bottom: 1px solid var(--border); }
+.db-pane-heading small { display: block; color: var(--muted); font-size: 11px; margin-top: 5px; overflow-wrap: anywhere; }
+.db-connection { padding: 6px; border-bottom: 1px solid var(--border); }
+.db-connection > .tooltip-trigger, .db-tree > .tooltip-trigger { display: flex; }
+.db-connection button { border-color: transparent; background: transparent; width: 100%; text-align: left; justify-content: flex-start; }
+.db-connection button span { overflow: hidden; text-overflow: ellipsis; }
+.db-connection small { display: block; font-size: 10px; color: var(--muted); margin-top: 5px; overflow: hidden; text-overflow: ellipsis; }
+.db-connection button[aria-pressed=true] { background: #b19ae519; color: #eee8ff; }
+.db-tree { padding: 4px; }
+.db-tree button { font-size: 12px; padding: 7px 8px; }
+.db-tree-title { display: flex; align-items: center; gap: 6px; padding: 11px 5px; overflow-wrap: anywhere; }
+.db-tabs { display: flex; align-items: center; gap: 5px; padding: 8px 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.db-tabs > button { border: 0; background: transparent; border-radius: 0; color: var(--muted); }
+.db-tabs > button[aria-selected=true] { color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
+.db-tabs > .tooltip-trigger { margin-left: auto; }
+.db-operation-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+.db-pane-heading .db-operation-bar { padding: 0; }
+.db-operation-bar button { font-size: 12px; }
+.db-operation-bar label { display: flex; align-items: center; gap: 5px; font-size: 11px; }
+.db-operation-bar input[type=number] { width: 62px; }
+.db-filter { display: flex; gap: 6px; margin-left: auto; min-width: 0; }
+.db-workspace input:not([type=checkbox]), .db-workspace select, .db-workspace textarea, .db-dialog input:not([type=checkbox]), .db-dialog select { min-width: 0; border: 1px solid #ffffff26; border-radius: 6px; padding: 7px 9px; background: #202226; color: var(--text); font: inherit; }
+.db-filter input { width: min(190px, 100%); }
+.db-data-area { display: grid; grid-template-columns: minmax(0,1fr); }
+.db-data-area.has-editor { grid-template-columns: minmax(0,1fr) 250px; }
+.db-table-scroll { overflow: auto; min-width: 0; max-height: 540px; }
+.db-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: 12px; }
+.db-table th { position: sticky; top: 0; z-index: 1; background: var(--elevated); font-weight: 500; border-top: 1px solid var(--border); }
+.db-table th, .db-table td { padding: 9px 11px; border-bottom: 1px solid var(--border); vertical-align: top; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-table th .tooltip-trigger > button { background: transparent; padding: 0; min-height: 20px; border: 0; font-weight: 600; }
+.db-table th small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; font-size: 10px; }
+.db-table tbody tr:nth-child(even) { background: #ffffff02; }
+.db-table tbody tr:hover { background: #b19ae50c; }
+.db-null { color: var(--muted); font-style: italic; }
+.db-truncated { color: var(--warning); padding-left: 4px; }
+.db-row-actions { display: flex; gap: 4px; }
+.db-row-actions button { padding: 5px; min-height: 26px; }
+.db-record { border-left: 1px solid var(--border); min-width: 0; max-height: 600px; overflow: auto; }
+.db-record > form { padding: 12px; }
+.db-record-field { margin-bottom: 14px; }
+.db-record-field > label { display: grid; gap: 5px; font-size: 12px; }
+.db-record-field small { color: var(--muted); font-size: 10px; }
+.db-record-field textarea { width: 100%; resize: vertical; }
+.db-field-options { display: flex; flex-wrap: wrap; gap: 10px; font-size: 10px; color: var(--muted); margin-top: 5px; }
+.db-field-options label { display: flex; align-items: center; gap: 4px; }
+.db-field-options input { accent-color: var(--accent); }
+.db-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 12px; border-top: 1px solid var(--border); }
+.db-pagination > span { color: var(--muted); font-size: 11px; margin-right: auto; }
+.db-welcome { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 450px; text-align: center; padding: 30px; }
+.db-welcome > svg { color: var(--accent); }
+.db-welcome p { max-width: 380px; font-size: 13px; }
+.db-empty { padding: 20px 14px; font-size: 12px; color: var(--muted); }
+.db-help { font-size: 11px; color: var(--muted); padding: 8px 12px; line-height: 1.6; }
+.db-error { padding: 12px; color: #ffc1c1; background: #ce64640e; border-left: 2px solid #ce6464; font-size: 12px; overflow-wrap: anywhere; }
+.db-notice { padding: 10px 12px; color: var(--success); font-size: 12px; }
+.db-dialog { width: min(530px, calc(100vw - 40px)); max-height: calc(100vh - 40px); overflow: auto; padding: 22px; border: 1px solid #ffffff26; border-radius: 13px; background: var(--panel); color: var(--text); box-shadow: 0 16px 80px #0008; }
+.db-dialog::backdrop { background: #0008; }
+.db-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.db-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.db-form-grid label { display: grid; gap: 7px; font-size: 12px; }
+.db-form-grid input, .db-form-grid select { width: 100%; }
+.db-form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.db-form-actions button { font-size: 12px; }
+.db-dialog .db-help { padding: 12px 0; }
+.db-sql { min-width: 0; }
+.db-sql-input { display: block; padding: 12px; font-size: 12px; color: var(--muted); }
+.db-sql-input textarea { display: block; width: 100%; min-height: 200px; margin-top: 8px; font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; tab-size: 2; }
+.db-result-heading { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 10px 12px; font-size: 11px; color: var(--muted); }
+.db-result-heading strong { color: var(--warning); }
+.db-result-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+.db-result-tabs button { font-size: 11px; }
+.db-result-tabs button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
+@media (max-width: 1200px) { .db-layout { grid-template-columns: 180px minmax(0,1fr); } .db-data-area.has-editor { grid-template-columns: minmax(0,1fr); } .db-record { border-left: 0; border-top: 1px solid var(--border); } .db-record form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; } .db-record form .db-form-actions { grid-column: 1 / -1; } }
+@media (max-width: 900px) { .db-layout { grid-template-columns: minmax(0,1fr); } .db-connections { max-height: 250px; overflow: auto; } .db-workspace-actions { margin: 0 0 15px; } .db-filter { margin-left: 0; flex-wrap: wrap; } .db-record form { grid-template-columns: minmax(0,1fr); } }
+
+.db-confirm-input { display: grid; gap: 8px; margin-top: 15px; font-size: 12px; }
+
+.db-code { position: relative; margin-top: 8px; min-width: 0; }
+.db-code pre, .db-code textarea { font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 7px 9px; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; letter-spacing: normal; }
+.db-code pre { position: absolute; inset: 0; margin: 0; overflow: hidden; border: 1px solid transparent; pointer-events: none; color: var(--text); }
+.db-workspace .db-code textarea { position: relative; color: transparent; caret-color: var(--text); background: transparent; margin: 0; }
+.db-code textarea::selection { background: #b19ae54d; color: transparent; }
+.sql-keyword { color: #c6afff; }
+.sql-string { color: #9cd4ae; }
+.sql-comment { color: #a3a7b4; }
+.sql-number { color: #e7c78a; }
+.sql-identifier { color: #bbd6ed; }
+@media (forced-colors: active) { .db-code pre { display: none; } .db-workspace .db-code textarea { color: FieldText; } }

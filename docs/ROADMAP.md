@@ -1,4 +1,9 @@
 # Roadmap propuesto
+
+Prioridad actual solicitada: Bases de datos. La primera vertical PostgreSQL está
+implementada; el alcance completo y el orden de adaptadores están en
+[administrador](DATABASES.md) y [diseño aprobado](superpowers/specs/2026-11-28-databases-design.md).
+El orden histórico siguiente se conserva como contexto; no obliga a retrasar este módulo.
 Seguimiento de la primera entrega: [plan](IMPLEMENTATION_PLAN.md) y
 [evidencias](VALIDATION.md). El control de servicios y las instalaciones no forman
 parte del diagnóstico inicial. CI configurada no equivale a Linux validado.

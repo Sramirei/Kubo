@@ -18,7 +18,9 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:native": "cargo test --manifest-path src-tauri/Cargo.toml",
-    "tauri": "node scripts/tauri.mjs"
+    "tauri": "node scripts/tauri.mjs",
+    "clean:build": "node scripts/clean-build.mjs",
+    "test:database": "node scripts/test-postgres.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",

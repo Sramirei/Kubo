@@ -1,0 +1,19 @@
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import type { DatabaseClient } from './types';
+async function call<T>(command: string, args: Record<string, unknown>): Promise<T> {
+  if (!isTauri()) throw new Error('Abre Kubo como aplicación de escritorio para conectar a una base de datos.');
+  return invoke<T>(command, args);
+}
+export const databaseClient: DatabaseClient = {
+  connect: input => call('db_connect', { input }),
+  disconnect: id => call('db_disconnect', { id }),
+  catalog: id => call('db_catalog', { id }),
+  describe: (id, table) => call('db_describe', { id, table }),
+  read: input => call('db_read', { input }),
+  mutate: input => call('db_mutate', { input }),
+  execute: input => call('db_execute', { input }),
+  cancel: (id, operationId) => call('db_cancel', { id, operationId }),
+};
+export const errorMessage = (error: unknown) => typeof error === 'string' ? error : error instanceof Error ? error.message : 'No se pudo completar la operación. Intenta de nuevo.';
+export const quoteIdentifier = (name: string) => `"${name.replaceAll('"', '""')}"`;
+export const qualifiedName = (table: { schema: string; name: string }) => `${quoteIdentifier(table.schema)}.${quoteIdentifier(table.name)}`;

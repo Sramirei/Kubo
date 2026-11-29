@@ -9,7 +9,7 @@ macOS y Linux son las primeras plataformas; Docker no es un requisito.
 
 Kubo busca combinar la facilidad de XAMPP con gestión de runtimes, proyectos,
 dominios locales y bases de datos. La alpha inicial es una vertical funcional
-pequeña: diagnosticar el equipo antes de empezar a modificarlo.
+de diagnóstico; el código fuente incorpora ahora la primera vertical del administrador PostgreSQL.
 
 ## Qué funciona hoy
 
@@ -17,6 +17,8 @@ pequeña: diagnosticar el equipo antes de empezar a modificarlo.
 - Detección de ejecutables Apache, PHP, MySQL, PostgreSQL, MongoDB, Node.js y Python.
 - Comprobación de puertos locales y detalle de la evidencia encontrada.
 - Carga, error, reintento y actualización; sin datos de demostración como fallback.
+- En código fuente: administrador PostgreSQL local con conexiones, tablas, CRUD visual,
+  estructura y SQL con resultados múltiples/cancelación. [Uso y límites](docs/DATABASES.md).
 
 Un ejecutable detectado no demuestra que esté activo. Un puerto abierto no
 identifica al programa que lo utiliza. Kubo consulta versiones con argumentos fijos, salida acotada y timeout; verifica
@@ -36,7 +38,7 @@ además de las rutas estándar. Consulta el [alcance probado](docs/FUNCTIONAL_AU
 | 6 · Distribución estable | Compatibilidad, accesibilidad, firma, instaladores y actualizaciones |
 
 Las pantallas futuras explican su alcance. Todavía no hay instalación ni control
-de servicios, proyectos persistentes, dominios, cliente de BD o backups reales.
+de servicios, proyectos persistentes, dominios, adaptadores adicionales de BD o backups reales.
 No uses la alpha como gestor de producción. [Roadmap](docs/ROADMAP.md) ·
 [Requisitos](docs/REQUIREMENTS.md) · [Evidencia actual](docs/VALIDATION.md).
 
@@ -92,6 +94,7 @@ la decisión de los mantenedores. [Gobernanza y equipo](GOVERNANCE.md) ·
 - [Objetivo y contexto](docs/PROJECT_CONTEXT.md), [plan](docs/IMPLEMENTATION_PLAN.md).
 - [Diseño](docs/DESIGN_SYSTEM.md), [revisión](docs/DESIGN_REVIEW.md), [marca](docs/BRANDING.md).
 - [Dependencias y licencias de terceros](docs/DEPENDENCIES.md).
+- [Administrador de bases de datos](docs/DATABASES.md).
 - [Instalar](docs/INSTALLATION.md), [preparar releases](docs/RELEASING.md), [changelog](CHANGELOG.md).
 - [Configuración de GitHub](docs/REPOSITORY_SETUP.md), [resultados y límites](docs/VALIDATION.md).
 

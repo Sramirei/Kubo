@@ -1,7 +1,8 @@
 # Bases de datos — administrador visual completo
 
-Estado: alcance ampliado por petición del propietario; diseño propuesto, pendiente
-de revisión visual y técnica. La funcionalidad aún no está implementada.
+Estado: diseño y mockup aprobados por el propietario. Primera vertical PostgreSQL
+implementada; consultar [funciones y límites](../../DATABASES.md). El resto del
+alcance mantiene sus entregas posteriores y no se presenta como implementado.
 
 ## Objetivo
 Un administrador integrado en Kubo, comparable en uso a phpMyAdmin y adaptado a

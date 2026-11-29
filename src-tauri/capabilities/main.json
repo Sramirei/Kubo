@@ -1,7 +1,22 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Sólo diagnóstico de lectura en la ventana principal local.",
-  "windows": ["main"],
-  "permissions": ["allow-inspect-environment"]
+  "description": "Diagn\u00f3stico y administrador de bases locales, \u00fanicamente ventana principal.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-inspect-environment",
+    "allow-db-connect",
+    "allow-db-disconnect",
+    "allow-db-catalog",
+    "allow-db-describe",
+    "allow-db-read",
+    "allow-db-mutate",
+    "allow-db-execute",
+    "allow-db-cancel",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-destroy"
+  ]
 }

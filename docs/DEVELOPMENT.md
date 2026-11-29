@@ -59,3 +59,24 @@ abrir una ventana: `src-tauri/target/debug/kubo --diagnostics` después de compi
 Puede contener rutas de tu equipo: no subas el informe completo a Git ni a issues
 sin revisarlo y ocultar información personal. No hay telemetría automática.
 La raíz actual tiene package.json; ya no existe la subcarpeta Kubo/Kubo.
+
+## Espacio en disco
+Los perfiles Rust de desarrollo y pruebas usan `debug = 0` e
+`incremental = false` para reducir artefactos. La carpeta `src-tauri/target` es
+regenerable: acumula ejecutables, dependencias compiladas y metadatos; no contiene
+código fuente. Si cambia el toolchain o crece durante el desarrollo, detén
+`npm run desktop` y ejecuta `npm run clean:build`. El siguiente build recompila.
+
+La limpieza se limita al target de este checkout. Conserva `dist-release`, los
+originales de marca, código y las cachés compartidas de Rust/npm. No elimines
+carpetas de otros proyectos ni archivos personales para liberar espacio de Kubo.
+
+## Integración PostgreSQL aislada
+`npm run test:database` requiere binarios PostgreSQL ya instalados. En macOS
+busca `/Library/PostgreSQL/18/bin`; en Linux puede indicarse
+`KUBO_PG_BIN=/ruta/a/bin npm run test:database`. Crea un cluster temporal propio,
+puerto libre loopback y datos exclusivamente de prueba; lo detiene y elimina al
+terminar. Nunca usa el servidor personal del puerto 5432 ni sus credenciales.
+`node scripts/test-postgres.mjs --ui` mantiene una fixture para QA manual hasta
+Ctrl+C; imprime sus parámetros de conexión. No es una conexión de demostración
+incluida en la aplicación.

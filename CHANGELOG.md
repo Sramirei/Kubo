@@ -1,6 +1,9 @@
 # Changelog
 
 ## Sin publicar
+- Administrador PostgreSQL: conexiones locales, explorador, CRUD visual con concurrencia, estructura y editor SQL.
+- Resultados múltiples, cancelación por operación y transacciones separadas del editor visual.
+- Perfiles Rust compactos y comando `clean:build` para reducir el uso de disco.
 - Inicio muestra solo instalaciones confirmadas, aunque sus servicios no estén activos; estado vacío si no hay ninguna.
 - Interfaz centrada en funciones: se retiran eslóganes, subtítulos decorativos y etiquetas de fase.
 - Ayuda contextual en navegación, búsqueda, acciones y detalles de diagnóstico, con mouse y teclado.

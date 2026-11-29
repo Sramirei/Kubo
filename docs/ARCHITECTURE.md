@@ -18,6 +18,11 @@ Evaluar binarios gestionados en directorios propios y proveedores del SO para de
 Manifiestos versionados: id, versión, plataforma/arquitectura, URL, hash, licencia, dependencias, acciones permitidas, prueba de salud y rollback. Resolución de dependencias, plan previo, aprobación, ejecución por pasos y registro del resultado. No aceptar comandos arbitrarios de manifiestos remotos. Evitar ejecutar como root salvo operación específica justificada y consentida.
 
 ## Bases de datos
+La primera vertical PostgreSQL implementa sesiones y adaptadores según
+[ADR 0003](adr/0003-database-workspace.md). Las credenciales llegan explícitamente
+y solo se usan en sesión; núcleo y editor visual separados de la conexión SQL.
+El [alcance real](DATABASES.md) distingue esta entrega de los objetivos siguientes.
+
 Interfaz común para conectar, listar, consultar, cancelar y respaldar; capacidades por motor (SQL frente a documentos). Paginación y límites, protección de secretos, consultas parametrizadas donde corresponda, confirmación para operaciones destructivas. Adaptadores de backup específicos; validar restauraciones en entorno aislado.
 
 ## Riesgos abiertos

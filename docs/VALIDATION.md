@@ -1,3 +1,50 @@
+# Administrador PostgreSQL — primera vertical
+
+2026-11-28: diseño/mockup aprobados. Se implementan sesiones locales, catálogo de
+tablas/vistas, estructura, consulta paginada, CRUD visual con identidad/concurrencia
+y editor SQL con resultados múltiples, transacciones, timeout y cancelación por
+ejecución. Las credenciales no se persisten. Ver [uso y límites](DATABASES.md).
+
+Pruebas locales: 23 tests frontend/release; 18 tests Rust generales más una prueba
+de integración PostgreSQL explícita con cluster privado temporal (no usa el
+servidor personal). Cuatro smoke Chrome; lint, build, fmt, Clippy y compilación
+nativa macOS ARM64. Los resultados de CI de esta entrega se agregan al terminar.
+
+La integración cubre CRUD, conflicto xmin, ausencia de PK, comillas en nombres,
+números exactos, NULL, paginación con PK compuesta/particiones, varios resultados,
+error parcial, separación de transacciones, rollback, timeout y cancelación real.
+Las regresiones de revisión verifican que dos filas con igual ctid y distinto
+tableoid no compartan los valores del editor, que los borradores SQL no crucen
+conexiones y que una cancelación antigua no aborte una ejecución nueva.
+
+Se abrió la app empaquetada en este Mac y se observó la conexión de QA temporal y
+el espacio de trabajo real. Por petición explícita del propietario se autenticó
+contra su base local usando el mismo núcleo y se contaron 25 tablas/vistas, sin
+modificar datos ni guardar credenciales. La conexión y árbol también se observaron
+en la ventana nativa. No se publican nombres de tablas, credenciales ni capturas
+de esa base. El CRUD sobre datos del propietario no se usa como prueba.
+
+La automatización de entrada de la herramienta de escritorio devolvió errores
+intermitentes y reinició su sesión; no se presenta como un recorrido Mac completo
+automatizado. Linux tiene smoke de IPC/UI contra un cluster desechable en CI.
+
+La revisión independiente encontró cinco problemas (identidad React en particiones,
+borradores SQL globales, cancelación tardía, cambio de conexión durante operación,
+orden parcial de páginas). Se reprodujeron y corrigieron los relevantes con
+regresiones y suites verdes. No se hicieron cambios en instalaciones PostgreSQL
+externas ni se inició/detuvo el servidor personal.
+
+Disco: se inventarió target de 8,9 GB y 2,3 GiB disponibles. Cargo clean eliminó
+9,5 GiB de artefactos regenerables; no código ni instaladores. Con perfiles
+dev/test sin debug ni incremental, target recompilado ronda 1,4 GB y hay 8,9 GiB
+libres. El tamaño variará con builds futuros; `npm run clean:build` limpia solo
+el target de este checkout. Las cachés compartidas y dist-release se conservan.
+
+Otros motores, respaldos, perfiles persistentes y administración avanzada siguen
+pendientes. Los instaladores publicados alpha.1 conservan el código anterior.
+
+---
+
 # Inicio — solo instalaciones confirmadas
 
 2026-11-28: Inicio oculta herramientas no encontradas o sin verificar, y conserva
