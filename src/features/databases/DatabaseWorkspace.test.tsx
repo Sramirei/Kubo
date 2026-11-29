@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DatabaseWorkspace } from './DatabaseWorkspace';
 import type { DatabaseClient } from './types';
@@ -289,6 +289,17 @@ describe('database workspace',()=>{
   expect(await screen.findByRole('dialog')).toHaveTextContent('Se reemplazará el borrador SQL');
   fireEvent.click(screen.getByRole('button',{name:'Cancelar'}));
   expect(screen.getByLabelText('Consulta SQL')).toHaveValue('SELECT trabajo_en_curso;');
+ });
+
+ it('ignores a late catalog error after removing the active connection',async()=>{
+  const api=client();await connect(api);let rejectCatalog!:(error:Error)=>void;
+  vi.mocked(api.catalog).mockImplementationOnce(()=>new Promise((_resolve,reject)=>{rejectCatalog=reject;}));
+  fireEvent.click(screen.getByRole('tab',{name:'SQL'}));fireEvent.click(await screen.findByRole('button',{name:'Ejecutar'}));
+  await screen.findByText('9007199254740993');
+  fireEvent.click(screen.getByRole('button',{name:'Acciones de la conexión Prueba'}));fireEvent.click(screen.getByRole('menuitem',{name:'Eliminar conexión…'}));
+  await screen.findByRole('dialog');fireEvent.click(screen.getByRole('button',{name:'Continuar'}));await screen.findByText('No hay conexiones');
+  await act(async()=>rejectCatalog(new Error('Error de conexión antigua')));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
  });
 
 });

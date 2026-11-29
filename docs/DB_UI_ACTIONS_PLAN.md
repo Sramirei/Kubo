@@ -20,3 +20,10 @@ Se mantienen sesiones en memoria, credenciales sin persistir y el motor PostgreS
 actual. CSV no es un backup completo. No se agregan botones de motores/formats no
 implementados. Añadir tauri-plugin-dialog para el guardado nativo, csv para validar
 cabeceras/filas y tempfile para publicar archivos completos sin dejar parciales.
+
+## Resultado de esta entrega
+Implementados los seis puntos. Evidencia y límites en VALIDATION.md; instrucciones
+en DATABASES.md. El smoke nativo Linux usa datos desechables y verifica menú,
+plegado, insertar con identidad, CSV y retirada de conexión. Guardar/cancelar el
+diálogo nativo requiere QA manual del escritorio, separada de la prueba del
+exportador y de la importación real por IPC.

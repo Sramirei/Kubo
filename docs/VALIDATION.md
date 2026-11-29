@@ -6,7 +6,7 @@ Datos/Estructura/SQL/Insertar/Importar/Exportar/Operaciones. PostgreSQL permite
 CSV completo, preview/importación atómica y renombrar/vaciar/eliminar con RESTRICT.
 Ver [uso](DATABASES.md) y [ADR 0004](adr/0004-table-actions-csv.md).
 
-Verificación local: 40 tests frontend/release; 20 tests Rust y una integración
+Verificación local: 41 tests frontend/release; 20 tests Rust y una integración
 PostgreSQL explícita con cluster desechable; ocho smoke Chrome, lint, build, fmt,
 Clippy y bundle macOS ARM64. La integración cubre CSV con NULL/vacío/literal\N,
 Unicode, comillas, saltos y valores mayores que la previsualización; rollback por
@@ -18,14 +18,19 @@ Las regresiones de UI cubren eliminar la conexión correcta sin borrar su base,
 plegar sin perder la tabla abierta, clic derecho/teclado/foco, selección y edición,
 confirmaciones, CSV, mantenimiento con SQL bloqueado, resultado confirmado aunque
 falle actualizar catálogo y cancelación sin paneles vacíos. Se protege el borrador
-SQL antes de reemplazarlo por una plantilla de tabla.
+SQL antes de reemplazarlo por una plantilla de tabla y se ignoran respuestas de
+catálogo obsoletas después de eliminar/cambiar conexiones.
 
 [Captura de interfaz con fixture de navegador](evidence/database-actions-browser-fixture.png):
 es un renderer con bridge de prueba, no una conexión nativa ni datos del usuario.
 Se verifica el layout con datos a 720, 1280 y 1580 px. El smoke nativo Linux se
 amplió para probar plegado, menú de tabla, inserción con identidad, importación CSV
-y retirada de conexión sobre PostgreSQL temporal. Su resultado CI se registra al
-terminar. El diálogo OS de Guardar/Cancelar requiere prueba manual por escritorio;
+y retirada de conexión sobre PostgreSQL temporal. El job Linux del
+[run 46268901267](https://github.com/Sramirei/Kubo/actions/runs/46268901267) pasó
+con código 4c49716; también pasaron web y macOS ARM64, con Intel aún en curso al
+registrar esta evidencia. [Captura nativa de acciones](evidence/native-actions-linux-4c49716.png).
+Un ajuste posterior de UI evita errores de catálogo obsoletos al quitar una
+conexión; tiene una prueba RED→GREEN y suites locales verdes. El diálogo OS de Guardar/Cancelar requiere prueba manual por escritorio;
 las pruebas aisladas verifican la escritura y publicación del CSV. No se modifica
 la base personal del propietario durante esta validación.
 
