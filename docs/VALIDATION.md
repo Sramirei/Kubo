@@ -5,10 +5,14 @@ tablas/vistas, estructura, consulta paginada, CRUD visual con identidad/concurre
 y editor SQL con resultados múltiples, transacciones, timeout y cancelación por
 ejecución. Las credenciales no se persisten. Ver [uso y límites](DATABASES.md).
 
-Pruebas locales: 23 tests frontend/release; 18 tests Rust generales más una prueba
+Pruebas locales: 24 tests frontend/release; 18 tests Rust generales más una prueba
 de integración PostgreSQL explícita con cluster privado temporal (no usa el
 servidor personal). Cuatro smoke Chrome; lint, build, fmt, Clippy y compilación
-nativa macOS ARM64. Los resultados de CI de esta entrega se agregan al terminar.
+nativa macOS ARM64. CI de código: https://github.com/Sramirei/Kubo/actions/runs/46210887343.
+El job Linux completó integración PostgreSQL, compilación y smoke nativo de
+conexión, tabla, guardado y SQL. [Captura de la fixture](evidence/native-databases-linux-0929597.png).
+La captura corresponde al código 0929597 y PostgreSQL 14.25 de Ubuntu, no a una
+base del propietario. En este Mac el motor observado es PostgreSQL 18.6.
 
 La integración cubre CRUD, conflicto xmin, ausencia de PK, comillas en nombres,
 números exactos, NULL, paginación con PK compuesta/particiones, varios resultados,
@@ -30,7 +34,9 @@ automatizado. Linux tiene smoke de IPC/UI contra un cluster desechable en CI.
 
 La revisión independiente encontró cinco problemas (identidad React en particiones,
 borradores SQL globales, cancelación tardía, cambio de conexión durante operación,
-orden parcial de páginas). Se reprodujeron y corrigieron los relevantes con
+orden parcial de páginas). Se añadió además una regresión de reapertura de
+la misma fila tras descartar cambios: el inspector recibe una identidad de edición
+nueva y recupera sus valores originales. Se reprodujeron y corrigieron los relevantes con
 regresiones y suites verdes. No se hicieron cambios en instalaciones PostgreSQL
 externas ni se inició/detuvo el servidor personal.
 

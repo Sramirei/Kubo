@@ -8,6 +8,8 @@ Se revisó completo; no obliga a usar Docker, Kubernetes, Terraform o React Nati
 - React/React DOM: UI declarativa, MIT.
 - Tauri 2 y su API: WebView del sistema e IPC, MIT o Apache-2.0.
 - Serde/serde_json: serialización del informe IPC y exportación diagnóstica, MIT o Apache-2.0.
+- tokio-postgres: driver PostgreSQL, MIT o Apache-2.0; protocolo textual, parámetros y cancelación.
+- Tokio (MIT) y futures-util (MIT o Apache-2.0): sesiones asíncronas y consumo incremental de resultados.
 - libc: terminar grupos Unix de sondas con timeout; MIT o Apache-2.0. Ya era transitiva de Tauri.
 - Lucide React: iconos lineales, ISC. Sus avisos permanecen en la dependencia.
 - Sharp: generación reproducible de tamaños y formatos de marca, Apache-2.0, sólo desarrollo.

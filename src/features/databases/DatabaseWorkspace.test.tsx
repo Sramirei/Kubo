@@ -79,7 +79,7 @@ describe('database workspace',()=>{
   fireEvent.click(screen.getByRole('button',{name:'Editar registro 2'}));
   await screen.findByRole('dialog');
   fireEvent.click(screen.getByRole('button',{name:'Continuar'}));
-  await waitFor(()=>expect(screen.getByLabelText('nombre')).toHaveValue('Luis')); 
+  await waitFor(()=>expect(screen.getByLabelText('nombre')).toHaveValue('Luis'));
  });
  it('keeps SQL drafts attached to their own connection',async()=>{
   const api=client();const first=await api.connect({} as never);
@@ -114,6 +114,16 @@ describe('database workspace',()=>{
   finish(result);
   await screen.findByText('9007199254740993');
   expect(screen.getByRole('button',{name:'Nueva conexión'})).toBeEnabled();
+ });
+
+ it('resets pending values when reopening the same row after confirming discard',async()=>{
+  const api=client();await connect(api);
+  fireEvent.click(screen.getByRole('button',{name:'Editar registro 1'}));
+  fireEvent.change(await screen.findByLabelText('nombre'),{target:{value:'Descartar este cambio'}});
+  fireEvent.click(screen.getByRole('button',{name:'Editar registro 1'}));
+  await screen.findByRole('dialog');
+  fireEvent.click(screen.getByRole('button',{name:'Continuar'}));
+  await waitFor(()=>expect(screen.getByLabelText('nombre')).toHaveValue('Ana'));
  });
 
 });

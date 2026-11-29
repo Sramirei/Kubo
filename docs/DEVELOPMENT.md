@@ -64,8 +64,8 @@ La raíz actual tiene package.json; ya no existe la subcarpeta Kubo/Kubo.
 Los perfiles Rust de desarrollo y pruebas usan `debug = 0` e
 `incremental = false` para reducir artefactos. La carpeta `src-tauri/target` es
 regenerable: acumula ejecutables, dependencias compiladas y metadatos; no contiene
-código fuente. Si cambia el toolchain o crece durante el desarrollo, detén
-`npm run desktop` y ejecuta `npm run clean:build`. El siguiente build recompila.
+código fuente. Si cambia el toolchain o crece durante el desarrollo, cierra Kubo si se está
+ejecutando desde target, detén `npm run desktop` y ejecuta `npm run clean:build`. El siguiente build recompila.
 
 La limpieza se limita al target de este checkout. Conserva `dist-release`, los
 originales de marca, código y las cachés compartidas de Rust/npm. No elimines
