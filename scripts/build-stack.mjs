@@ -10,6 +10,7 @@ import {fileURLToPath} from 'node:url';
 const repo=resolve(fileURLToPath(new URL('..',import.meta.url)));
 const platform=process.platform==='darwin'?'macos':process.platform;
 const arch=process.arch==='arm64'?'aarch64':process.arch==='x64'?'x86_64':process.arch;
+if(platform==='macos'&&arch!=='aarch64'){if(process.argv.includes('--if-supported')){console.log('No verified first-run stack for macOS Intel; building the application without installer packages.');process.exit(0);}throw new Error('The verified macOS stack currently targets Apple Silicon only.');}
 if(platform==='linux'){await import('./build-linux-stack.mjs');process.exit(0);}
 if(platform!=='macos'&&process.argv.includes('--if-supported')){console.log('No verified bundled stack for this platform; installer will report it as unavailable.');process.exit(0);}
 if(platform!=='macos')throw new Error('The bundled source builder currently targets macOS; other platforms require their own verified package build.');

@@ -39,8 +39,8 @@ for(const[role,s]of Object.entries(db)){
  if(s.buildFromSource){
   const source=join(root,'sources',role);await extract(await download(s),source);await rm(dir,{recursive:true,force:true});
   console.log('Building PostgreSQL from official sources on baseline Ubuntu22.04');
-  const pgEnv={...env,PKG_CONFIG_PATH:join(ssl,'lib/pkgconfig')};
-  await run('./configure',[`--prefix=${dir}`,'--without-readline','--with-icu','--with-libxml','--with-ssl=openssl',`--with-includes=${ssl}/include`,`--with-libraries=${ssl}/lib`],source,pgEnv);
+  const pgEnv={...env};
+  await run('./configure',[`--prefix=${dir}`,'--without-readline','--with-icu','--with-libxml','--with-ssl=openssl'],source,pgEnv);
   await run('/usr/bin/make',['-j','4','world-bin'],source,pgEnv);await run('/usr/bin/make',['install-world-bin'],source,pgEnv);
   await mkdir(join(dir,'licenses'),{recursive:true});await copyFile(join(source,'COPYRIGHT'),join(dir,'licenses/PostgreSQL-COPYRIGHT'));
  }else{await extract(await download(s),dir);}
