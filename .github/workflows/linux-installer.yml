@@ -29,16 +29,27 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          cache-on-failure: true
       - uses: actions/cache@v4
         with:
           path: src-tauri/resources/stack/linux-x86_64
           key: linux-stack-v1-${{ hashFiles('scripts/build-linux-stack.mjs','scripts/linux-package.mjs','scripts/*sources.json') }}
+      - uses: actions/cache/restore@v4
+        id: compiler
+        with:
+          path: .kubo-build/stack/linux-x86_64
+          key: linux-compiler-v1-${{ hashFiles('scripts/*sources.json') }}
       - name: Disposable runner build prerequisites
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential pkg-config libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev libxml2-dev libsqlite3-dev libexpat1-dev zlib1g-dev libicu-dev libaio1 libnuma1 libtinfo6 patchelf webkit2gtk-driver xvfb xdg-desktop-portal dbus-x11 gnome-keyring
       - run: npm ci
       - run: node --test scripts/tests/*.test.mjs
       - name: Build and verify portable Linux stack
         run: npm run stack:build
+      - uses: actions/cache/save@v4
+        if: always() && steps.compiler.outputs.cache-hit != 'true'
+        with:
+          path: .kubo-build/stack/linux-x86_64
+          key: linux-compiler-v1-${{ hashFiles('scripts/*sources.json') }}
       - uses: actions/cache/save@v4
         with:
           path: src-tauri/resources/stack/linux-x86_64
