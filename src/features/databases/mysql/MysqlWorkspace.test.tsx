@@ -126,7 +126,7 @@ it('sends restore only after confirming the new destination and refreshes the ca
   fireEvent.click(restore);
   await screen.findByText('120 filas restauradas en qa copy.');
   expect(client.restore).toHaveBeenCalledWith('mysql-1', expect.any(String), 'qa copy', 'qa copy');
-  expect(client.catalog).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(client.catalog).toHaveBeenCalledTimes(2));
 });
 
 it('shows native transfer progress and cancels only the active file operation', async () => {

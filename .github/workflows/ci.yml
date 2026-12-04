@@ -21,11 +21,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm test
+      - run: npm test -- --maxWorkers=2
       - run: npm run lint
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - run: google-chrome --version
       - run: npm run test:e2e
+        env:
+          KUBO_CHROME_CHANNEL: chrome
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -44,6 +46,8 @@ jobs:
           - os: ubuntu-22.04
             platform: linux-x64
     runs-on: ${{ matrix.os }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '15.0'
     steps:
       - uses: actions/checkout@v4
         with:

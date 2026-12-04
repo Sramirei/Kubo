@@ -95,8 +95,13 @@ jobs:
         run: |
           cd dist-release
           sha256sum -c SHA256SUMS-linux-x64.txt
+          DEB=$(find . -maxdepth 1 -name '*.deb' -print -quit)
+          dpkg-deb -f "$DEB" Depends | tee /tmp/kubo-deb-dependencies
+          grep -q 'libwebkit2gtk-4.1-0' /tmp/kubo-deb-dependencies
+          grep -q 'libgtk-3-0' /tmp/kubo-deb-dependencies
           sudo apt-get update
-          sudo apt-get install -y ./*.deb webkit2gtk-driver xvfb
+          sudo apt-get install -y ./*.deb
+          sudo apt-get install -y webkit2gtk-driver xvfb
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.100.1
