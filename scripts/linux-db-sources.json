@@ -1,4 +1,19 @@
 {
-  "mysql": {"version":"8.4.13","url":"https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13-linux-glibc2.28-x86_64-minimal.tar.xz","sha256":"5dfbb764f731df40ef9e4f5d69aed32bdac8ba1af20bd96b7d40a942d83d4ed2","size":79753532,"license":"GPL-2.0 with exceptions; included dependency notices","source":"https://dev.mysql.com/downloads/mysql/"},
-  "postgres": {"version":"18.7","url":"https://github.com/theseus-rs/postgresql-binaries/releases/download/18.7.0/postgresql-18.7.0-x86_64-unknown-linux-gnu.tar.gz","sha256":"53ca01952cb581145e4fb16b6b3b675da345a82879f350707b9f65863a0642f4","size":40530262,"license":"PostgreSQL and included dependency notices; distribution Apache-2.0/MIT","source":"https://github.com/theseus-rs/postgresql-binaries"}
+  "mysql": {
+    "version": "8.4.13",
+    "url": "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13-linux-glibc2.28-x86_64-minimal.tar.xz",
+    "sha256": "5dfbb764f731df40ef9e4f5d69aed32bdac8ba1af20bd96b7d40a942d83d4ed2",
+    "size": 79753532,
+    "license": "GPL-2.0 with exceptions; included dependency notices",
+    "source": "https://dev.mysql.com/downloads/mysql/"
+  },
+  "postgres": {
+    "version": "18.7",
+    "url": "https://ftp.postgresql.org/pub/source/v18.7/postgresql-18.7.tar.bz2",
+    "sha256": "441dfae4280cae3e0425e5f876f80559fb0731c140f1aae22b3e5a54d0411bfd",
+    "size": 23155657,
+    "license": "PostgreSQL and included dependency notices",
+    "source": "https://www.postgresql.org/ftp/source/v18.7/",
+    "buildFromSource": true
+  }
 }

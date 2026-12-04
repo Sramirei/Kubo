@@ -31,22 +31,20 @@ jobs:
           workspaces: src-tauri
       - uses: actions/cache@v4
         with:
-          path: |
-            .kubo-build/stack/linux-x86_64
-            src-tauri/resources/stack/linux-x86_64
+          path: src-tauri/resources/stack/linux-x86_64
           key: linux-stack-v1-${{ hashFiles('scripts/build-linux-stack.mjs','scripts/linux-package.mjs','scripts/*sources.json') }}
       - name: Disposable runner build prerequisites
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential pkg-config libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev libxml2-dev libsqlite3-dev libexpat1-dev zlib1g-dev libaio1 libnuma1 libtinfo6 patchelf webkit2gtk-driver xvfb xdg-desktop-portal dbus-x11 gnome-keyring
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential pkg-config libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev libxml2-dev libsqlite3-dev libexpat1-dev zlib1g-dev libicu-dev libaio1 libnuma1 libtinfo6 patchelf webkit2gtk-driver xvfb xdg-desktop-portal dbus-x11 gnome-keyring
       - run: npm ci
       - run: node --test scripts/tests/*.test.mjs
       - name: Build and verify portable Linux stack
         run: npm run stack:build
       - uses: actions/cache/save@v4
         with:
-          path: |
-            .kubo-build/stack/linux-x86_64
-            src-tauri/resources/stack/linux-x86_64
+          path: src-tauri/resources/stack/linux-x86_64
           key: linux-stack-v1-${{ hashFiles('scripts/build-linux-stack.mjs','scripts/linux-package.mjs','scripts/*sources.json') }}
+      - name: Release generated compiler scratch after verified package cache
+        run: rm -rf .kubo-build/stack/linux-x86_64/sources .kubo-build/stack/linux-x86_64/deps .kubo-build/stack/linux-x86_64/web .kubo-build/stack/linux-x86_64/mysql .kubo-build/stack/linux-x86_64/postgres
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
       - run: npm run desktop:build -- --debug --ci
       - name: Bundled stack native acceptance

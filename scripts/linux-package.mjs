@@ -8,7 +8,7 @@ export async function run(program,args,cwd,env={}) {
 }
 export const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 export function systemAbi(name){return /^(ld-linux.*|lib(c|m|dl|pthread|rt|resolv|util|anl|nss_[^.]+)\.so\..*)$/.test(name);}
-export function dependencies(output){return output.split('\n').flatMap(line=>{if(line.includes('=> not found'))throw new Error(`Unresolved library: ${line.trim()}`);const m=line.match(/^\s*(\S+) => (\/\S+) \(/);return m?[[m[1],m[2]]]:[];});}
+export function dependencies(output){return output.split('\n').flatMap(line=>{if(line.includes('=> not found')||/version .+ not found/.test(line))throw new Error(`Unresolved library: ${line.trim()}`);const m=line.match(/^\s*(\S+) => (\/\S+) \(/);return m?[[m[1],m[2]]]:[];});}
 async function files(root){const out=[];for(const d of await readdir(root,{withFileTypes:true})){const p=join(root,d.name);if(d.isDirectory())out.push(...await files(p));else if(d.isFile())out.push(p);}return out;}
 async function elf(path){const f=await open(path);try{const b=Buffer.alloc(4);await f.read(b,0,4,0);return b.equals(Buffer.from([127,69,76,70]));}finally{await f.close();}}
 export async function relocate(root){

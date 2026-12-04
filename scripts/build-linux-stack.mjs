@@ -35,7 +35,16 @@ for(const[file,args,version]of [[join(httpd,'bin/httpd'),['-v'],'2.4.71'],[join(
 async function pack(directory,role,version){const file=`${role}-${version.replaceAll(' / ','-').replaceAll(' ','-')}.tar.gz`;await run('/usr/bin/tar',['-czf',join(out,file),'-C',directory,'.']);const bytes=await readFile(join(out,file)),sha256=digest(bytes);return {platform:'linux',arch:'x86_64',recipe,id:`${role}-${role==='web'?'2.4.71-8.4.28':version}-${sha256.slice(0,12)}`,role,version,file,sha256,size:bytes.length};}
 const metadata=await pack(web,'web','Apache 2.4.71 / PHP 8.4.28'),components=[];
 for(const[role,s]of Object.entries(db)){
- const dir=join(root,role);await extract(await download(s),dir);await relocate(dir);await mkdir(join(dir,'licenses'),{recursive:true});await writeFile(join(dir,'licenses/UPSTREAM.json'),JSON.stringify(s,null,2));
+ const dir=join(root,role);
+ if(s.buildFromSource){
+  const source=join(root,'sources',role);await extract(await download(s),source);await rm(dir,{recursive:true,force:true});
+  console.log('Building PostgreSQL from official sources on baseline Ubuntu22.04');
+  const pgEnv={...env,PKG_CONFIG_PATH:join(ssl,'lib/pkgconfig')};
+  await run('./configure',[`--prefix=${dir}`,'--without-readline','--with-icu','--with-libxml','--with-ssl=openssl',`--with-includes=${ssl}/include`,`--with-libraries=${ssl}/lib`],source,pgEnv);
+  await run('/usr/bin/make',['-j','4','world-bin'],source,pgEnv);await run('/usr/bin/make',['install-world-bin'],source,pgEnv);
+  await mkdir(join(dir,'licenses'),{recursive:true});await copyFile(join(source,'COPYRIGHT'),join(dir,'licenses/PostgreSQL-COPYRIGHT'));
+ }else{await extract(await download(s),dir);}
+ await relocate(dir);await mkdir(join(dir,'licenses'),{recursive:true});await writeFile(join(dir,'licenses/UPSTREAM.json'),JSON.stringify(s,null,2));
  for(const program of role==='mysql'?['mysqld','mysql']:['postgres','initdb','psql','pg_dump','pg_restore']){const args=role==='mysql'?['--no-defaults','--version']:['--version'];if(!(await run(join(dir,'bin',program),args)).includes(s.version))throw new Error(`Version mismatch ${program}`);}
  const p=await pack(dir,role,s.version);components.push({...p,url:`linux-x86_64/${p.file}`,stripPrefix:'',license:s.license,source:s.source,maxExpanded:1500000000,bundled:true});
 }
