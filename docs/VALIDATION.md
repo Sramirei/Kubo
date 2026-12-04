@@ -1,3 +1,72 @@
+# Prerelease Linux0.2.0-alpha.1 — 2026-12-04
+
+Instalador implementado para una **prerelease de pruebas públicas**, sujeto a los
+gates del workflow de publicación. La rama
+`fixed/linux-prerelease` integra el trabajo anterior sin borrar archivos locales.
+PR: https://github.com/Sramirei/Kubo/pull/1. Diseño y decisión en ADR0013;
+guía de testers en TESTING.md y notas en releases/0.2.0-alpha.1.md.
+
+## Alcance y construcción
+
+Ubuntu22.04/24.04 x86_64, glibc2.35+, DEB; macOS Apple Silicon15+, DMG.
+Linux incluye Apache2.4.71/PHP8.4.28, MySQL8.4.13 y PostgreSQL18.7, con bibliotecas
+privadas, RPATH relativo, licencias y catálogo compilado SHA256. La preparación
+no necesita servidores/compiladores/Docker instalados previamente. El DEB declara
+sus dependencias de escritorio, que el gestor del SO instala normalmente.
+macOS mantiene las descargas iniciales de MySQL/PG; el paquete web va incluido.
+No se habilitan instaladores Intel, Windows, Linux ARM, RPM/AppImage.
+
+## Fallos reales encontrados y corregidos
+
+- [Run47381937148](https://github.com/Sramirei/Kubo/actions/runs/47381937148):
+  PostgreSQL portable incluía libstdc++ que exigía GLIBC2.36. Se sustituyó por
+  fuente oficial18.7 (SHA256441dfae4280cae3e0425e5f876f80559fb0731c140f1aae22b3e5a54d0411bfd),
+  compilada en Ubuntu22.04; no se aumentó silenciosamente el mínimo a24.04.
+- [Run47383952461](https://github.com/Sramirei/Kubo/actions/runs/47383952461):
+  libpq rechazó OpenSSL estático por referencia a pthread_exit. Se conserva esa
+  comprobación del upstream y se enlaza OpenSSL compartido de la base Ubuntu,
+  copiado después como biblioteca privada del paquete.
+- [Run47386441231](https://github.com/Sramirei/Kubo/actions/runs/47386441231):
+  la auditoría detectó libpq del sistema al reescribir RPATH. Se conservan las
+  rutas internas del paquete convertidas a ORIGIN relativas; se eliminan rutas
+  externas al paquete. Regresión Node observada RED y luego GREEN.
+- La prueba UI de restauración MySQL consultaba el mock antes de ejecutarse el
+  efecto de refresco. Se espera ese efecto explícitamente;135 pruebas UI pasaron.
+- La revisión independiente detectó posible reutilización de un draft/tag de otro
+  commit. Se compara el commit inmutable del tag (incluidos tags anotados) y del
+  borrador antes de subir archivos. Releases públicas no se sobrescriben.
+
+- La CI detectó un error en el fixture Node del supervisor: ErrorLog /dev/stderr
+  no puede abrir un descriptor socket creado por Node en Linux. Se usa un log en
+  la carpeta temporal privada. La prueba local volvió a pasar HTTP real, EOF,
+  parada del Apache propio y preservación de un listener ajeno. No se cambió
+  el mecanismo de cierre ni se omitió la comprobación en Linux.
+
+## Verificación local y gates remotos
+
+- 135 pruebas UI pasaron (`npm test -- --maxWorkers=2`).
+- 8 pruebas Node pasaron (`node --test scripts/tests/*.test.mjs`): dependencias
+  glibc/privadas, ABI incompatible, RPATH/libpq, identidad de release y corrupción.
+- Parser YAML, lint y diff-check pasaron. No se presentan como pruebas Linux nativas.
+- Workflow Linux: construye, ejecuta99 pruebas Rust, prueba el controlador real con
+  SQL/HTTP/cierre, ejecuta el asistente en WebKit nativo y genera el DEB. Luego
+  instala ese DEB en runners nuevos22.04/24.04 y repite la primera apertura.
+- Workflow de release: CI + matriz Linux anterior + aceptación del ejecutable
+  optimizado macOS antes de crear draft. Adjunta solo DEB/DMG, SHA256SUMS y BUILD.json
+  con versión, commit y run. Publicación para testers autorizada por el propietario.
+
+El [candidato ac382cd](https://github.com/Sramirei/Kubo/actions/runs/47388334013)
+ya pasó construcción/verificación, pruebas Rust, controlador nativo SQL/HTTP,
+Clippy y primera apertura WebKit con instalación/parada de los tres servidores.
+La publicación exige además el DEB instalado en runners nuevos22.04/24.04 y la
+aceptación del ejecutable optimizado macOS. El BUILD.json adjunto al release
+identifica la ejecución final que debe completar esos gates antes de crear draft.
+No se declara pasada una máquina física por esos resultados.
+GitHub Actions usa runners desechables reales; no equivale a todos los escritorios,
+hardware físico o distribuciones Linux. No hay firma/notarización macOS. Las demás
+limitaciones de datos/componentes, respaldos PostgreSQL, MariaDB, actualización y
+proyectos se conservan en las notas; esto es una alpha de pruebas, no paridad estable.
+
 # Instalación inicial B2 — revisión 2026-12-04
 
 Rama `fixed/first-run-installer`; se preserva el checkout previo, sin reset/stash ni

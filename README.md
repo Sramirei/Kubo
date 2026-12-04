@@ -13,7 +13,7 @@ de diagnóstico; el código fuente incorpora ahora el administrador local de bas
 
 ## Pruebas públicas — 0.2.0-alpha.1
 
-Estamos preparando una prerelease para probar el instalador inicial en **Ubuntu
+Esta prerelease permite probar el instalador inicial en **Ubuntu
 22.04/24.04 x86_64** y **macOS Apple Silicon15+**. Descargas oficiales en
 [GitHub Releases](https://github.com/Sramirei/Kubo/releases), con checksums y commit
 identificable. [Guía para testers](docs/TESTING.md) y [límites/evidencia](docs/VALIDATION.md).

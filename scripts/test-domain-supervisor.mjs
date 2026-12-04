@@ -39,7 +39,7 @@ try {
   await new Promise(res => reservation.close(res));
   const compiled = spawnSync(apache, ['-l'], { encoding: 'utf8', timeout: 5000 });
   assert.equal(compiled.status, 0, compiled.stderr);
-  let config = `ServerRoot "${folder}"\nDefaultRuntimeDir "${folder}"\nPidFile "${folder}/httpd.pid"\nListen 127.0.0.1:${port}\nServerName kubo-fixture.localhost\nErrorLog /dev/stderr\n`;
+  let config = `ServerRoot "${folder}"\nDefaultRuntimeDir "${folder}"\nPidFile "${folder}/httpd.pid"\nListen 127.0.0.1:${port}\nServerName kubo-fixture.localhost\nErrorLog "${folder}/error.log"\n`;
   for (const [name, staticName] of [['mpm_prefork', 'prefork.c'], ['unixd', 'unixd.c'], ['authz_core', 'mod_authz_core.c'], ['authz_host', 'mod_authz_host.c'], ['dir', 'mod_dir.c']]) {
     if (!compiled.stdout.split('\n').some(line => [staticName, `mod_${name}.c`].includes(line.trim()))) {
       config += `LoadModule ${name}_module "${join(modules, `mod_${name}.so`)}"\n`;
