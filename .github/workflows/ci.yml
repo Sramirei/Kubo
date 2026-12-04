@@ -76,7 +76,8 @@ jobs:
         run: node scripts/test-postgres.mjs --structure
       - name: Apache PHP lifecycle, security and forced-exit regressions
         if: runner.os == 'Linux'
-        run: cargo test --locked --manifest-path src-tauri/Cargo.toml domains:: -- --include-ignored
+        run: |
+          cargo test --locked --manifest-path src-tauri/Cargo.toml domains:: -- --include-ignored
       - name: Linux native secret store and reconnect
         if: runner.os == 'Linux'
         run: |

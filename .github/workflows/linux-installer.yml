@@ -2,6 +2,7 @@ name: Linux installer candidate
 on:
   push:
     branches: ['fixed/linux-prerelease']
+    paths: ['scripts/**', 'src-tauri/**', 'src/**', 'package*.json', '.github/workflows/**']
   workflow_dispatch:
 permissions:
   contents: read
