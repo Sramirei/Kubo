@@ -1,0 +1,20 @@
+.installer-panel { margin-bottom:24px; }
+.installer-panel h2 { margin:0;font-size:16px; }
+.installer-packages { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin:16px 0; }
+.installer-package { border:1px solid var(--border);border-radius:9px;padding:14px;min-width:0; }
+.installer-pick { display:flex!important;align-items:center;flex-wrap:wrap;gap:8px;font-size:14px; }
+.installer-pick input,.installer-consent input { width:auto;flex-shrink:0; }
+.installer-pick span { color:var(--muted);font-size:11px; }
+.installer-package dl { margin:12px 0; }
+.installer-package dl>div { display:block;padding:7px 0;font-size:12px; }
+.installer-package dd { margin:3px 0 0;overflow-wrap:anywhere; }
+.installer-package>label:last-child,.installer-password { display:flex;flex-direction:column;gap:7px;font-size:13px; }
+.installer-password { max-width:480px;margin:16px 0; }
+.installer-password span { color:var(--muted);font-size:12px;line-height:1.6; }
+.installer-consent { display:flex!important;align-items:flex-start;gap:10px;line-height:1.7;font-size:13px;margin:16px 0; }
+.installer-destination { overflow-wrap:anywhere;font-size:12px; }
+.installer-actions { display:flex;flex-wrap:wrap;gap:10px;margin:14px 0; }
+.installer-error { color:var(--danger,#df7979);white-space:pre-wrap;overflow-wrap:anywhere; }
+.installer-step { display:flex;flex-wrap:wrap;align-items:center;gap:10px;border-top:1px solid var(--border);padding:13px 0;font-size:13px; }
+.installer-step>p { flex-basis:100%;margin:0; }
+.installer-step progress { max-width:220px;height:8px;accent-color:var(--accent); }

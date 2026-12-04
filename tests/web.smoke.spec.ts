@@ -5,17 +5,17 @@ test('web preview is honest, searchable and navigable', async ({ page }) => {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
   await expect(page).toHaveTitle('Kubo');
-  expect(await page.locator('.brand img').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  await expect.poll(() => page.locator('.brand img').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
   expect((await page.request.get('/favicon.ico')).ok()).toBe(true);
   await expect(page.getByRole('heading', { name: 'Inicio', level: 1 })).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('Esta vista web no tiene acceso al sistema');
-  await expect(page.getByRole('button', { name: 'Iniciar todo' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Iniciar propios' })).toBeDisabled();
   await page.keyboard.press('Control+k');
   await expect(page.getByRole('searchbox')).toBeFocused();
   await page.getByRole('navigation').getByRole('button', { name: 'Catálogo', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Catálogo', exact: true })).toBeVisible();
-  await expect(page.locator('.upcoming')).toContainText(/todavía no/);
-  await page.getByRole('button', { name: 'Volver al inicio' }).click();
+  await expect(page.getByText(/La instalación real requiere la aplicación de escritorio/)).toBeVisible();
+  await page.getByRole('navigation').getByRole('button', { name: 'Inicio', exact: true }).click();
   await expect(page.getByRole('alert')).toBeVisible();
   for (const section of ['Proyectos']) {
     await page.getByRole('navigation').getByRole('button', { name: section, exact: true }).click();
@@ -61,20 +61,20 @@ test('contextual help works with mouse, keyboard and disabled controls', async (
   }
   const catalog = page.getByRole('navigation').getByRole('button', { name: 'Catálogo', exact: true });
   await catalog.hover();
-  await expect(page.getByRole('tooltip')).toContainText('Herramientas para instalar y actualizar');
+  await expect(page.getByRole('tooltip')).toContainText('Instala componentes verificados');
   await page.getByRole('tooltip').hover();
   await expect(page.getByRole('tooltip')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await catalog.focus();
-  await expect(catalog).toHaveAccessibleDescription(/Herramientas para instalar y actualizar/);
+  await expect(catalog).toHaveAccessibleDescription(/Instala componentes verificados/);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Catálogo', level: 1 })).toBeVisible();
   await expect(page.getByRole('tooltip')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Volver al inicio' }).click();
-  const start = page.getByRole('button', { name: 'Iniciar todo' });
+  await page.getByRole('navigation').getByRole('button', { name: 'Inicio', exact:true }).click();
+  const start = page.getByRole('button', { name: 'Iniciar propios' });
   await start.locator('..').hover();
-  await expect(page.getByRole('tooltip')).toContainText('Todavía no disponible');
+  await expect(page.getByRole('tooltip')).toContainText('únicamente las instancias registradas');
   await expect(start).toBeDisabled();
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 720, height: 860 });

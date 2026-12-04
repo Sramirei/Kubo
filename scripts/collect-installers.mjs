@@ -3,7 +3,8 @@ import { join, basename, extname } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 
-const required = process.platform === 'darwin' ? ['.dmg'] : ['.deb', '.rpm', '.AppImage'];
+const required = process.env.KUBO_RELEASE_FORMATS ? process.env.KUBO_RELEASE_FORMATS.split(',').map(f=>'.'+f) : process.platform === 'darwin' ? ['.dmg'] : ['.deb', '.rpm', '.AppImage'];
+assert.ok(required.every(f=>['.dmg','.deb','.rpm','.AppImage'].includes(f)), 'Unknown release format');
 const allFormats = ['.dmg', '.deb', '.rpm', '.AppImage'];
 const files = [];
 // Only final format directories are eligible; macos/ also contains writable

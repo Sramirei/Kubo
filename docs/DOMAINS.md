@@ -5,13 +5,35 @@ El módulo `src-tauri/src/domains` permite registrar una carpeta PHP, generar un
 ## Uso
 
 1. Disponer de Apache 2.4 y mod_php compatibles. La detección contempla XAMPP macOS/Linux, Apache del sistema en Linux y rutas Homebrew ARM/Intel; no instala componentes. Presencia de binarios no demuestra compatibilidad: esta se valida al iniciar.
-2. Crear un dominio como `mi-app.localhost`, elegir la carpeta del proyecto PHP y un puerto libre entre 1024 y 65535.
-3. Si existe `public/index.php`, se publica esa carpeta. Si no, se necesita `index.php` en la carpeta seleccionada. Laravel/Symfony reconocidos sin `public/index.php` se rechazan. Composer, extensiones, base de datos y configuración del proyecto deben estar preparados previamente por su propietario.
+2. Crear un dominio como `mi-app.localhost`, elegir la carpeta del proyecto PHP o HTML y un puerto libre entre 1024 y 65535.
+3. Si `public/` contiene `index.php`, `index.html` o `index.htm`, se publica esa carpeta. Si no, se necesita una de esas entradas en la carpeta seleccionada. Laravel/Symfony reconocidos sin `public/index.php` se rechazan. Composer, extensiones, base de datos y configuración del proyecto deben estar preparados previamente por su propietario.
 4. Iniciar. Kubo comprueba sintaxis Apache y ejecución PHP antes de mostrar **PHP listo**. Una petición de sonda con `Host: mi-app.localhost:<puerto>` debe producir un cuerpo exacto calculado por PHP; una página con código fuente PHP o solo un puerto abierto no basta.
 5. Pulsar Abrir en navegador para `http://mi-app.localhost:<puerto>/` en un navegador compatible. La resolución especial de `.localhost` puede variar fuera del navegador; la sonda Host directa no prueba el resolver del SO.
-6. Detener y, si corresponde, eliminar la configuración. Se conservan todos los archivos del proyecto. Cerrar Kubo ejecuta `shutdown()` para terminar sus procesos. La terminación forzada del SO no permite garantizar esa limpieza.
+6. Detener y, si corresponde, eliminar la configuración. Se conservan todos los archivos del proyecto. Cerrar Kubo ejecuta `shutdown()` para terminar sus procesos. Cada Apache tiene además un supervisor propio conectado por una tubería: al morir la app, EOF inicia la parada del grupo Apache. La regresión con SIGKILL está verificada en macOS; Linux requiere la corrida de CI.
+
+Los proyectos HTML siguen usando el proveedor Apache/mod_php y su sonda PHP independiente; no se ha añadido un proveedor Apache sin PHP.
 
 La app ejecuta código PHP con los permisos del usuario. Publica solo proyectos confiables. Las reglas `.htaccess` de front controller se conservan, sin escribirlas. El acceso queda limitado a loopback; el nombre Host diferente se rechaza con 421. No se ofrece HTTPS ni ejecución en 80/443.
+
+## Archivos y compatibilidad de `.htaccess`
+
+Además de archivos ocultos, manifiestos de dependencias y carpetas internas,
+Kubo deniega por defecto archivos con extensiones de respaldo/base local
+(`.sql`, `.sql.gz`, `.sqlite`, `.db`, `.bak`, `.backup`, `.old`, `.orig`,
+`.save`, `.swp`, `.swo`, `~`) y claves (`.pem`, `.key`, `.p12`, `.pfx`).
+No identifica secretos de nombre arbitrario ni impide que el código PHP del
+proyecto los publique. Usa una raíz pública preparada y proyectos confiables.
+
+La configuración admite `AuthConfig`, `Indexes`, `FileInfo`, `Limit` y opciones
+incluido `MultiViews` en `.htaccess`. Los módulos de autenticación básica,
+compatibilidad de acceso, variables, cabeceras, expiración, filtros, compresión
+y negociación se cargan si están presentes en el proveedor seleccionado; no
+se descargan módulos ni se incluye su configuración global. Las directivas de
+módulos ausentes siguen produciendo un error visible en los logs. No se ignoran
+reglas de acceso no reconocidas. Ver [AllowOverride de Apache](https://httpd.apache.org/docs/2.4/mod/core.html#allowoverride).
+
+Se declaran también tipos MIME para GIF, módulos JavaScript `.mjs` y fuentes
+TTF/OTF/WOFF, además de los formatos ya existentes.
 
 ## `.test` y consentimiento
 
@@ -43,7 +65,7 @@ domains/
 
 La configuración propia define ServerName, DocumentRoot, Directory, Alias de salud, Listen y módulos. No incluye la configuración de XAMPP/sistema. Se conserva el archivo propio anterior si `httpd -t` rechaza el candidato. Se redirigen `error_log` PHP a `/dev/stderr` (buffer acotado) y `session.save_path`, `upload_tmp_dir`, `sys_temp_dir` a `php-temp/` propio. Así no se heredan las rutas de escritura predeterminadas de XAMPP. Si contiene sesiones u otros datos al eliminar, la carpeta se conserva; solo se elimina vacía. La versión/mod_php de XAMPP se usa desde su instalación existente, sin descargar ni copiar binarios.
 
-Apache se ejecuta en primer plano, con grupo de proceso propio, sin shell y entorno limpio. Al detener solo se señalan procesos cuyo `Child` sigue retenido y vivo; nunca se adoptan PIDs de archivos, puertos ni servicios del sistema. Las salidas se drenan en un anillo de 16 KiB de bytes por proceso (la conversión UTF-8 puede añadir caracteres de sustitución), sin crecimiento de archivos de logs. Los logs se pierden al cerrar Kubo. Las instancias y errores no se reinician automáticamente al abrir la app.
+Apache se ejecuta en primer plano, sin shell y con entorno limpio, dentro del grupo privado de un supervisor del mismo ejecutable. Kubo retiene el `Child` del supervisor y su tubería stdin; Apache no hereda esa tubería. EOF solicita SIGTERM y después la terminación del grupo completo, incluidos trabajadores. El supervisor mantiene anclada la identidad del grupo mientras termina y el cierre normal espera al hijo directo. Nunca se adoptan PIDs de archivos, puertos ni servicios del sistema. Ver [ADR 0009](adr/0009-domain-process-supervisor.md). Las salidas se drenan en un anillo de 16 KiB de bytes por proceso (la conversión UTF-8 puede añadir caracteres de sustitución), sin crecimiento de archivos de logs. Los logs se pierden al cerrar Kubo. Las instancias y errores no se reinician automáticamente al abrir la app.
 
 ## API de integración
 
@@ -97,3 +119,17 @@ Linux, Homebrew, otros Apache/mod_php, interacción nativa completa, resolución
 del navegador y edición privilegiada requieren evidencia adicional. CI prepara
 Apache/mod_php en Linux y las pruebas reales, sin instalar componentes en el equipo
 personal. Ver [validación integrada](VALIDATION.md).
+
+## Regresión de cierre forzado — 2026-12-01
+
+En macOS/XAMPP pasaron seis integraciones Apache reales, incluidas la muerte de
+un padre con SIGKILL durante una petición PHP lenta y la pérdida de la tubería
+privada. El puerto quedó libre, el trabajador no completó la respuesta y un
+listener ajeno siguió activo. El proyecto se conservó. Los dos entrypoints
+internos de test son auxiliares del harness, no pruebas funcionales adicionales.
+
+`node scripts/test-domain-supervisor.mjs` usa el ejecutable debug compilado,
+una configuración Apache temporal y HTTP real para comprobar el modo interno
+previo a Tauri y su parada por EOF. No es un recorrido visual por la ventana.
+El script requiere un proveedor existente de su lista y no instala componentes.
+Linux tiene ambos pasos configurados en CI; no se ha ejecutado aquí.

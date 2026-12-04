@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sqlite-import"
+description = "Enables the sqlite_import command without any pre-configured scope."
+commands.allow = ["sqlite_import"]
+
+[[permission]]
+identifier = "deny-sqlite-import"
+description = "Denies the sqlite_import command without any pre-configured scope."
+commands.deny = ["sqlite_import"]

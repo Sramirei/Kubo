@@ -8,6 +8,8 @@ test.beforeEach(async ({ page }) => {
       { name: 'id', dataType: 'bigint', nullable: false, defaultValue: 'identity', primaryKey: true, generated: true, typeSql: 'pg_catalog.int8' },
       { name: 'nombre', dataType: 'text', nullable: false, defaultValue: null, primaryKey: false, generated: false, typeSql: 'pg_catalog.text' },
     ];
+    const constraints: import('../src/features/databases/StructureEditor').ConstraintInfo[] = [];
+    const roles = [{name:'fixture_reader',login:false,superuser:false,inherit:true,createDb:false,createRole:false,memberships:[]}];
     const bridge = {
       metadata: { currentWindow: { label: 'main' } },
       transformCallback: () => 1, unregisterCallback: () => {},
@@ -20,8 +22,33 @@ test.beforeEach(async ({ page }) => {
         if (command === 'db_save_profile') return [args.profile];
         if (command === 'db_server_catalog') return {databases:[{name:'fixture_ui',owner:'test',connectable:true}],schemas:['public','empty_schema']};
         if (command === 'db_catalog') return [{ schema: 'public', name: 'registros', kind: 'r' }];
-        if (command === 'db_structure_catalog') return {columns,indexes:[{name:'registros_pkey',definition:'CREATE UNIQUE INDEX registros_pkey ON public.registros (id)',unique:true,primary:true,valid:true,constraintBacked:true}],constraints:[],editable:true};
-        if (command === 'db_structure_operation') { const input=args.input as {action:{kind:string;column:{name:string;dataType:{kind:string};nullable:boolean}}}; if(input.action.kind==='addColumn'){const c=input.action.column;columns.push({name:c.name,dataType:c.dataType.kind,nullable:c.nullable,defaultValue:null,primaryKey:false,generated:false,typeSql:'pg_catalog.text'} as typeof columns[number]);} return; }
+        if (command === 'db_structure_catalog') return {columns,indexes:[{name:'registros_pkey',definition:'CREATE UNIQUE INDEX registros_pkey ON public.registros (id)',unique:true,primary:true,valid:true,constraintBacked:true}],constraints,editable:true};
+        if (command === 'db_structure_operation') {
+          const { action } = args.input as import('../src/features/databases/StructureEditor').StructureInput;
+          if (action.kind === 'addConstraint') {
+            constraints.push({name:action.constraint.name,kind:'u',definition:'UNIQUE (nombre)',schema:'public',table:'registros',referencedSchema:null,referencedTable:null,validated:true});
+          } else if (action.kind === 'dropConstraint') {
+            const index=constraints.findIndex(c=>c.name===action.name);if(index>=0)constraints.splice(index,1);
+          } else if (action.kind === 'addColumn') {
+            const c = action.column;
+            columns.push({ name: c.name, dataType: c.dataType.kind, nullable: c.nullable, defaultValue: null, primaryKey: false, generated: false, typeSql: 'pg_catalog.text' });
+          } else if ('name' in action) {
+            const column = columns.find(c => c.name === action.name);
+            if (!column) throw new Error('Unknown fixture column');
+            if (action.kind === 'setNullable') column.nullable = action.nullable;
+            if (action.kind === 'setColumnType') column.dataType = action.dataType.kind;
+            if (action.kind === 'dropColumnDefault') column.defaultValue = null;
+            if (action.kind === 'setColumnDefault') column.defaultValue = action.value.kind === 'literal' ? JSON.stringify(action.value.value) : action.value.kind;
+          }
+          return;
+        }
+        if (command === 'db_roles') return roles;
+        if (command === 'db_programmable_objects') return [{kind:'view',schema:'public',name:'fixture_view',identity:'public.fixture_view',definition:'CREATE OR REPLACE VIEW public.fixture_view AS SELECT 1;'}];
+        if (command === 'db_relation_graph') return [];
+        if (command === 'db_admin_operation') return;
+        if (command === 'db_backup_start') return {id:'fixture-backup',kind:'backup',phase:'completed',bytes:1024,database:'fixture_ui',error:null};
+        if (command === 'query_library_read') return {favorites:[],historyEnabled:false,history:[]};
+        if (command === 'query_library_change') return {favorites:[],historyEnabled:false,history:[]};
         if (command === 'db_read') return { columns, rows: records.map(record => ({ cells: [{ value: record.id, truncated: false }, { value: record.nombre, truncated: false }], identity: { tableoid: '1', ctid: record.id, xmin: '1' } })), offset: 0, hasMore: false, editable: true };
         if (command === 'db_mutate') {
           const input = args.input as { identity: { ctid: string }; values: { nombre?: string } };
@@ -108,7 +135,7 @@ test('schemas, table search, database navigation and checkbox-free inserts', asy
  await page.getByRole('button',{name:'Cancelar',exact:true}).click();
  await page.getByRole('button',{name:'Nueva conexión',exact:true}).click();
  await expect(page.getByRole('combobox',{name:'Motor',exact:true})).toBeEnabled();
- await expect(page.getByRole('option',{name:/MySQL/})).toBeDisabled();
+ await expect(page.getByRole('combobox',{name:'Motor',exact:true}).getByRole('option',{name:/MySQL/})).toBeEnabled();
 });
 
 
@@ -124,4 +151,91 @@ test('visual structure operations and creation wizard are reachable',async({page
  await page.getByRole('button',{name:'Nueva tabla',exact:true}).click();
  await expect(page.getByRole('dialog',{name:'Crear tabla o esquema'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Crear esquema',exact:true})).toBeDisabled();
+});
+
+// Renderer fixture checks the real confirmation dialog and refresh flow, not PostgreSQL.
+test('column nullability requires the exact target and updates the structure', async ({ page }) => {
+  await openWorkspace(page);
+  await page.getByRole('tab', { name: 'Estructura', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Permitir NULL en id', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Permitir NULL en nombre', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Confirmar operación' });
+  await expect(dialog.getByRole('button', { name: 'Continuar', exact: true })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Permitir NULL en nombre', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Permitir NULL en nombre', exact: true }).click();
+  await dialog.getByLabel('Escribe public.registros.nombre', { exact: true }).fill('public.registros.id');
+  await expect(dialog.getByRole('button', { name: 'Continuar', exact: true })).toBeDisabled();
+  await dialog.getByLabel('Escribe public.registros.nombre', { exact: true }).fill('public.registros.nombre');
+  await dialog.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Exigir valor en nombre', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Exigir valor en nombre', exact: true }).click();
+  await expect(dialog).toContainText('rechazará el cambio si contienen NULL');
+  await dialog.getByLabel('Escribe public.registros.nombre', { exact: true }).fill('public.registros.nombre');
+  await dialog.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Permitir NULL en nombre', exact: true })).toBeEnabled();
+});
+
+test('column type and defaults use explicit confirmation and refresh the renderer', async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 1000 });
+  await openWorkspace(page);
+  await page.getByRole('tab', { name: 'Estructura', exact: true }).click();
+  await page.getByRole('button', { name: 'Editar tipo y default de nombre', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Aplicar tipo', exact: true })).toBeDisabled();
+  await page.getByRole('combobox', { name: 'Nuevo tipo', exact: true }).selectOption('varchar');
+  await page.getByLabel('Nueva longitud máxima', { exact: true }).fill('100');
+  await page.screenshot({ path: 'test-results/column-type-defaults-720.png', fullPage: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Aplicar tipo', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Confirmar operación' });
+  await expect(dialog).toContainText('varchar(100)');
+  await expect(dialog).toContainText('redondear');
+  await expect(dialog.getByRole('button', { name: 'Continuar', exact: true })).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(page.getByLabel('Nueva longitud máxima', { exact: true })).toHaveValue('100');
+  await page.getByRole('button', { name: 'Aplicar tipo', exact: true }).click();
+  await dialog.getByLabel('Escribe public.registros.nombre', { exact: true }).fill('public.registros.nombre');
+  await dialog.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Nuevo tipo', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Editar tipo y default de nombre', exact: true }).click();
+  await expect(page.getByText('Tipo actual: varchar', { exact: true })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Nuevo predeterminado', exact: true }).selectOption('literal');
+  await page.getByLabel('Valor literal', { exact: true }).fill("O'Reilly");
+  await page.getByRole('button', { name: 'Aplicar predeterminado', exact: true }).click();
+  await expect(dialog).toContainText("O'Reilly");
+  await expect(dialog).toContainText('no modifica filas existentes');
+  await dialog.getByLabel('Escribe public.registros.nombre', { exact: true }).fill('public.registros.nombre');
+  await dialog.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await page.getByRole('button', { name: 'Editar tipo y default de nombre', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Editar columna nombre', exact: true })).toContainText("O'Reilly");
+  await page.getByRole('combobox', { name: 'Nuevo predeterminado', exact: true }).selectOption('remove');
+  await page.getByRole('button', { name: 'Aplicar predeterminado', exact: true }).click();
+  await dialog.getByLabel('Escribe public.registros.nombre', { exact: true }).fill('public.registros.nombre');
+  await dialog.getByRole('button', { name: 'Continuar', exact: true }).click();
+  await page.getByRole('button', { name: 'Editar tipo y default de nombre', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Editar columna nombre', exact: true })).toContainText('Sin predeterminado');
+});
+
+test('constraints, backups and administration are reachable with explicit confirmation',async({page})=>{
+  await openWorkspace(page);
+  await page.getByRole('tab',{name:'Estructura',exact:true}).click();
+  await page.getByRole('button',{name:'Nueva restricción',exact:true}).click();
+  await page.getByLabel('Nombre de restricción',{exact:true}).fill('nombre_unique');
+  await page.getByRole('group',{name:'Columnas de origen en orden',exact:true}).getByLabel('nombre',{exact:true}).check();
+  await page.getByRole('button',{name:'Crear restricción',exact:true}).click();
+  const confirm=page.getByRole('dialog',{name:'Confirmar operación',exact:true});
+  await expect(confirm.getByRole('button',{name:'Continuar',exact:true})).toBeDisabled();
+  await confirm.getByLabel('Escribe public.registros.nombre_unique',{exact:true}).fill('public.registros.nombre_unique');
+  await confirm.getByRole('button',{name:'Continuar',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Eliminar restricción nombre_unique…',exact:true})).toBeVisible();
+  await page.getByRole('tab',{name:'Respaldos',exact:true}).click();
+  await page.getByRole('button',{name:'Guardar respaldo…',exact:true}).click();
+  await expect(page.getByText('Respaldo guardado · 1024 bytes.',{exact:false})).toBeVisible();
+  await page.getByRole('tab',{name:'SQL',exact:true}).click();
+  await page.getByRole('textbox',{name:'Consulta SQL',exact:true}).fill("SELECT 'borrador propio';");
+  await page.getByRole('tab',{name:'Administración',exact:true}).click();
+  await expect(page.getByRole('cell',{name:'fixture_reader',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Editar public.fixture_view en SQL',exact:true}).click();
+  await confirm.getByRole('button',{name:'Continuar',exact:true}).click();
+  await expect(page.getByRole('textbox',{name:'Consulta SQL',exact:true})).toHaveValue('CREATE OR REPLACE VIEW public.fixture_view AS SELECT 1;');
 });

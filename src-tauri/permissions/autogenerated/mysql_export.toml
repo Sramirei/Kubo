@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mysql-export"
+description = "Enables the mysql_export command without any pre-configured scope."
+commands.allow = ["mysql_export"]
+
+[[permission]]
+identifier = "deny-mysql-export"
+description = "Denies the mysql_export command without any pre-configured scope."
+commands.deny = ["mysql_export"]

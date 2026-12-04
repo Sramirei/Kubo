@@ -14,4 +14,8 @@
 
 No funcionales: operación offline cuando las dependencias estén disponibles, instalación reproducible, privacidad local, soporte de accesibilidad, recuperación de fallos, sin telemetría obligatoria. Nunca abrir servicios a la red por defecto. Los criterios son propuestas de implementación, no resultados de pruebas.
 
-Alcance ampliado solicitado: [administrador de bases de datos](superpowers/specs/2026-11-28-databases-design.md). Diseño e implementación pendientes; ya no se propone un visor limitado a lectura como producto final.
+Alcance ampliado solicitado: [administrador de bases de datos](superpowers/specs/2026-11-28-databases-design.md). El diseño guía los adaptadores locales implementados; la matriz de capacidades y sus límites está en DATABASES.md. No se propone un visor limitado a lectura como producto final.
+
+Estado R02, 2026-12-03: entrega B1 de PostgreSQL y Apache/PHP propios implementada.
+MySQL/MariaDB, pausa segura y aceptación multiplataforma siguen pendientes; R02 no
+se marca completo. Ver [SERVICES.md](SERVICES.md) y [VALIDATION.md](VALIDATION.md).

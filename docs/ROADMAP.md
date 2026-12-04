@@ -1,8 +1,46 @@
+## Incremento B2 — 2026-12-04
+
+Asistente de primera apertura y Catálogo integrados con adquisición SHA256, preparación,
+arranque y cancelación de Apache/PHP, MySQL y PostgreSQL opcional. Paquetes reales
+para macOS Apple Silicon 15+. MySQL propio se suma a los controles B1.
+Quedan la matriz Linux/Intel, MariaDB instalable, actualizaciones, desinstalación y
+prueba completa de una máquina limpia. [INSTALLATION](INSTALLATION.md) y
+[VALIDATION](VALIDATION.md). Los apartados fechados anteriores son históricos.
+
+## Incremento B1 — 2026-12-03
+
+Implementado el gestor de PostgreSQL y Apache/PHP propios en Inicio, con preparación,
+start/stop/restart individual/grupo, logs y persistencia. Reutiliza proveedores existentes;
+no es el catálogo ni el control de servicios externos. [SERVICES](SERVICES.md) y
+[VALIDATION](VALIDATION.md) registran pruebas reales y límites. Siguiente incremento:
+MySQL/MariaDB gestionados; después catálogo e instalación verificada. La propuesta
+histórica de fase 2 con Node queda sustituida para esta vertical por B1 (ADR 0011).
+
 # Roadmap propuesto
+
+## Ampliación solicitada — 2026-12-02
+
+El usuario pidió cerrar las cinco brechas de publicación y conectar sus agentes
+mediante MCP. [PUBLIC_READINESS.md](PUBLIC_READINESS.md) concreta servicios,
+instalación, proveedores, editor y publicación como entregas verificables.
+El primer diseño propuesto es [MCP M1](superpowers/specs/2026-12-02-kubo-mcp-design.md):
+conexión local a agentes externos, permisos por recurso, diagnóstico y propuestas
+SQL sin ejecución automática. El diseño MCP M1/ADR 0010 fue aprobado explícitamente y se implementa en la rama
+`fixed/mcp-m1`. El alcance y límites ejecutados se registran en MCP.md y VALIDATION.md.
+No se declara ninguna de esas funciones completada por escribir el diseño.
+
 
 Prioridad actual solicitada: Bases de datos. La primera vertical PostgreSQL está
 implementada; el alcance completo y el orden de adaptadores están en
 [administrador](DATABASES.md) y [diseño aprobado](superpowers/specs/2026-11-28-databases-design.md).
+Incremento 2026-11-30: edición visual de nulabilidad de columnas existentes,
+con confirmación y rollback verificados en PostgreSQL desechable. También están
+implementados los cambios visuales de tipos y defaults literales/fecha/NULL, con
+conversión validada por PostgreSQL. Se integran
+restricciones/relaciones, respaldos PostgreSQL y adaptadores locales SQLite,
+MySQL/MariaDB y MongoDB con formatos propios. La aceptación por plataforma y los
+límites de cada motor se registran en VALIDATION.md; no implica paridad visual
+universal ni actualización de los instaladores publicados.
 El orden histórico siguiente se conserva como contexto; no obliga a retrasar este módulo.
 Seguimiento de la primera entrega: [plan](IMPLEMENTATION_PLAN.md) y
 [evidencias](VALIDATION.md). El control de servicios y las instalaciones no forman

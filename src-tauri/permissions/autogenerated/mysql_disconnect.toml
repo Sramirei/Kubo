@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mysql-disconnect"
+description = "Enables the mysql_disconnect command without any pre-configured scope."
+commands.allow = ["mysql_disconnect"]
+
+[[permission]]
+identifier = "deny-mysql-disconnect"
+description = "Denies the mysql_disconnect command without any pre-configured scope."
+commands.deny = ["mysql_disconnect"]

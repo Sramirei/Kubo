@@ -1,0 +1,42 @@
+.sqlite-workspace { margin-top: 0; }
+.sqlite-file-actions, .sqlite-profile-list { display: grid; gap: 7px; padding: 10px; }
+.sqlite-file-actions button { justify-content: flex-start; text-align: left; font-size: 12px; }
+.sqlite-open-file { display: flex; align-items: center; }
+.sqlite-open-file > button { flex: 1; min-width: 0; }
+.sqlite-open-file > button > span { display: block; text-overflow: ellipsis; }
+.sqlite-open-file .tooltip-trigger { flex: 0 0 27px; }
+.sqlite-profile-list h3, .sqlite-object-list h4 { font-size: 12px; color: var(--muted); }
+.sqlite-profile-list .sqlite-open-file { padding-inline: 0; }
+.sqlite-checkbox { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
+.sqlite-checkbox input { accent-color: var(--accent); }
+.sqlite-work-area { display: grid; grid-template-columns: minmax(110px, 145px) minmax(0, 1fr); min-height: 490px; }
+.sqlite-object-list { border-right: 1px solid var(--border); padding: 10px 6px; max-height: 65vh; overflow-y: auto; }
+.sqlite-object-list h4 { margin: 4px 8px 8px; }
+.sqlite-object-list button { display: grid; gap: 3px; width: 100%; text-align: left; background: transparent; border-color: transparent; padding: 7px; font-size: 12px; }
+.sqlite-object-list button[aria-pressed=true] { color: var(--accent); background: #b19ae519; }
+.sqlite-object-list button span { overflow-wrap: anywhere; }
+.sqlite-object-list button small { color: var(--muted); font-size: 10px; }
+.sqlite-content { min-width: 0; }
+.sqlite-filter-form { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.sqlite-filter-form input { width: min(160px, 38vw); }
+.sqlite-column-sort, .sqlite-cell-preview { background: transparent; padding: 0; min-height: 0; border: 0; text-align: left; font-size: inherit; }
+.sqlite-cell-preview { color: var(--accent); }
+.sqlite-value { overflow-wrap: anywhere; white-space: pre-wrap; max-height: 55vh; overflow: auto; padding: 9px; background: var(--elevated); border: 1px solid var(--border); border-radius: 6px; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.sqlite-path { overflow-wrap: anywhere; }
+.sqlite-structure > section, .sqlite-definition { margin: 12px; min-width: 0; }
+.sqlite-structure h4 { font-size: 13px; margin-bottom: 8px; }
+.sqlite-metadata { list-style: none; margin: 0; padding: 0; }
+.sqlite-metadata > li { border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 0; font-size: 12px; overflow-wrap: anywhere; }
+.sqlite-metadata small { display: block; color: var(--muted); margin-top: 4px; }
+.sqlite-record-fields, .sqlite-ddl-form { display: grid; gap: 12px; }
+.sqlite-record-fields fieldset, .sqlite-ddl-form fieldset { min-width: 0; display: grid; gap: 8px; border: 1px solid var(--border); border-radius: 7px; padding: 10px; }
+.sqlite-record-fields legend { padding-inline: 6px; overflow-wrap: anywhere; }
+.sqlite-record-fields small { color: var(--muted); overflow-wrap: anywhere; }
+.sqlite-record-fields label, .sqlite-ddl-form label:not(.sqlite-checkbox) { display: grid; gap: 5px; font-size: 12px; }
+.sqlite-record-fields textarea, .sqlite-ddl-form textarea { width: 100%; min-width: 0; background: #202226; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 7px; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; resize: vertical; }
+@media (max-width: 1080px) {
+  .sqlite-work-area { grid-template-columns: minmax(0, 1fr); }
+  .sqlite-object-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; border-right: 0; border-bottom: 1px solid var(--border); max-height: 185px; }
+  .sqlite-object-list button { width: auto; }
+}
+.sqlite-operation-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

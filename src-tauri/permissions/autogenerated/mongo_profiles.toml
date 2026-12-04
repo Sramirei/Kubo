@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mongo-profiles"
+description = "Enables the mongo_profiles command without any pre-configured scope."
+commands.allow = ["mongo_profiles"]
+
+[[permission]]
+identifier = "deny-mongo-profiles"
+description = "Denies the mongo_profiles command without any pre-configured scope."
+commands.deny = ["mongo_profiles"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sqlite-save-profile"
+description = "Enables the sqlite_save_profile command without any pre-configured scope."
+commands.allow = ["sqlite_save_profile"]
+
+[[permission]]
+identifier = "deny-sqlite-save-profile"
+description = "Denies the sqlite_save_profile command without any pre-configured scope."
+commands.deny = ["sqlite_save_profile"]

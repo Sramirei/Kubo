@@ -58,19 +58,25 @@ jobs:
           workspaces: src-tauri
       - name: Linux prerequisites
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev webkit2gtk-driver xvfb apache2 libapache2-mod-php dbus-x11 gnome-keyring
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev webkit2gtk-driver xvfb apache2 libapache2-mod-php dbus-x11 gnome-keyring libaio1 libnuma1 libtinfo6 patchelf pkg-config libxml2-dev libsqlite3-dev libexpat1-dev zlib1g-dev
       - run: npm ci
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
       - name: PostgreSQL isolated integration
         if: runner.os == 'Linux'
         run: npm run test:database
+      - name: PostgreSQL native acceptance (disposable cluster, including restart)
+        if: runner.os == 'Linux'
+        run: node scripts/test-postgres.mjs --acceptance
+      - name: PostgreSQL MCP grants and cancelled-metadata regression
+        if: runner.os == 'Linux'
+        run: node scripts/test-postgres.mjs --mcp
       - name: PostgreSQL visual structure integration
         if: runner.os == 'Linux'
         run: node scripts/test-postgres.mjs --structure
-      - name: Apache PHP lifecycle
+      - name: Apache PHP lifecycle, security and forced-exit regressions
         if: runner.os == 'Linux'
-        run: cargo test --locked --manifest-path src-tauri/Cargo.toml real_apache_php_lifecycle -- --ignored
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml domains:: -- --include-ignored
       - name: Linux native secret store and reconnect
         if: runner.os == 'Linux'
         run: |
@@ -81,6 +87,38 @@ jobs:
           '
       - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
       - run: npm run desktop:build -- --debug --ci
+      - name: Package first-run installer (macOS Apple Silicon)
+        if: matrix.platform == 'macos-arm64'
+        run: npm run tauri -- build --debug --bundles app --ci
+      - name: First-run installer native acceptance (disposable only)
+        if: matrix.platform == 'macos-arm64' || runner.os == 'Linux'
+        env:
+          KUBO_TEST_INSTALLER: '1'
+        run: |
+          if [ "${{ runner.os }}" = Linux ]; then
+            export KUBO_TEST_SERVICE_BINARY="$PWD/src-tauri/target/debug/kubo"
+            export KUBO_TEST_INSTALLER_BUNDLE="$PWD/src-tauri/resources/stack"
+          else
+            export KUBO_TEST_SERVICE_BINARY="$PWD/src-tauri/target/debug/bundle/macos/Kubo.app/Contents/MacOS/kubo"
+            export KUBO_TEST_INSTALLER_BUNDLE="$PWD/src-tauri/target/debug/bundle/macos/Kubo.app/Contents/Resources/resources/stack"
+          fi
+          cargo test --locked --manifest-path src-tauri/Cargo.toml installer::tests::native_installed_stack_roundtrip --lib -- --ignored --nocapture
+      - name: Owned PostgreSQL and Apache instances (disposable only)
+        if: runner.os == 'Linux'
+        env:
+          KUBO_TEST_OWNED_SERVICES: '1'
+          KUBO_TEST_SERVICE_BINARY: ${{ github.workspace }}/src-tauri/target/debug/kubo
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml services::tests::native --lib -- --ignored --test-threads=1
+      - name: Native MCP executable, secure store and independent stdio client
+        if: runner.os == 'Linux'
+        run: |
+          dbus-run-session -- sh -ec '
+            printf "\n" | gnome-keyring-daemon --unlock --components=secrets
+            KUBO_TEST_KEYCHAIN=1 KUBO_TEST_MCP_BINARY="$PWD/src-tauri/target/debug/kubo" cargo test --locked --manifest-path src-tauri/Cargo.toml mcp_native -- --ignored
+          '
+      - name: Compiled domain supervisor smoke
+        if: runner.os == 'Linux'
+        run: node scripts/test-domain-supervisor.mjs
       - name: Install native driver
         if: runner.os == 'Linux'
         run: cargo install tauri-driver --locked

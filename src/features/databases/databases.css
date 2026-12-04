@@ -153,3 +153,8 @@
 .db-structure .db-table td:last-child { white-space:normal; min-width:190px; max-width:280px; overflow:visible; }
 .db-structure .db-table td:last-child button { margin:2px; font-size:11px; white-space:normal; }
 @media (max-width:900px) { .db-structure fieldset { grid-template-columns:minmax(0,1fr); } }
+
+.db-engine-picker { display: flex; align-items: center; margin: 0 0 22px; }
+.db-engine-picker label { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+.db-engine-picker select { min-width: 180px; max-width: 100%; border: 1px solid #ffffff26; border-radius: 6px; padding: 7px 9px; background: #202226; color: var(--text); font: inherit; }
+@media (max-width: 900px) { .db-engine-picker { margin-bottom: 18px; } }

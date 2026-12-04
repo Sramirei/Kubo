@@ -2,6 +2,10 @@
 use super::*;
 use serde::{Deserialize, Serialize};
 
+#[path = "constraints.rs"]
+mod constraints;
+pub use constraints::ConstraintDefinition;
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct VisualType {
@@ -94,6 +98,35 @@ pub struct ColumnDefinition {
     pub primary_key: bool,
 }
 #[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum ColumnDefault {
+    Literal { value: String },
+    Null,
+    CurrentDate,
+    CurrentTimestamp,
+}
+impl ColumnDefault {
+    fn sql(&self) -> Result<String, String> {
+        match self {
+            Self::Literal { value } => {
+                if value.len() > 8192 || value.contains('\0') {
+                    return Err(
+                        "El valor literal admite hasta 8192 bytes UTF-8 y no permite NUL.".into(),
+                    );
+                }
+                // E-literals escape backslashes independently of standard_conforming_strings.
+                Ok(format!(
+                    "E'{}'",
+                    value.replace('\\', "\\\\").replace('\'', "''")
+                ))
+            }
+            Self::Null => Ok("NULL".into()),
+            Self::CurrentDate => Ok("CURRENT_DATE".into()),
+            Self::CurrentTimestamp => Ok("CURRENT_TIMESTAMP".into()),
+        }
+    }
+}
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -101,12 +134,44 @@ pub struct ColumnDefinition {
     deny_unknown_fields
 )]
 pub enum StructureAction {
+    AddConstraint {
+        constraint: ConstraintDefinition,
+    },
+    ReplaceConstraint {
+        name: String,
+        constraint: ConstraintDefinition,
+    },
+    RenameConstraint {
+        name: String,
+        new_name: String,
+    },
+    ValidateConstraint {
+        name: String,
+    },
+    DropConstraint {
+        name: String,
+    },
     AddColumn {
         column: ColumnDefinition,
     },
     RenameColumn {
         name: String,
         new_name: String,
+    },
+    SetColumnType {
+        name: String,
+        data_type: VisualType,
+    },
+    SetColumnDefault {
+        name: String,
+        value: ColumnDefault,
+    },
+    DropColumnDefault {
+        name: String,
+    },
+    SetNullable {
+        name: String,
+        nullable: bool,
     },
     DropColumn {
         name: String,
@@ -214,6 +279,11 @@ pub(super) fn statement(input: &StructureInput) -> Result<String, String> {
     }
     let table = qualified(&input.table);
     match &input.action {
+        StructureAction::AddConstraint { .. }
+        | StructureAction::ReplaceConstraint { .. }
+        | StructureAction::RenameConstraint { .. }
+        | StructureAction::ValidateConstraint { .. }
+        | StructureAction::DropConstraint { .. } => constraints::statement(input),
         StructureAction::CreateSchema => Ok(format!(
             "CREATE SCHEMA {}",
             quote_ident(&input.table.schema)
@@ -245,6 +315,41 @@ pub(super) fn statement(input: &StructureInput) -> Result<String, String> {
                 "ALTER TABLE {table} RENAME COLUMN {} TO {}",
                 quote_ident(name),
                 quote_ident(new_name)
+            ))
+        }
+        StructureAction::SetColumnType { name, .. }
+        | StructureAction::SetColumnDefault { name, .. }
+        | StructureAction::DropColumnDefault { name } => {
+            identifier(name)?;
+            require_confirmation(
+                input,
+                &format!("{}.{}.{}", input.table.schema, input.table.name, name),
+            )?;
+            let clause = match &input.action {
+                StructureAction::SetColumnType { data_type, .. } => {
+                    format!("TYPE {}", data_type.sql()?)
+                }
+                StructureAction::SetColumnDefault { value, .. } => {
+                    format!("SET DEFAULT {}", value.sql()?)
+                }
+                StructureAction::DropColumnDefault { .. } => "DROP DEFAULT".into(),
+                _ => unreachable!(),
+            };
+            Ok(format!(
+                "ALTER TABLE {table} ALTER COLUMN {} {clause}",
+                quote_ident(name)
+            ))
+        }
+        StructureAction::SetNullable { name, nullable } => {
+            identifier(name)?;
+            require_confirmation(
+                input,
+                &format!("{}.{}.{}", input.table.schema, input.table.name, name),
+            )?;
+            Ok(format!(
+                "ALTER TABLE {table} ALTER COLUMN {} {} NOT NULL",
+                quote_ident(name),
+                if *nullable { "DROP" } else { "SET" }
             ))
         }
         StructureAction::DropColumn { name } => {
@@ -298,7 +403,7 @@ pub(super) fn statement(input: &StructureInput) -> Result<String, String> {
 }
 fn require_confirmation(input: &StructureInput, expected: &str) -> Result<(), String> {
     if input.confirmation.as_deref() != Some(expected) {
-        return Err("Escribe el nombre completo del objeto para confirmar su eliminación.".into());
+        return Err("Escribe el nombre completo del objeto para confirmar la operación.".into());
     }
     Ok(())
 }
@@ -373,10 +478,19 @@ impl DatabaseState {
             .map_err(db_error)?;
         let result=async {
             if !matches!(input.action,StructureAction::CreateSchema|StructureAction::CreateTable{..}) {
-                let (_,kind)=postgres::relation(&session.client,&input.table).await?;
+                let (expected_oid,kind)=postgres::relation(&session.client,&input.table).await?;
                 if kind!="r" {return Err("El editor visual modifica únicamente tablas ordinarias; usa SQL para vistas o tablas particionadas.".into());}
                 // Prevent a relation/index from being replaced between validation and DDL.
-                session.client.batch_execute(&format!("LOCK TABLE {} IN ACCESS EXCLUSIVE MODE",qualified(&input.table))).await.map_err(db_error)?;
+                session.client.batch_execute(&format!("LOCK TABLE ONLY {} IN ACCESS EXCLUSIVE MODE",qualified(&input.table))).await.map_err(db_error)?;
+                let (locked_oid,locked_kind)=postgres::relation(&session.client,&input.table).await?;
+                if locked_oid != expected_oid || locked_kind != "r" { return Err("La tabla cambió mientras se esperaba el bloqueo. Actualiza la estructura y vuelve a confirmar.".into()); }
+                if let StructureAction::SetColumnType { name, .. } | StructureAction::SetColumnDefault { name, .. } | StructureAction::DropColumnDefault { name } = &input.action {
+                    let (oid, _) = postgres::relation(&session.client, &input.table).await?;
+                    let column = session.client.query_opt("SELECT attidentity<>'' OR attgenerated<>'' FROM pg_catalog.pg_attribute WHERE attrelid=$1 AND attname=$2 AND attnum>0 AND NOT attisdropped", &[&oid, name]).await.map_err(db_error)?;
+                    if column.ok_or("La columna ya no existe. Actualiza la estructura.")?.get::<_, bool>(0) {
+                        return Err("Las columnas IDENTITY o generadas se administran desde SQL.".into());
+                    }
+                }
                 if let StructureAction::DropIndex{name}=&input.action {
                     let exists=session.client.query_opt("SELECT EXISTS(SELECT 1 FROM pg_constraint c WHERE c.conindid=i.indexrelid) FROM pg_index i JOIN pg_class x ON x.oid=i.indexrelid JOIN pg_class t ON t.oid=i.indrelid JOIN pg_namespace n ON n.oid=t.relnamespace WHERE n.nspname=$1 AND t.relname=$2 AND x.relname=$3",&[&input.table.schema,&input.table.name,name]).await.map_err(db_error)?;
                     if exists.ok_or("El índice ya no pertenece a esta tabla.")?.get::<_,bool>(0) {return Err("El índice respalda una restricción. Administra esa restricción desde SQL.".into());}
@@ -407,3 +521,7 @@ impl DatabaseState {
 #[cfg(test)]
 #[path = "structure_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "constraint_tests.rs"]
+mod constraint_tests;

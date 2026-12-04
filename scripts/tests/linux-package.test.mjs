@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {dependencies,systemAbi} from '../linux-package.mjs';
+test('only libc ABI dependencies stay on the host',()=>{for(const n of ['libc.so.6','libm.so.6','libpthread.so.0','ld-linux-x86-64.so.2'])assert.equal(systemAbi(n),true);for(const n of ['libssl.so.3','libaio.so.1','libstdc++.so.6','libxml2.so.2'])assert.equal(systemAbi(n),false);});
+test('dependency parsing rejects unresolved libraries',()=>{assert.throws(()=>dependencies(' libaio.so.1 => not found'));assert.deepEqual(dependencies(' libz.so.1 => /lib/x86_64-linux-gnu/libz.so.1 (0x123)\n linux-vdso.so.1 (0x123)'),[['libz.so.1','/lib/x86_64-linux-gnu/libz.so.1']]);});

@@ -291,3 +291,245 @@ fn real_virtualhost_framework_routes_and_access_guards() {
     m.shutdown();
     assert!(TcpListener::bind(("127.0.0.1", port)).is_ok());
 }
+
+#[test]
+fn accepts_static_entrypoints_without_exposing_framework_roots() {
+    let temp = tempfile::tempdir().unwrap();
+    fs::write(temp.path().join("index.html"), "<p>Static fixture</p>").unwrap();
+    assert_eq!(
+        document_root(temp.path().to_str().unwrap()).unwrap().1,
+        safe_path(&fs::canonicalize(temp.path()).unwrap()).unwrap()
+    );
+    fs::write(temp.path().join("artisan"), "").unwrap();
+    assert!(document_root(temp.path().to_str().unwrap()).is_err());
+}
+
+fn audit_request(port: u16, host: &str, route: &str) -> String {
+    let mut conn = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    conn.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+    write!(conn, "GET {route} HTTP/1.0\r\nHost: {host}:{port}\r\n\r\n").unwrap();
+    let mut response = String::new();
+    conn.read_to_string(&mut response).unwrap();
+    response
+}
+
+#[test]
+#[ignore = "Owned Apache audit regression: deny backups and support common htaccess directives."]
+fn real_domains_audit_access_and_htaccess() {
+    let (temp, m) = manager();
+    let p = available().expect("Existing Apache/mod_php required");
+    let path = project(&temp);
+    let root = Path::new(&path).join("public");
+    for name in [
+        "backup.sql",
+        "backup.sql.gz",
+        "database.sqlite",
+        "site.bak",
+        "private.pem",
+        "index.php~",
+    ] {
+        fs::write(root.join(name), "PRIVATE_AUDIT_FIXTURE").unwrap();
+    }
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let c = m.create(input(path, p.id, port)).unwrap();
+    let started = m.start(&c.config.domain).unwrap();
+    assert_eq!(started.state, "php_ready", "{:?}", started.error);
+    for name in [
+        "backup.sql",
+        "backup.sql.gz",
+        "database.sqlite",
+        "site.bak",
+        "private.pem",
+        "index.php~",
+    ] {
+        let response = audit_request(port, &c.config.domain, &format!("/{name}"));
+        assert!(response.starts_with("HTTP/1.1 403"), "{name}: {response}");
+        assert!(!response.contains("PRIVATE_AUDIT_FIXTURE"));
+    }
+    fs::write(root.join(".htaccess"), "Require local\nDirectoryIndex index.php\nOptions -MultiViews\nAuthType Basic\nAuthName audit\nSetEnvIf Request_URI .* KUBO_FIXTURE=present\nOrder allow,deny\nAllow from all\nHeader set X-Kubo-Fixture present\nExpiresActive On\nExpiresByType text/html \"access plus 1 minute\"\nAddOutputFilterByType DEFLATE text/html\n").unwrap();
+    let response = audit_request(port, &c.config.domain, "/");
+    assert!(
+        response.starts_with("HTTP/1.1 200"),
+        "{response}\n{}",
+        m.logs(&c.config.domain).unwrap()
+    );
+    assert!(response.contains("REAL-PHP-42"));
+    assert!(response.to_lowercase().contains("x-kubo-fixture: present"));
+    // AuthConfig in the project's .htaccess must not remove the file guards.
+    let protected = audit_request(port, &c.config.domain, "/backup.sql.gz");
+    assert!(protected.starts_with("HTTP/1.1 403"), "{protected}");
+    assert!(!protected.contains("PRIVATE_AUDIT_FIXTURE"));
+    fs::create_dir(root.join("restricted")).unwrap();
+    fs::write(
+        root.join("restricted/index.php"),
+        "<?php echo 'DENIED_FIXTURE';",
+    )
+    .unwrap();
+    fs::write(root.join("restricted/.htaccess"), "Require all denied\n").unwrap();
+    let response = audit_request(port, &c.config.domain, "/restricted/");
+    assert!(response.starts_with("HTTP/1.1 403"), "{response}");
+    assert!(!response.contains("DENIED_FIXTURE"));
+    m.shutdown();
+    assert!(TcpListener::bind(("127.0.0.1", port)).is_ok());
+}
+
+#[test]
+#[ignore = "Owned Apache audit regression: static HTML and browser asset MIME types."]
+fn real_domains_static_asset_types() {
+    let (temp, m) = manager();
+    let p = available().expect("Existing Apache/mod_php required");
+    let root = temp.path().join("static");
+    fs::create_dir(&root).unwrap();
+    fs::write(root.join("index.html"), "STATIC_AUDIT_FIXTURE").unwrap();
+    for name in ["asset.gif", "asset.mjs", "asset.ttf"] {
+        fs::write(root.join(name), "ASSET_FIXTURE").unwrap();
+    }
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let c = m
+        .create(input(root.to_str().unwrap().into(), p.id, port))
+        .unwrap();
+    assert_eq!(m.start(&c.config.domain).unwrap().state, "php_ready");
+    assert!(audit_request(port, &c.config.domain, "/").contains("STATIC_AUDIT_FIXTURE"));
+    for (name, mime) in [
+        ("asset.gif", "image/gif"),
+        ("asset.mjs", "application/javascript"),
+        ("asset.ttf", "font/ttf"),
+    ] {
+        let response = audit_request(port, &c.config.domain, &format!("/{name}"));
+        assert!(response.starts_with("HTTP/1.1 200"), "{response}");
+        assert!(
+            response
+                .to_lowercase()
+                .contains(&format!("content-type: {mime}")),
+            "{response}"
+        );
+    }
+    m.shutdown();
+    assert!(TcpListener::bind(("127.0.0.1", port)).is_ok());
+}
+
+#[test]
+#[ignore = "Owned Apache must stop when the app's private ownership pipe closes."]
+fn real_domains_owner_pipe_closes_apache() {
+    let (temp, m) = manager();
+    let p = available().expect("Existing Apache/mod_php required");
+    let project = project(&temp);
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let c = m.create(input(project, p.id, port)).unwrap();
+    let started = m.start(&c.config.domain).unwrap();
+    assert_eq!(started.state, "php_ready", "{:?}", started.error);
+    let owner = m
+        .inner
+        .lock()
+        .unwrap()
+        .running
+        .get_mut(&c.config.domain)
+        .unwrap()
+        .child
+        .stdin
+        .take();
+    assert!(
+        owner.is_some(),
+        "Apache has no ownership pipe; abrupt app exit cannot notify cleanup"
+    );
+    drop(owner);
+    let until = Instant::now() + Duration::from_secs(6);
+    while Instant::now() < until && TcpStream::connect(("127.0.0.1", port)).is_ok() {
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    assert!(TcpListener::bind(("127.0.0.1", port)).is_ok());
+}
+
+#[test]
+#[ignore = "Internal parent-process entry for the abrupt-exit integration fixture."]
+fn domain_parent_entry() {
+    let Ok(payload) = std::env::var("KUBO_DOMAIN_PARENT_FIXTURE") else {
+        return;
+    };
+    let (root, request): (PathBuf, DomainInput) = serde_json::from_str(&payload).unwrap();
+    let manager = DomainManager::new(root).unwrap();
+    let c = manager.create(request).unwrap();
+    let started = manager.start(&c.config.domain).unwrap();
+    assert_eq!(started.state, "php_ready", "{:?}", started.error);
+    println!("KUBO_PARENT_READY");
+    std::io::stdout().flush().unwrap();
+    loop {
+        std::thread::park();
+    }
+}
+
+#[test]
+#[ignore = "Kills only an owned app fixture; Apache must release its port and active worker."]
+fn real_domains_forced_parent_exit_stops_apache() {
+    use std::io::BufRead;
+    let temp = tempfile::tempdir().unwrap();
+    let p = available().expect("Existing Apache/mod_php required");
+    let path = project(&temp);
+    fs::write(Path::new(&path).join("public/slow.php"), "<?php file_put_contents(__DIR__ . '/worker.started', 'ready'); sleep(30); echo 'WORKER_SURVIVED';").unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let foreign = TcpListener::bind("127.0.0.1:0").unwrap();
+    let foreign_port = foreign.local_addr().unwrap().port();
+    let root = fs::canonicalize(temp.path()).unwrap().join("kubo");
+    let payload = serde_json::to_string(&(root, input(path.clone(), p.id, port))).unwrap();
+    struct Parent(Child);
+    impl Drop for Parent {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+    let mut parent = Parent(
+        Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "domains::tests::domain_parent_entry",
+                "--ignored",
+                "--nocapture",
+            ])
+            .env("KUBO_DOMAIN_PARENT_FIXTURE", payload)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .unwrap(),
+    );
+    let stdout = parent.0.stdout.take().unwrap();
+    let (send, receive) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for line in std::io::BufReader::new(stdout).lines() {
+            if line.is_ok_and(|text| text.contains("KUBO_PARENT_READY")) {
+                let _ = send.send(());
+                break;
+            }
+        }
+    });
+    receive
+        .recv_timeout(Duration::from_secs(15))
+        .expect("owned app fixture failed to start");
+    assert!(audit_request(port, "kubo-smoke.localhost", "/").contains("REAL-PHP-42"));
+    let worker =
+        std::thread::spawn(move || audit_request(port, "kubo-smoke.localhost", "/slow.php"));
+    let until = Instant::now() + Duration::from_secs(2);
+    while !Path::new(&path).join("public/worker.started").exists() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(Path::new(&path).join("public/worker.started").exists());
+    parent.0.kill().unwrap(); // SIGKILL: no Drop, shutdown callback or exit event in the app.
+    parent.0.wait().unwrap();
+    let until = Instant::now() + Duration::from_secs(6);
+    while TcpStream::connect(("127.0.0.1", port)).is_ok() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    assert!(TcpListener::bind(("127.0.0.1", port)).is_ok());
+    assert!(!worker.join().unwrap().contains("WORKER_SURVIVED"));
+    assert!(TcpStream::connect(("127.0.0.1", foreign_port)).is_ok());
+    assert!(Path::new(&path).join("public/index.php").is_file());
+}

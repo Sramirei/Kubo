@@ -2,7 +2,21 @@ mod databases;
 mod diagnostics;
 mod discovery;
 mod domains;
+mod file_dialogs;
+mod installer;
+mod installer_commands;
+mod mcp;
+mod mcp_commands;
+mod mongo;
+mod mongo_commands;
+mod mysql;
+mod mysql_commands;
 mod probe;
+mod query_library;
+mod services;
+mod services_commands;
+mod sqlite;
+mod sqlite_commands;
 
 #[tauri::command]
 async fn inspect_environment() -> Result<diagnostics::EnvironmentReport, String> {
@@ -159,6 +173,120 @@ async fn db_structure_operation(
 ) -> Result<(), String> {
     state.structure_operation(input).await
 }
+#[tauri::command]
+async fn db_backup_start(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, databases::DatabaseState>,
+    backups: tauri::State<'_, databases::backups::BackupManager>,
+    id: String,
+) -> Result<Option<databases::backups::BackupJob>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let path = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .add_filter("PostgreSQL custom archive", &["dump"])
+            .set_file_name("kubo-postgresql.dump")
+            .blocking_save_file()
+    })
+    .await
+    .map_err(|_| "No se pudo abrir el selector de destino.".to_owned())?;
+    let Some(path) = path else { return Ok(None) };
+    let path = path
+        .into_path()
+        .map_err(|_| "Selecciona un archivo local.".to_owned())?;
+    backups.start_backup(&state, &id, path).await.map(Some)
+}
+#[tauri::command]
+async fn db_restore_start(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, databases::DatabaseState>,
+    backups: tauri::State<'_, databases::backups::BackupManager>,
+    id: String,
+    target: String,
+    confirmation: String,
+) -> Result<Option<databases::backups::BackupJob>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let path = tauri::async_runtime::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .add_filter("PostgreSQL custom archive", &["dump"])
+            .blocking_pick_file()
+    })
+    .await
+    .map_err(|_| "No se pudo abrir el selector de respaldo.".to_owned())?;
+    let Some(path) = path else { return Ok(None) };
+    let path = path
+        .into_path()
+        .map_err(|_| "Selecciona un archivo local.".to_owned())?;
+    backups
+        .start_restore(&state, &id, &target, &confirmation, path)
+        .await
+        .map(Some)
+}
+#[tauri::command]
+fn db_backup_status(
+    backups: tauri::State<'_, databases::backups::BackupManager>,
+    job_id: String,
+) -> Result<databases::backups::BackupJob, String> {
+    backups.status(&job_id)
+}
+#[tauri::command]
+fn db_backup_cancel(
+    backups: tauri::State<'_, databases::backups::BackupManager>,
+    job_id: String,
+) -> Result<databases::backups::BackupJob, String> {
+    backups.cancel(&job_id)
+}
+
+#[tauri::command]
+async fn db_roles(
+    state: tauri::State<'_, databases::DatabaseState>,
+    id: String,
+) -> Result<Vec<databases::administration::RoleInfo>, String> {
+    state.roles(&id).await
+}
+#[tauri::command]
+async fn db_programmable_objects(
+    state: tauri::State<'_, databases::DatabaseState>,
+    id: String,
+) -> Result<Vec<databases::administration::ProgrammableObject>, String> {
+    state.programmable_objects(&id).await
+}
+#[tauri::command]
+async fn db_relation_graph(
+    state: tauri::State<'_, databases::DatabaseState>,
+    id: String,
+) -> Result<Vec<databases::administration::RelationEdge>, String> {
+    state.relation_graph(&id).await
+}
+#[tauri::command]
+async fn db_admin_operation(
+    state: tauri::State<'_, databases::DatabaseState>,
+    id: String,
+    action: databases::administration::AdminAction,
+    confirmation: String,
+) -> Result<(), String> {
+    state.admin_operation(&id, action, &confirmation).await
+}
+
+#[tauri::command]
+async fn query_library_read(app: tauri::AppHandle) -> Result<query_library::Library, String> {
+    let path = file_dialogs::config_dir(&app)?.join("query-library.json");
+    tauri::async_runtime::spawn_blocking(move || query_library::list(&path))
+        .await
+        .map_err(|_| "No se pudo leer la biblioteca.".to_owned())?
+}
+#[tauri::command]
+async fn query_library_change(
+    app: tauri::AppHandle,
+    action: query_library::Action,
+) -> Result<query_library::Library, String> {
+    let path = file_dialogs::config_dir(&app)?.join("query-library.json");
+    tauri::async_runtime::spawn_blocking(move || query_library::change(&path, action))
+        .await
+        .map_err(|_| "No se pudo guardar la biblioteca.".to_owned())?
+}
+
 fn profiles_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
     use tauri::Manager;
     Ok(app
@@ -238,11 +366,12 @@ async fn domain_job<T: Send + 'static>(
         .map_err(|_| "No se pudo completar la operación de dominio.".to_owned())?
 }
 #[tauri::command]
-async fn domain_providers() -> Result<Vec<domains::DomainProvider>, String> {
-    tauri::async_runtime::spawn_blocking(domains::providers)
-        .await
-        .map_err(|_| "No se pudieron detectar proveedores Apache/PHP.".into())
+async fn domain_providers(
+    state: tauri::State<'_, DomainState>,
+) -> Result<Vec<domains::DomainProvider>, String> {
+    domain_job(state, |m| Ok(m.provider_list())).await
 }
+
 #[tauri::command]
 async fn domain_list(
     state: tauri::State<'_, DomainState>,
@@ -340,6 +469,15 @@ async fn domain_pick_project(app: tauri::AppHandle) -> Result<Option<String>, St
 }
 
 pub fn run() {
+    if let Some(code) = services::run_mode() {
+        std::process::exit(code);
+    }
+    if let Some(code) = mcp::run_mode() {
+        std::process::exit(code);
+    }
+    if let Some(code) = domains::run_supervisor_mode() {
+        std::process::exit(code);
+    }
     // Contributor-only check: explicit credentials arrive over stdin, never argv or logs.
     if std::env::args().nth(1).as_deref() == Some("--check-database") {
         use std::io::Read;
@@ -378,20 +516,132 @@ pub fn run() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .manage(mcp::Runtime::new())
         .manage(databases::DatabaseState::default())
+        .manage(databases::backups::BackupManager::default())
+        .manage(sqlite::State::default())
+        .manage(mysql::State::default())
+        .manage(mongo::State::default())
         .setup(|app| {
             use tauri::Manager;
             let manager = app
                 .path()
                 .app_data_dir()
                 .map_err(|_| "No se pudo localizar la configuración de dominios.".to_owned())
-                .and_then(|path| domains::DomainManager::new(path.join("domains")))
+                .and_then(|path| {
+                    domains::DomainManager::with_components(
+                        path.join("domains"),
+                        path.join("components"),
+                    )
+                })
                 .map(std::sync::Arc::new);
             app.manage(DomainState(manager));
+            let services = app
+                .path()
+                .app_data_dir()
+                .map_err(|_| "No se pudo localizar la carpeta de servicios.".to_owned())
+                .and_then(|path| services::Manager::new(path.join("services")))
+                .map(std::sync::Arc::new);
+            let installation = services.clone().and_then(|services| {
+                let root = app
+                    .path()
+                    .app_data_dir()
+                    .map_err(|_| "No se pudo localizar el destino de instalación.".to_owned())?
+                    .join("components");
+                let store = std::sync::Arc::new(installer::Store::new(root)?);
+                let resources = app
+                    .path()
+                    .resource_dir()
+                    .ok()
+                    .map(|p| p.join("resources/stack"));
+                #[cfg(debug_assertions)]
+                let resources = resources
+                    .filter(|p| p.join("README.txt").is_file())
+                    .or_else(|| {
+                        Some(
+                            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                                .join("resources/stack"),
+                        )
+                    });
+                installer::Controller::new(store, services, resources).map(std::sync::Arc::new)
+            });
+            app.manage(services_commands::ServiceState(services));
+            app.manage(installer_commands::InstallerState(installation));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             inspect_environment,
+            installer_commands::installer_snapshot,
+            installer_commands::installer_start,
+            installer_commands::installer_cancel,
+            installer_commands::installer_dismiss,
+            services_commands::service_providers,
+            services_commands::service_list,
+            services_commands::service_provision,
+            services_commands::service_action,
+            services_commands::service_logs,
+            services_commands::service_open,
+            mcp_commands::mcp_snapshot,
+            mcp_commands::mcp_enable,
+            mcp_commands::mcp_available,
+            mcp_commands::mcp_create,
+            mcp_commands::mcp_revoke,
+            mcp_commands::mcp_proposal,
+            mcp_commands::mcp_configuration,
+            mysql_commands::mysql_transfer_status,
+            mysql_commands::mysql_transfer_cancel,
+            sqlite_commands::sqlite_cancel_transfer,
+            mongo_commands::mongo_profiles,
+            mongo_commands::mongo_forget,
+            mongo_commands::mongo_remember,
+            mongo_commands::mongo_reconnect,
+            mongo_commands::mongo_connect,
+            mongo_commands::mongo_disconnect,
+            mongo_commands::mongo_catalog,
+            mongo_commands::mongo_describe,
+            mongo_commands::mongo_find,
+            mongo_commands::mongo_aggregate,
+            mongo_commands::mongo_mutate,
+            mongo_commands::mongo_admin,
+            mongo_commands::mongo_cancel,
+            mongo_commands::mongo_transfer_start,
+            mongo_commands::mongo_transfer_status,
+            query_library_read,
+            query_library_change,
+            sqlite_commands::sqlite_open,
+            sqlite_commands::sqlite_create,
+            sqlite_commands::sqlite_restore,
+            sqlite_commands::sqlite_disconnect,
+            sqlite_commands::sqlite_catalog,
+            sqlite_commands::sqlite_describe,
+            sqlite_commands::sqlite_read,
+            sqlite_commands::sqlite_mutate,
+            sqlite_commands::sqlite_execute,
+            sqlite_commands::sqlite_cancel,
+            sqlite_commands::sqlite_export,
+            sqlite_commands::sqlite_import,
+            sqlite_commands::sqlite_backup,
+            sqlite_commands::sqlite_profiles,
+            sqlite_commands::sqlite_save_profile,
+            sqlite_commands::sqlite_remove_profile,
+            sqlite_commands::sqlite_open_profile,
+            mysql_commands::mysql_connect,
+            mysql_commands::mysql_disconnect,
+            mysql_commands::mysql_catalog,
+            mysql_commands::mysql_describe,
+            mysql_commands::mysql_read,
+            mysql_commands::mysql_mutate,
+            mysql_commands::mysql_execute,
+            mysql_commands::mysql_cancel,
+            mysql_commands::mysql_ddl,
+            mysql_commands::mysql_export,
+            mysql_commands::mysql_import,
+            mysql_commands::mysql_backup,
+            mysql_commands::mysql_restore,
+            mysql_commands::mysql_profiles,
+            mysql_commands::mysql_forget,
+            mysql_commands::mysql_remember,
+            mysql_commands::mysql_reconnect,
             db_connect,
             db_disconnect,
             db_catalog,
@@ -414,6 +664,14 @@ pub fn run() {
             db_reconnect_profile,
             db_structure_catalog,
             db_structure_operation,
+            db_roles,
+            db_programmable_objects,
+            db_relation_graph,
+            db_admin_operation,
+            db_backup_start,
+            db_restore_start,
+            db_backup_status,
+            db_backup_cancel,
             domain_providers,
             domain_list,
             domain_create,
@@ -430,6 +688,14 @@ pub fn run() {
         .run(|app, event| {
             if matches!(event, tauri::RunEvent::Exit) {
                 use tauri::Manager;
+                if let Ok(controller) = &app.state::<installer_commands::InstallerState>().0 {
+                    controller.shutdown();
+                }
+                if let Ok(manager) = &app.state::<services_commands::ServiceState>().0 {
+                    manager.shutdown();
+                }
+                app.state::<mcp::Runtime>().shutdown();
+                app.state::<databases::backups::BackupManager>().shutdown();
                 if let Ok(manager) = &app.state::<DomainState>().0 {
                     manager.shutdown();
                 }

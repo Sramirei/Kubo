@@ -1,7 +1,36 @@
 # Administrador de bases de datos
 
-## Disponible en código fuente
-La primera vertical funciona con PostgreSQL local. Bases de datos permite:
+## Motores locales en código fuente
+
+El selector **Motor** abre el espacio propio de PostgreSQL, SQLite, MySQL/MariaDB
+o MongoDB. Los motores visitados conservan sus sesiones y borradores al cambiar
+la selección. Detectar un servicio no autentica una conexión ni lo inicia.
+Los instaladores alpha publicados son anteriores a esta ampliación.
+
+| Motor | Acceso y operaciones | Respaldo |
+|---|---|---|
+| PostgreSQL | Conexiones locales, esquemas, CRUD, SQL, estructura y restricciones, roles y definiciones | pg_dump/pg_restore custom con herramientas existentes; restaura en base nueva |
+| SQLite | Abrir/crear archivo, CRUD tipado, estructura, SQL, perfiles por ruta | Backup API en línea y restauración en archivo nuevo |
+| MySQL / MariaDB | Conexiones locales, bases/tablas/vistas, CRUD, SQL y DDL por capacidades | Formato JSONL de Kubo, tablas InnoDB y objetos programables compatibles; base nueva |
+| MongoDB | Colecciones, Extended JSON/BSON, CRUD, agregaciones, índices y validadores | BSON de colección/base y JSONL; nuevos destinos |
+
+Guías por motor: [SQLite](SQLITE.md), [MySQL/MariaDB](MYSQL.md),
+[MongoDB](MONGODB.md), [respaldos PostgreSQL](POSTGRES_BACKUPS.md).
+Pruebas y límites por plataforma en [VALIDATION.md](VALIDATION.md).
+
+## PostgreSQL
+
+Ordenar conserva la comparación nativa del tipo; los tipos sin operador de orden
+usan su representación textual con colación C. El filtro busca texto literal,
+incluidos `%`, `_` y barra inversa. Los errores del editor incluyen SQLSTATE y
+posición original cuando el servidor la aporta; solo se muestra el mensaje
+estructural permitido, omitiendo fragmentos citados, credenciales, DETAIL/HINT y
+mensajes arbitrarios de funciones. Tras un error o interrupción, el conteo de
+filas es **no confirmado**: no implica cero escrituras ni rollback de COMMIT previos.
+Tras reiniciar PostgreSQL, Actualizar guía a desconectar/reconectar; no se reenvían
+consultas automáticamente. Véase [aceptación nativa](PRUEBAS_ACEPTACION.md).
+
+El espacio PostgreSQL permite:
 - Guardar conexiones con contraseña en el almacén seguro del sistema, conectar automáticamente y desconectar/eliminar sin borrar la base.
 - Explorar bases del servidor → esquemas (incluidos vacíos) → tablas/vistas; buscar por nombre o esquema y abrir menús con clic derecho.
 - Ver columnas, tipos, nulabilidad, valores predeterminados y claves primarias.
@@ -16,11 +45,25 @@ La primera vertical funciona con PostgreSQL local. Bases de datos permite:
   revisarlos y ejecutarlos en SQL. El editor permite otras operaciones que el
   usuario PostgreSQL tenga autorizadas; no se limita a SELECT.
 
-MySQL/MariaDB, SQLite, MongoDB, relaciones/índices con editores visuales dedicados,
-backups/restauración y conexiones
-remotas siguen siendo entregas pendientes. No hay controles que los simulen.
-El mockup es la dirección visual del administrador completo, no una certificación
-de cada pestaña o motor en esta vertical.
+También permite crear/reemplazar PK y UNIQUE compuestas, CHECK con operadores
+cerrados y claves foráneas compuestas; renombrar, validar y eliminar restricciones
+propias. Las relaciones entrantes se administran en su tabla de origen. El DDL de
+restricciones usa ONLY y RESTRICT, y se revierte si PostgreSQL rechaza el cambio.
+Las confirmaciones delimitan los nombres que contienen puntos o comillas.
+
+**Respaldos** guarda y restaura con progreso real por fases/bytes y cancelación.
+**Administración** muestra roles y permisos, definiciones reales de vistas,
+funciones, procedimientos y triggers y un diagrama navegable de relaciones.
+Las definiciones se abren en SQL para revisión antes de ejecutar. Los roles son
+globales al servidor: crear añade un rol NOLOGIN sin atributos elevados; el usuario
+puede gestionar login, membresías, permisos de tabla, renombrar y eliminar con
+confirmación. No se ejecuta DROP OWNED ni CASCADE automáticamente.
+
+Los editores ofrecen favoritos de texto guardados explícitamente e historial
+opcional/borrable de metadatos de ejecución. El historial no guarda SQL, documentos,
+resultados, credenciales ni nombres de bases. No se anuncian paridad total con
+phpMyAdmin ni conexiones remotas: cada guía distingue formularios, SQL explícito y
+restricciones del motor. El mockup permanece como referencia visual.
 
 ## Conectar
 1. Inicia `npm run desktop` desde la raíz y abre Bases de datos → Nueva conexión.
@@ -33,7 +76,7 @@ de cada pestaña o motor en esta vertical.
 Detectar PostgreSQL no crea una conexión ni inicia el servidor. El puerto predeterminado es 5432.
 `localhost`, `local host` y `127.0.0.1` apuntan al loopback IPv4; `::1` usa IPv6.
 Los hosts remotos todavía se rechazan; el conector actual usa NoTLS solamente en loopback.
-El selector de motor se puede abrir y muestra qué adaptadores están pendientes.
+El selector de motor permite cambiar al espacio de SQLite, MySQL/MariaDB o MongoDB sin convertir sus conexiones en PostgreSQL.
 
 «Guardar conexión» guarda la contraseña en Keychain de macOS o Secret Service en
 Linux y activa la conexión automática al iniciar. El secreto nunca se devuelve a
@@ -65,6 +108,33 @@ simples o compuestos, opcionalmente únicos. Los índices ligados a restriccione
 administran desde SQL. Borrar una columna requiere escribir su nombre completo y
 puede eliminar los índices y restricciones propios de esa columna; las dependencias
 externas se protegen con RESTRICT. No se usa CASCADE.
+
+Cada columna ofrece **Exigir valor** (SET NOT NULL) o **Permitir NULL** (DROP NOT
+NULL). Se confirma escribiendo `esquema.tabla.columna`; PostgreSQL valida los datos
+existentes sin rellenar ni eliminar nulos. Si hay NULL al exigir valor, faltan
+permisos o existen restricciones incompatibles, la transacción se revierte y se
+muestra el error. PK e IDENTITY no permiten esta acción. La alteración puede tomar
+un bloqueo exclusivo, recorrer la tabla y afectar tablas heredadas. El cambio se
+confirma aparte de la transacción del editor SQL; la acción de NULL no cambia tipos ni defaults.
+
+**Editar tipo y default** abre un formulario por columna. El tipo nuevo se elige
+explícitamente de la lista existente, con longitud de varchar y precisión/escala
+numeric validadas. Se muestra el tipo actual; no se preselecciona otro en silencio.
+La confirmación exige `esquema.tabla.columna` y explica bloqueos, reescritura y
+posible redondeo/pérdida de precisión según la conversión de PostgreSQL. Se usa la
+conversión implícita/de asignación del motor, sin USING ni CASCADE. Un default
+incompatible o una vista dependiente puede impedir el cambio; no se elimina para
+forzarlo. Las conversiones personalizadas se realizan desde SQL.
+
+El predeterminado admite un literal, NULL, CURRENT_DATE, CURRENT_TIMESTAMP o quitar
+el default. El literal se escribe sin comillas SQL, conserva vacío y texto NULL,
+y se limita a 8192 bytes UTF-8 sin NUL. Las expresiones existentes se muestran pero
+no se interpretan como un literal editable. El nuevo default solo afecta a futuras
+escrituras que lo usen; no reemplaza datos anteriores. NULL no elimina NOT NULL y
+puede provocar rechazo de nuevas inserciones. Tipo y default se confirman como
+operaciones separadas; no son una edición atómica conjunta. IDENTITY y columnas
+generadas se protegen tanto en UI como bajo bloqueo en Rust y se administran desde
+SQL en este incremento. PostgreSQL decide compatibilidad y permisos efectivos.
 
 «Nueva tabla» abre el asistente visual de tablas y esquemas. Elige el esquema destino,
 columnas y tipos; permite una PK e identificadores IDENTITY enteros. Las definiciones
@@ -222,3 +292,16 @@ se informa de que las sesiones propias ya se cerraron y se permite reconectar.
 No se reabre automáticamente la sesión cerrada: se actualiza el perfil y se
 solicita reconexión. PostgreSQL aplica los permisos reales. Las bases `postgres`,
 `template0` y `template1` están protegidas en estos controles.
+
+## Biblioteca y cierre
+
+Los favoritos se guardan manualmente en `query-library.json` dentro de la
+configuración local de Kubo. Revisa el texto antes de guardarlo para no incluir
+secretos. El historial está desactivado por defecto y conserva hasta 500 entradas
+de fecha, motor, duración y resultado, nunca el contenido de la consulta.
+
+Un único coordinador de cierre consulta a los espacios de trabajo antes de cerrar
+la ventana. Si hay operaciones, ediciones o transacciones pendientes pide confirmar,
+solicita cancelación, espera la limpieza propia y desconecta. Un error de cierre
+mantiene la ventana abierta. Las escrituras ya confirmadas no se deshacen; terminar
+el proceso desde el SO no garantiza ejecutar esta limpieza.

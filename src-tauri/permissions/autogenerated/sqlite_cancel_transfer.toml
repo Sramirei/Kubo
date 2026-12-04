@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sqlite-cancel-transfer"
+description = "Enables the sqlite_cancel_transfer command without any pre-configured scope."
+commands.allow = ["sqlite_cancel_transfer"]
+
+[[permission]]
+identifier = "deny-sqlite-cancel-transfer"
+description = "Denies the sqlite_cancel_transfer command without any pre-configured scope."
+commands.deny = ["sqlite_cancel_transfer"]

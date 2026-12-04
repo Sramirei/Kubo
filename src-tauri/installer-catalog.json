@@ -1,0 +1,30 @@
+[
+  {
+    "id": "mysql-8.4.13.1",
+    "role": "mysql",
+    "version": "8.4.13.1",
+    "platform": "macos",
+    "arch": "aarch64",
+    "url": "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13.1-macos15-arm64.tar.gz",
+    "size": 165361031,
+    "sha256": "037e10356421005ad693e62dba823912861f5949facfe7aeca56626d29e01b89",
+    "stripPrefix": "mysql-8.4.13.1-macos15-arm64",
+    "license": "GPL-2.0 with exceptions",
+    "source": "https://dev.mysql.com/downloads/mysql/",
+    "maxExpanded": 1500000000
+  },
+  {
+    "id": "postgres-18.7",
+    "role": "postgres",
+    "version": "18.7",
+    "platform": "macos",
+    "arch": "aarch64",
+    "url": "https://github.com/theseus-rs/postgresql-binaries/releases/download/18.7.0/postgresql-18.7.0-aarch64-apple-darwin.tar.gz",
+    "size": 88965986,
+    "sha256": "86456c0ed99d2466524eaa074db6580cf7d748b91042e252c83eaca9a9d216e7",
+    "stripPrefix": "postgresql-18.7.0-aarch64-apple-darwin",
+    "license": "PostgreSQL; distribution Apache-2.0/MIT",
+    "source": "https://github.com/theseus-rs/postgresql-binaries",
+    "maxExpanded": 750000000
+  }
+]

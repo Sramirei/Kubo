@@ -1,5 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import type { DatabaseClient } from './types';
+import type { BackupClient } from './BackupPanel';
+import type { AdminClient } from './AdministrationPanel';
 async function call<T>(command: string, args: Record<string, unknown>): Promise<T> {
   if (!isTauri()) throw new Error('Abre Kubo como aplicación de escritorio para conectar a una base de datos.');
   return invoke<T>(command, args);
@@ -31,3 +33,17 @@ export const databaseClient: DatabaseClient = {
 export const errorMessage = (error: unknown) => typeof error === 'string' ? error : error instanceof Error ? error.message : 'No se pudo completar la operación. Intenta de nuevo.';
 export const quoteIdentifier = (name: string) => `"${name.replaceAll('"', '""')}"`;
 export const qualifiedName = (table: { schema: string; name: string }) => `${quoteIdentifier(table.schema)}.${quoteIdentifier(table.name)}`;
+
+export const databaseBackupClient: BackupClient = {
+  startBackup: id => call('db_backup_start', { id }),
+  startRestore: (id, target, confirmation) => call('db_restore_start', { id, target, confirmation }),
+  backupStatus: jobId => call('db_backup_status', { jobId }),
+  cancelBackup: jobId => call('db_backup_cancel', { jobId }),
+};
+
+export const databaseAdminClient: AdminClient = {
+  roles: id => call('db_roles',{id}),
+  objects: id => call('db_programmable_objects',{id}),
+  relations: id => call('db_relation_graph',{id}),
+  operation: (id,action,confirmation) => call('db_admin_operation',{id,action,confirmation}),
+};

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mysql-restore"
+description = "Enables the mysql_restore command without any pre-configured scope."
+commands.allow = ["mysql_restore"]
+
+[[permission]]
+identifier = "deny-mysql-restore"
+description = "Denies the mysql_restore command without any pre-configured scope."
+commands.deny = ["mysql_restore"]

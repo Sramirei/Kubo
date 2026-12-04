@@ -100,7 +100,7 @@ pub(super) async fn read(client: &Client, input: ReadInput) -> Result<DataPage, 
         ordering.push("t.tableoid ASC".into());
         ordering.push("t.ctid ASC".into());
     } else {
-        ordering.push("row_to_json(t)::text COLLATE \"C\" ASC".into());
+        ordering.push("row_to_json(t.*)::text COLLATE \"C\" ASC".into());
     }
     let order = format!(" ORDER BY {}", ordering.join(","));
     let filter = if input.filter.is_empty() {
@@ -110,25 +110,59 @@ pub(super) async fn read(client: &Client, input: ReadInput) -> Result<DataPage, 
             " WHERE {}",
             columns
                 .iter()
-                .map(|c| format!("t.{}::text ILIKE $1 ESCAPE ''", quote_ident(&c.name)))
+                .map(|c| format!("t.{}::text ILIKE $1 ESCAPE E'\\\\'", quote_ident(&c.name)))
                 .collect::<Vec<_>>()
                 .join(" OR ")
         )
     };
     let limit = if columns.len() > 40 { 5 } else { 100 };
-    let sql = format!(
-        "SELECT {projection},{identity} FROM {} t{filter}{order} LIMIT {} OFFSET {}",
-        qualified(&input.table),
-        limit + 1,
-        input.offset
-    );
-    let pattern = format!("%{}%", input.filter);
+    let build_sql = |order: &str| {
+        format!(
+            "SELECT {projection},{identity} FROM {} t{filter}{order} LIMIT {} OFFSET {}",
+            qualified(&input.table),
+            limit + 1,
+            input.offset
+        )
+    };
+    let sql = build_sql(&order);
+    // Ask PostgreSQL to resolve ordering, preserving native semantics (including
+    // domains/enums). Only types without an ordering operator fall back to text.
+    let statement = match client.prepare(&sql).await {
+        Ok(statement) => statement,
+        Err(error)
+            if sort.is_some()
+                && error
+                    .as_db_error()
+                    .is_some_and(|db| db.code().code() == "42883") =>
+        {
+            let column = sort.expect("sort checked above");
+            ordering[0] = format!(
+                "t.{}::text COLLATE \"C\" {} NULLS LAST",
+                quote_ident(&column.name),
+                if input.descending { "DESC" } else { "ASC" }
+            );
+            client
+                .prepare(&build_sql(&format!(" ORDER BY {}", ordering.join(","))))
+                .await
+                .map_err(db_error)?
+        }
+        Err(error) => return Err(db_error(error)),
+    };
+    let escaped = input
+        .filter
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_");
+    let pattern = format!("%{escaped}%");
     let params: Vec<&(dyn ToSql + Sync)> = if input.filter.is_empty() {
         vec![]
     } else {
         vec![&pattern]
     };
-    let records = client.query_raw(&sql, params).await.map_err(db_error)?;
+    let records = client
+        .query_raw(&statement, params)
+        .await
+        .map_err(db_error)?;
     futures_util::pin_mut!(records);
     let mut rows = vec![];
     let mut bytes = 0;

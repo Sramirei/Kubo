@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mongo-transfer-start"
+description = "Enables the mongo_transfer_start command without any pre-configured scope."
+commands.allow = ["mongo_transfer_start"]
+
+[[permission]]
+identifier = "deny-mongo-transfer-start"
+description = "Denies the mongo_transfer_start command without any pre-configured scope."
+commands.deny = ["mongo_transfer_start"]

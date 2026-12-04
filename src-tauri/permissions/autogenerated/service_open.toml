@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-service-open"
+description = "Enables the service_open command without any pre-configured scope."
+commands.allow = ["service_open"]
+
+[[permission]]
+identifier = "deny-service-open"
+description = "Denies the service_open command without any pre-configured scope."
+commands.deny = ["service_open"]

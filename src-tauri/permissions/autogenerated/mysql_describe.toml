@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mysql-describe"
+description = "Enables the mysql_describe command without any pre-configured scope."
+commands.allow = ["mysql_describe"]
+
+[[permission]]
+identifier = "deny-mysql-describe"
+description = "Denies the mysql_describe command without any pre-configured scope."
+commands.deny = ["mysql_describe"]

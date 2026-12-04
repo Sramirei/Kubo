@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mysql-reconnect"
+description = "Enables the mysql_reconnect command without any pre-configured scope."
+commands.allow = ["mysql_reconnect"]
+
+[[permission]]
+identifier = "deny-mysql-reconnect"
+description = "Denies the mysql_reconnect command without any pre-configured scope."
+commands.deny = ["mysql_reconnect"]

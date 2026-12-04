@@ -11,3 +11,8 @@ test-results/
 src-tauri/gen/
 .superpowers/
 dist-release/
+
+# Reproducible local stack build outputs (never commit third-party binaries)
+.kubo-build/
+src-tauri/resources/stack/**/*.tar.gz
+src-tauri/resources/stack/**/catalog.generated.json

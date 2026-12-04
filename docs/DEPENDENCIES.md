@@ -48,3 +48,45 @@ para trabajar en esta entrega.
 - Se necesita un servicio de secretos desbloqueado en el escritorio Linux, como
   GNOME Keyring. No se instala en el equipo del usuario ni se guarda texto plano
   cuando falta. CI prepara un servicio aislado para probar la integración.
+
+## Adaptadores locales por motor
+- rusqlite 0.43.0, MIT; `bundled` incorpora SQLite (dominio público), sin servidor
+  ni biblioteca del SO adicional. Se activan backup, hooks, limits y caché de sentencias.
+- mysql_async 0.37.1, MIT/Apache-2.0; protocolo MySQL/MariaDB asíncrono. La opción
+  minimal-rust evita depender de zlib del sistema. Se limita a loopback en esta entrega.
+- mongodb 3.10.2, Apache-2.0; driver oficial, BSON y TLS de sus dependencias. Se
+  activa redact-errors y la configuración del adaptador conserva conexiones locales.
+Versiones exactas y transitivas se conservan en Cargo.lock. Los tres son drivers
+embebidos en la app; no instalan ni redistribuyen servidores MySQL/MongoDB del usuario.
+
+## MCP M1
+
+Se incorpora `rmcp =3.12.0`, SDK Rust oficial MCP (Apache-2.0, MSRV 1.88),
+solo servidor/stdio, para protocolo y compatibilidad; sin HTTP ni API de modelos.
+`getrandom =0.4.3` (MIT/Apache-2.0) genera tokens/IDs con el CSPRNG del SO;
+`subtle =2.6.1` (BSD-3-Clause) compara secretos en tiempo constante.
+Versiones verificadas en metadatos crates.io, compatibles con Rust 1.100.1.
+El almacén seguro usa keyring existente con servicio MCP separado.
+No instalan software del sistema ni incluyen credenciales de agentes.
+
+## Instalador B2 — 2026-12-04
+
+Rust: sha2 0.10.9 (integridad SHA256), flate2 1.1.11 (gzip), tar 0.4.46
+(extracción con controles propios) y reqwest 0.13.5/rustls (HTTPS incremental y
+cancelación). Son necesarias para evitar shells/instaladores externos y verificar
+antes de ejecutar. Versiones exactas en Cargo.toml y transitivas en Cargo.lock.
+
+Paquete web construido con fuentes verificadas: Apache 2.4.71, PHP 8.4.28,
+APR 1.7.6, APR-util 1.6.6, PCRE2 10.49, OpenSSL 3.5.10. Procedencias y hashes en
+scripts/stack-sources.json; avisos en payload/licenses. El archivo compilado y
+catalog.generated.json son artefactos locales ignorados; beforeBuildCommand los
+construye/verifica antes de empaquetar. No se instala un compilador al usuario.
+
+MySQL Community 8.4.13.1 (servidor informa 8.4.13): distribución Oracle, GPL-2.0
+con excepciones y avisos incluidos. PostgreSQL 18.7: distribución Theseus con
+licencias y dependencias incluidas; las licencias Apache/MIT del empaquetador no
+sustituyen las de PostgreSQL y sus bibliotecas. Catálogo compilado con URL, bytes
+y SHA256 en src-tauri/installer-catalog.json. La confianza de descarga se basa en
+HTTPS + hash fijado en el ejecutable, no en una firma remota verificada en runtime.
+La distribución pública exige revisar avisos/fuentes correspondientes y firmar
+el paquete de Kubo; el build local ad hoc no prueba notarización.

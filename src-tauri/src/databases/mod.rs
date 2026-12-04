@@ -1,4 +1,9 @@
+#[cfg(test)]
+mod acceptance_tests;
 mod actions;
+pub mod administration;
+mod agent;
+pub mod backups;
 pub mod credentials;
 mod explorer;
 mod postgres;
@@ -12,7 +17,7 @@ mod types;
 use std::{
     collections::HashMap,
     sync::{
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Arc,
     },
     time::Duration,
@@ -31,6 +36,7 @@ pub struct DatabaseState {
 }
 
 struct Session {
+    closing: AtomicBool,
     info: ConnectionInfo,
     client: Client,
     sql: Client,
@@ -70,6 +76,9 @@ fn db_error(error: tokio_postgres::Error) -> String {
             .into();
     };
     let message = match db.code().code() {
+        "57P01" | "57P02" | "57P03" => {
+            "El servidor se detuvo o reinició. Comprueba su estado y vuelve a conectar"
+        }
         "28P01" | "28000" => "Usuario o contraseña incorrectos",
         "55006" => {
             "La base de datos tiene otras sesiones activas. Ciérralas antes de renombrar o eliminar"
@@ -97,12 +106,17 @@ fn db_error(error: tokio_postgres::Error) -> String {
 }
 impl DatabaseState {
     async fn session(&self, id: &str) -> Result<Arc<Session>, String> {
-        self.sessions
+        let session = self
+            .sessions
             .lock()
             .await
             .get(id)
             .cloned()
-            .ok_or_else(|| "La conexión ya está cerrada. Vuelve a conectar.".into())
+            .ok_or_else(|| "La conexión ya está cerrada. Vuelve a conectar.".to_owned())?;
+        if session.closing.load(Ordering::Acquire) {
+            return Err("La conexión se está cerrando.".into());
+        }
+        Ok(session)
     }
     pub async fn connect(&self, input: ConnectionInput) -> Result<ConnectionInfo, String> {
         let host = validate_host(&input.host)?;
@@ -180,6 +194,7 @@ impl DatabaseState {
             version,
         };
         let session = Session {
+            closing: AtomicBool::new(false),
             info: info.clone(),
             config,
             client,
@@ -195,17 +210,63 @@ impl DatabaseState {
         Ok(info)
     }
     pub async fn disconnect(&self, id: &str) -> Result<(), String> {
-        let session = self.sessions.lock().await.remove(id);
+        let session = self.sessions.lock().await.get(id).cloned();
+        let Some(session) = session else {
+            return Ok(());
+        };
+        if session.closing.swap(true, Ordering::AcqRel) {
+            return Err("La conexión se está cerrando.".into());
+        }
+        let stop = async {
+            {
+                let _cancel = session.cancel_gate.lock().await;
+                if session.active_operation.lock().await.is_some() {
+                    tokio::time::timeout(
+                        Duration::from_secs(3),
+                        session.sql.cancel_token().cancel_query(NoTls),
+                    )
+                    .await
+                    .map_err(|_| "No se confirmó la cancelación al cerrar.".to_owned())?
+                    .map_err(db_error)?;
+                }
+            }
+            if session.browse_gate.try_lock().is_err() {
+                tokio::time::timeout(
+                    Duration::from_secs(3),
+                    session.client.cancel_token().cancel_query(NoTls),
+                )
+                .await
+                .map_err(|_| "No se confirmó la cancelación de la operación visual.".to_owned())?
+                .map_err(db_error)?;
+            }
+            let _browse = tokio::time::timeout(Duration::from_secs(5), session.browse_gate.lock())
+                .await
+                .map_err(|_| {
+                    "La operación visual sigue activa; espera antes de cerrar.".to_owned()
+                })?;
+            let _sql = tokio::time::timeout(Duration::from_secs(5), session.sql_gate.lock())
+                .await
+                .map_err(|_| "La consulta sigue activa; espera antes de cerrar.".to_owned())?;
+            Ok::<(), String>(())
+        }
+        .await;
+        if let Err(error) = stop {
+            session.closing.store(false, Ordering::Release);
+            return Err(error);
+        }
+        self.finish_disconnect(&session).await;
+        Ok(())
+    }
+    // Caller owns both operation gates and has marked the session as closing.
+    async fn finish_disconnect(&self, session: &Session) {
+        self.sessions.lock().await.remove(&session.info.id);
         self.saved_sessions
             .lock()
             .await
-            .retain(|_, value| value != id);
-        if let Some(session) = session {
-            for task in &session.tasks {
-                task.abort();
-            }
+            .retain(|_, value| value != &session.info.id);
+        for task in &session.tasks {
+            task.abort();
         }
-        Ok(())
     }
     pub async fn catalog(&self, id: &str) -> Result<Vec<TableInfo>, String> {
         let session = self.session(id).await?;
@@ -287,13 +348,18 @@ impl DatabaseState {
         }
         {
             let _cancel_guard = session.cancel_gate.lock().await;
+            if session.closing.load(Ordering::Acquire) {
+                return Err("La conexión se está cerrando.".into());
+            }
             *session.active_operation.lock().await = Some(input.operation_id.clone());
         }
         let result = query::execute(&session, input).await;
         let _cancel_guard = session.cancel_gate.lock().await;
         *session.active_operation.lock().await = None;
+        drop(_cancel_guard);
+        drop(_guard);
         let outcome = result?;
-        if outcome.session_closed {
+        if outcome.session_closed && !session.closing.load(Ordering::Acquire) {
             self.disconnect(&session.info.id).await?;
         }
         Ok(outcome)

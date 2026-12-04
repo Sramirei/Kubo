@@ -42,3 +42,14 @@ La resolución es una operación separada. `.localhost` es la opción inicial pa
 Se requiere Apache 2.4 con módulos necesarios y mod_php compatibles; no se instala ni se garantiza compatibilidad de instalaciones no probadas. PHP-FPM, TLS, puertos 80/443, DNS wildcard y aplicación privilegiada de hosts quedan pendientes. La app elegida ejecuta código PHP con los permisos del usuario; no constituye un sandbox para proyectos no confiables. `.htaccess` se admite para reglas de front controller y puede cambiar el comportamiento de la aplicación.
 
 Referencia de semántica: [opciones de httpd](https://httpd.apache.org/docs/2.4/programs/httpd.html), [ServerName, DocumentRoot y Directory](https://httpd.apache.org/docs/2.4/mod/core.html). Evidencia y APIs: [DOMAINS.md](../DOMAINS.md).
+
+## Correcciones de auditoría — 2026-12-01
+
+Se amplían entradas a HTML/HTM, manteniendo el requisito de `public/index.php`
+para frameworks reconocidos y la sonda independiente PHP del proveedor actual.
+Se deniegan extensiones habituales de respaldos y claves, se completan tipos
+MIME y se admiten grupos de override y módulos opcionales existentes para
+`.htaccess` habitual. No cambia la propiedad de procesos ni se recuperan PIDs.
+La supervivencia de Apache tras una terminación forzada (E4) se aborda después
+mediante [ADR 0009](0009-domain-process-supervisor.md); hay prueba real macOS y
+queda la validación Linux.

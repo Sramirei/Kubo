@@ -105,8 +105,19 @@ impl DatabaseState {
                 guards.push(target.browse_gate.try_lock().map_err(|_|"Hay una operación de tabla activa en esta base.".to_owned())?);
                 guards.push(target.sql_gate.try_lock().map_err(|_|"Hay una consulta activa en esta base.".to_owned())?);
             }
+            // These gates are already held: calling disconnect would wait on ourselves.
+            // Mark every target before removing any, so a concurrent close cannot leave
+            // a partially closed set on this validation path.
+            let mut marked: Vec<&Session> = Vec::new();
+            for target in &targets {
+                if target.closing.compare_exchange(false,true,Ordering::AcqRel,Ordering::Acquire).is_err() {
+                    for previous in marked {previous.closing.store(false,Ordering::Release);}
+                    return Err("Una conexión se está cerrando. Espera y vuelve a intentar.".into());
+                }
+                marked.push(target);
+            }
             let mut closed_session_ids=Vec::new();
-            for target in &targets {self.disconnect(&target.info.id).await?;closed_session_ids.push(target.info.id.clone());}
+            for target in &targets {self.finish_disconnect(target).await;closed_session_ids.push(target.info.id.clone());}
             // DROP/RENAME cannot execute inside a transaction. No FORCE, no CASCADE.
             let error=maintenance.batch_execute(&statement).await.err().map(db_error);
             Ok(DatabaseOperationResult {closed_session_ids,error})

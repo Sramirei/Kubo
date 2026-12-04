@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mysql-profiles"
+description = "Enables the mysql_profiles command without any pre-configured scope."
+commands.allow = ["mysql_profiles"]
+
+[[permission]]
+identifier = "deny-mysql-profiles"
+description = "Denies the mysql_profiles command without any pre-configured scope."
+commands.deny = ["mysql_profiles"]

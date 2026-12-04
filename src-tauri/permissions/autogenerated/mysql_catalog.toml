@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mysql-catalog"
+description = "Enables the mysql_catalog command without any pre-configured scope."
+commands.allow = ["mysql_catalog"]
+
+[[permission]]
+identifier = "deny-mysql-catalog"
+description = "Denies the mysql_catalog command without any pre-configured scope."
+commands.deny = ["mysql_catalog"]

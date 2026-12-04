@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mongo-connect"
+description = "Enables the mongo_connect command without any pre-configured scope."
+commands.allow = ["mongo_connect"]
+
+[[permission]]
+identifier = "deny-mongo-connect"
+description = "Denies the mongo_connect command without any pre-configured scope."
+commands.deny = ["mongo_connect"]

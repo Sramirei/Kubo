@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-db-relation-graph"
+description = "Enables the db_relation_graph command without any pre-configured scope."
+commands.allow = ["db_relation_graph"]
+
+[[permission]]
+identifier = "deny-db-relation-graph"
+description = "Denies the db_relation_graph command without any pre-configured scope."
+commands.deny = ["db_relation_graph"]

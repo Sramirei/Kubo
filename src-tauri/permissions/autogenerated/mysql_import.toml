@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mysql-import"
+description = "Enables the mysql_import command without any pre-configured scope."
+commands.allow = ["mysql_import"]
+
+[[permission]]
+identifier = "deny-mysql-import"
+description = "Denies the mysql_import command without any pre-configured scope."
+commands.deny = ["mysql_import"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mysql-read"
+description = "Enables the mysql_read command without any pre-configured scope."
+commands.allow = ["mysql_read"]
+
+[[permission]]
+identifier = "deny-mysql-read"
+description = "Denies the mysql_read command without any pre-configured scope."
+commands.deny = ["mysql_read"]

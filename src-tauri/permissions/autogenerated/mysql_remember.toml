@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mysql-remember"
+description = "Enables the mysql_remember command without any pre-configured scope."
+commands.allow = ["mysql_remember"]
+
+[[permission]]
+identifier = "deny-mysql-remember"
+description = "Denies the mysql_remember command without any pre-configured scope."
+commands.deny = ["mysql_remember"]

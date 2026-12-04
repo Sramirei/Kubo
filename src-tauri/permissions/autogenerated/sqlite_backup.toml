@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sqlite-backup"
+description = "Enables the sqlite_backup command without any pre-configured scope."
+commands.allow = ["sqlite_backup"]
+
+[[permission]]
+identifier = "deny-sqlite-backup"
+description = "Denies the sqlite_backup command without any pre-configured scope."
+commands.deny = ["sqlite_backup"]

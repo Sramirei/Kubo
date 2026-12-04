@@ -1,3 +1,773 @@
+# Instalación inicial B2 — revisión 2026-12-04
+
+Rama `fixed/first-run-installer`; se preserva el checkout previo, sin reset/stash ni
+commit que mezcle cambios. Alcance: [INSTALLATION](INSTALLATION.md),
+[ADR0012](adr/0012-component-installer.md). Esta sección actualiza el estado B1
+histórico conservado más abajo.
+
+## Instalador: comportamiento implementado
+
+- Primera apertura y Catálogo: selección de Apache/PHP y MySQL por defecto,
+  PostgreSQL opcional, origen/tamaño/licencias/destino, contraseña, puertos altos,
+  consentimiento, progreso, cancelación y resultado por componente. «Más tarde»
+  persiste y permite volver desde Catálogo.
+- Paquetes en `components`, datos/configuración en `services`, permisos privados,
+  `flock`, staging identificable y publicación atómica tras tamaño/SHA256 y sondeo
+  real de versión/arquitectura. Extracción rechaza escapes, enlaces externos,
+  duplicados y exceso de expansión. Hardlinks internos se copian a inodos nuevos.
+- Apache/PHP incluido y portable; MySQL/PG se descargan con HTTPS y hashes fijados
+  en el catálogo del ejecutable. No necesita Homebrew/XAMPP/Docker/compilador en el
+  destino. No instala nada global, no usa sudo ni modifica hosts.
+- MySQL se inicializa sin red y recibe la contraseña por protocolo en socket
+  privado. El bootstrap no registra consultas. Preparación verificada por SQL
+  autenticado y datadir propio; no se conserva la contraseña del asistente.
+- Inicio controla MySQL/PostgreSQL/Apache propios. La conexión al editor conserva
+  motor/host/puerto/usuario y vuelve a pedir contraseña. Las bases de otros
+  programas se conectan por separado, sin adoptar ni copiar datos.
+- Cancelar/fallar conserva paquetes verificados e instancias completadas. Una
+  preparación incompleta conserva archivos y puerto: el error pide revisar Inicio
+  y elegir otro puerto. No reinicializa datos previos. Repetir preparación conserva
+  IDs, puertos y credenciales de las instancias preparadas.
+
+## Verificaciones de interfaz
+
+| Comando | Resultado |
+|---|---|
+| `npm test -- --maxWorkers=2` | 135 pruebas pasaron, 21 archivos; se corrigió una espera del test de servicios para no pulsar antes de cargar proveedores |
+| `npm run lint` | Pasó, sin advertencias; se excluye `.kubo-build` de fuentes vendorizadas |
+| `npm run build` | TypeScript + Vite pasaron; también ejecutado al construir `.app` |
+| `KUBO_CHROME_CHANNEL=chrome npm run test:e2e -- tests/acceptance/requirements.spec.ts tests/web.smoke.spec.ts` | 31 resultados esperados; 25 casos positivos y 6 brechas `test.fail` |
+| `KUBO_CHROME_CHANNEL=chrome npm run test:e2e` | 209/210 resultados esperados, incluyendo 6 brechas conocidas; encontró un puerto deshabilitado del Catálogo sin explicación |
+| `KUBO_CHROME_CHANNEL=chrome npm run test:e2e -- tests/acceptance/ui-audit.spec.ts -g 'Catálogo'` | Tras corregir la descripción, los 6 casos del Catálogo pasaron; no se repitió la suite completa de 16 minutos |
+
+R04/R09 ya son casos positivos del asistente, con puente **simulado**. Las 6
+brechas esperadas restantes son R02 general/pausa/MariaDB, proyectos, runtimes
+ampliables, aplicar/revertir hosts `.test`, respaldos globales y configuración
+ampliada. No equivalen a funciones completadas ni a prueba nativa del instalador.
+
+## Verificaciones nativas
+
+- `cargo test --manifest-path src-tauri/Cargo.toml --lib`: 98 pasaron, 38 integraciones
+  opt-in ignoradas. Incluye integridad/extracción, symlinks internos, copias de
+  hardlinks, bloqueo, staging ajeno conservado, consentimiento/preferencias,
+  mínimo macOS y cierre del grupo FPM cuando termina su master.
+- `node scripts/test-postgres.mjs --acceptance`: 8 casos PostgreSQL pasaron en su
+  clúster desechable; no conecta al PostgreSQL personal ni al puerto5432.
+- Adquisición real HTTPS de MySQL y PostgreSQL: se verificaron los archivos del
+  catálogo y se publicaron en raíces temporales. Se encontraron y corrigieron
+  problemas reales de symlinks encadenados, hardlinks de zonas horarias y versión
+  de empaquetado MySQL. Las repeticiones usan caché de esos mismos bytes,
+  comprobados otra vez con tamaño/SHA256; no se presentan como nuevas descargas.
+- `installer::tests::native_installed_stack_roundtrip` pasó con los tres paquetes
+  reales en una raíz nueva con espacios, usando el Controller. Autenticó MySQL y
+  PostgreSQL, rechazó contraseñas incorrectas, verificó Apache/PHP, reinició y
+  repitió sin duplicar instancias. La primera pasada adicional contra el `.app`
+  también pasó y se reforzó después para detectar FPM superviviente.
+
+Los fallos encontrados no se ocultaron: Apache carecía de módulos estáticos y
+MySQL intentaba abrir `/dev/stderr.err`; se corrigieron y se repitió la prueba.
+Una revisión independiente encontró el puerto reservado tras fallo y el mínimo
+macOS ausente; se añadió recuperación explícita y gate15+. La ejecución completa
+Rust detectó una carrera de duración de `flock` con descriptores duplicados:
+regresión determinista RED, guard RAII con unlock al salir y suite GREEN.
+PHP-FPM hacía setsid y escapaba del grupo Apache: se introdujo grupo privado
+propio anclado por Child no recolectado antes de señales, regresión de cierre y
+comprobación de PID al reiniciar/cerrar. Solo se terminaron4 procesos FPM de las
+raíces temporales inequívocamente identificadas de estas pruebas anteriores.
+
+## Cierre del paquete ejecutable
+
+- `npm run tauri -- build --debug --bundles app --ci`: pasó. Se generó
+  `src-tauri/target/debug/bundle/macos/Kubo.app`,137.31MiB. Info.plist verificado
+  con LSMinimumSystemVersion15.0 y recurso web SHA256
+  `f3c30d32be95b5e53b6c604706f7b84fcfa901e5682c0715917f35c31bbd6834`.
+- La aceptación final utilizó **el binario y recursos de ese .app**, mediante
+  `KUBO_TEST_SERVICE_BINARY`/`KUBO_TEST_INSTALLER_BUNDLE` exclusivos de tests:
+  `KUBO_TEST_INSTALLER=1 KUBO_TEST_INSTALLER_CACHE="$PWD/.kubo-build/downloads" cargo test --manifest-path src-tauri/Cargo.toml installer::tests::native_installed_stack_roundtrip --lib -- --ignored --nocapture`.
+  **1 pasó**,65.59s (último paquete, receta4): raíz recién creada, tres servicios, PHP ejecutado por HTTP
+  (no código fuente), SQL autenticado y rechazo de contraseña incorrecta, fila
+  MySQL conservada tras reiniciar, preparación cancelada conservada + reintento
+  en puerto nuevo, repetición sin duplicar y cierre comprobado de los PID FPM
+  al reiniciar y cerrar. No quedaron masters FPM de estas pruebas.
+- `KUBO_TEST_OWNED_SERVICES=1 cargo test --manifest-path src-tauri/Cargo.toml services::tests::native_ --lib -- --ignored --test-threads=1`: **5 pasaron**;
+  lifecycle/autenticación, listener ajeno intacto, fallo parcial, muerte forzada
+  del padre desechable e inicialización interrumpida.
+- `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`:
+  pasó. `cargo fmt --manifest-path src-tauri/Cargo.toml --check` y
+  `git diff --check`: pasaron. Las últimas verificaciones Rust usaron
+  `MACOSX_DEPLOYMENT_TARGET=15.0`, igual al bundle, para mantener ABI consistente.
+
+- `npm run tauri -- build --debug --bundles app,dmg --ci`: pasó; generó también
+  `src-tauri/target/debug/bundle/dmg/Kubo_0.1.0-alpha.1_aarch64.dmg`,56.86MiB.
+  Es un instalable local de prueba, sin firma/notarización de distribución.
+  `hdiutil verify` confirmó que su checksum es válido; tamaño59,625,418 bytes.
+- Auditoría de comandos Mach-O sobre los tres tar verificados: se detectó que
+  ApacheBench (`ab`, herramienta ajena a los flujos de Kubo) enlazaba OpenSSL de
+  Homebrew. Se excluyó del paquete web, se incrementó la receta a4 y se regeneró
+  catálogo/bundle. Los ejecutables necesarios de Apache/PHP no tenían ese enlace.
+  La auditoría final examinó330 objetos Mach-O y no encontró dependencias de carga
+  externas a rutas del sistema o rutas internas (`@...`). No confundir IDs de
+  bibliotecas con comandos de carga. No sustituye la prueba de VM limpia.
+
+## Límites de instalación y publicación
+
+- Evidencia local: macOS26.4.1 Apple Silicon. La distribución exige macOS15+;
+  no se prueba su mínimo exacto por haber pasado en26.4.1. Linux/Intel no tienen
+  todavía catálogo de bases ni aceptación del instalador. CI tiene una prueba
+  nativa arm64 configurada; no se declara ejecutada remotamente en esta sesión.
+- **No se ha instalado en una VM/equipo completamente limpio.** Las instancias
+  temporales usan exclusivamente binarios de componentes propios, sin heredar
+  PATH para arrancarlos; ese aislamiento no sustituye la prueba de una máquina
+  sin dependencias existentes. Esta sigue siendo una puerta de release.
+- Descargas MySQL/PG requieren internet inicial. Apache/PHP viene dentro de Kubo.
+  MariaDB instalable, actualización/migración, desinstalación y pausa general
+  siguen pendientes. PHP incluye mysqlnd/PDOmysql/SQLite; extensiones adicionales
+  y proyectos reales como WordPress no están aceptados por esta prueba.
+- El resolver de herramientas de respaldo PostgreSQL desde componentes privados
+  aún requiere integración/aceptación de máquina limpia. No se declara completo
+  el editor por haber instalado un servidor.
+- Build `.app` de desarrollo ad hoc; no firma de distribución/notarización ni
+  prueba Gatekeeper en otro equipo. La validación nativa MCP contra el llavero del
+  ejecutable conserva su limitación anterior. No se anuncia paridad completa con
+  XAMPP/phpMyAdmin ni salida pública general.
+- Menor diferido: marcadores `.installed` del constructor no codifican toda la
+  receta; al cambiar recetas futuras se debe invalidar la caché afectada. Los
+  paquetes del instalador siguen protegidos por sus hashes compilados.
+
+# Servicios propios B1 — revisión 2026-12-03
+
+Rama `fixed/managed-services`, conservando todos los cambios locales anteriores.
+Esta entrega implementa PostgreSQL y Apache/PHP propios; no completa la instalación
+del stack, MySQL/MariaDB gestionados ni la paridad de XAMPP. Instrucciones en
+[SERVICES.md](SERVICES.md), decisión en [ADR 0011](adr/0011-managed-services.md).
+
+## Implementación de servicios
+
+- Registro versionado privado, marcador, IDs CSPRNG, escrituras atómicas y bloqueo
+  `flock` exclusivo entre procesos. Un segundo Kubo no sobrescribe el registro ni
+  adopta los procesos del primero. Sin autoarranque ni eliminación de datos.
+- Proveedores detectados de PostgreSQL 14–18 con postgres/initdb/psql de igual major;
+  rechazo de cambio mayor, inicialización incompleta y rutas/archivos con symlinks.
+- Preparación PostgreSQL con contraseña elegida, enviada solo por pipe a initdb.
+  TCP loopback SCRAM, socket corto privado en `/tmp` con peer; readiness mediante
+  `SELECT current_setting('data_directory')` comparado con la instancia propia.
+- Supervisor del mismo ejecutable, lease stdin y grupo privado; EOF por muerte del
+  padre cierra únicamente sus hijos. SIGINT para parada rápida PostgreSQL, con
+  rollback de transacciones abiertas; timeout antes de limpiar el grupo anclado.
+- Apache/PHP reutiliza DomainManager aislado por instancia, docroot privado, dominio
+  generado `.localhost`, prueba PHP real y logs. Los dominios previos se conservan.
+- IPC enumerado, Inicio con preparación/acciones individuales y de grupo, confirmación,
+  resultados parciales, logs 16 KiB y acceso al formulario PostgreSQL sin contraseña.
+  Abrir sitio usa un comando nativo por ID con URL construida en Rust.
+
+## Verificación de servicios
+
+Host ejecutado: **macOS ARM64, PostgreSQL 18.6 y Apache/PHP de XAMPP existentes**.
+Todas las pruebas nuevas usan directorios temporales, datos ficticios y puertos
+aleatorios distintos de 5432. No se instalaron componentes ni se modificaron hosts,
+configuraciones o bases externas.
+
+- `npm test`: **130 correctas**, 20 archivos; incluye preparar, confirmar, errores
+  por instancia, logs, apertura nativa y protección de edición pendiente.
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml`: **86 correctas, 36
+  ignoradas**; doc-tests correctos. Los helpers y las pruebas nativas opt-in no se
+  contabilizan como pasados por aparecer ignorados en esta orden.
+- `KUBO_TEST_OWNED_SERVICES=1 cargo test --locked --manifest-path src-tauri/Cargo.toml services::tests::native --lib -- --ignored --test-threads=1`:
+  **5 correctas**. PG: SCRAM correcto/incorrecto, persistencia al reiniciar/reabrir,
+  rollback y desconexión con una transacción abierta, logs acotados sin contraseña;
+  Apache: HTTP 200 y cuerpo PHP real, restart, puerto liberado y docroot conservado;
+  grupo con fallo parcial y listener ajeno intacto; SIGKILL solo del padre desechable;
+  initdb interrumpido después de observar trabajo real, sin marcador listo y sin
+  posibilidad de arrancar ni ocultar el error mediante «Detener propios».
+- `node scripts/test-postgres.mjs --acceptance`: **8 correctas**; CU-R07-05, 06,
+  10, 11 y 15 mantienen su aceptación nativa, incluido reinicio del clúster desechable.
+- `KUBO_CHROME_CHANNEL=chrome npx playwright test --fully-parallel --workers=4`:
+  **210 casos conforme a expectativas: 202 correctos y 8 fallos esperados** que
+  representan brechas todavía abiertas. Los dos nuevos casos verifican el flujo
+  propio y layout a 720 px. Chrome usa IPC simulado: no acredita Tauri ni servidores.
+- `npm run lint`, `cargo fmt --manifest-path src-tauri/Cargo.toml --check`,
+  `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`
+  y `git diff --check`: correctos.
+
+`npm run desktop:build -- --debug --ci` compiló el ejecutable macOS ARM64 en
+`src-tauri/target/debug/kubo` (sin generar bundle ni publicación). Esta compilación
+incluye los comandos/capabilities de servicios; no actualiza los instaladores alpha.
+
+Prueba adicional del ejecutable real:
+
+- Las mismas **5 pruebas nativas** se repitieron con
+  `KUBO_TEST_SERVICE_BINARY=/Users/sebastianramirez/Desktop/projects/Kubo/src-tauri/target/debug/kubo`
+  y `KUBO_TEST_OWNED_SERVICES=1`: **5 correctas**, usando el modo temprano de
+  producción para inicialización/supervisión PostgreSQL. No son cinco casos nuevos;
+  son la repetición del contrato con el binario construido, sin ventana ni llavero.
+- `node scripts/test-domain-supervisor.mjs`: **correcto**, contra el ejecutable
+  compilado; HTTP real, EOF de propiedad, cierre Apache y listener ajeno preservado.
+  Los dos smokes son de proceso/backend, no aceptación visual nativa de Tauri.
+
+## Fallos encontrados y corregidos en B1
+
+El socket PG inicial usaba TMPDIR largo de macOS y excedía el límite Unix; ahora
+usa `/tmp` canónico y privado. XAMPP macOS superó cinco segundos al validar su
+configuración con mod_php: las sondas de este proveedor tienen ahora presupuesto
+acotado de 12 s, coherente con el diagnóstico existente; las otras plataformas
+conservan sus límites. La prueba Apache falló antes y pasó después del ajuste.
+
+Una revisión independiente encontró tres P2: descarte de edición al abrir conexión,
+escritura concurrente del registro y enlace «Abrir sitio» incompatible con el bloqueo
+de nuevas ventanas de Tauri. Se corrigieron con pruebas que fallaron antes y pasaron
+después. También se conserva el error de preparación incompleta tras detener el grupo.
+La segunda inspección no encontró P1/P2 pendientes; no se presenta como ejecución de
+pruebas. Un primer barrido Chrome tuvo timeout al recargar PostgreSQL/Administración;
+se repitió el barrido completo con las fuentes estabilizadas y terminó conforme a
+expectativas. Se conserva este antecedente; no se cambió la aserción para ocultarlo.
+
+## Límites de esta entrega y dictamen público
+
+**No listo todavía para anunciar «lo mismo que XAMPP y más».** Faltan MySQL/MariaDB
+propios, catálogo/descarga/instalación limpia, pausa segura y la matriz real por SO.
+Máximo 16 instancias, sin eliminación desde UI, sin migración mayor ni control de
+servicios externos. Salud corresponde al arranque y vida del proceso, sin sondeo
+continuo de consultas. Los logs se conservan únicamente durante esta sesión.
+
+No se probó la ventana Tauri por interacción nativa ni Linux/Intel/Windows/Laragon;
+CI configurada no equivale a ejecutada. PostgreSQL 14–17 son proveedores admitidos,
+pero la evidencia local es de 18.6. Los instaladores públicos, firma/notarización y
+pruebas de equipo limpio permanecen pendientes. Las limitaciones MCP del apartado
+anterior, incluido el acceso al llavero desde el ejecutable, siguen vigentes y no
+quedan resueltas por implementar servicios.
+
+---
+
+# MCP M1 implementado — revisión 2026-12-02
+
+Diseño M1 aprobado explícitamente por el usuario. Rama nueva `fixed/mcp-m1`,
+conservando el checkout y todos los cambios locales anteriores; sin stash/reset,
+instalaciones de sistema, cambios de hosts, configuración de agentes personales,
+turnos de IA ni publicación. Las otras cinco brechas de producto conservan sus
+entregas en PUBLIC_READINESS.md; M1 no instala ni controla servicios generales.
+
+## Qué se implementó
+
+- Modo temprano `--mcp-stdio --client <id>` con SDK oficial rmcp 3.12.0;
+  stdio externo y socket Unix privado/authenticado hacia la GUI abierta. Sin HTTP.
+- Cliente/recursos explícitos por sesión, CSPRNG y Keychain/Secret Service con
+  servicio separado. Tokens no exportados a IPC/config/argv/env/historial. Validación
+  de propietario, permisos y symlinks del canal también antes de transmitir credenciales.
+- Diagnóstico sin rutas/logs, esquema PostgreSQL ligado a OID, índices sin expresiones
+  y FK solo entre recursos compartidos. No filas, defaults, funciones ni lectura de archivos.
+- Propuestas SQL, expiración, revocación, actividad acotada y configuración JSON/TOML.
+  Nunca ejecutan SQL. UI en Configuración → Agentes de IA; abrir una propuesta elige
+  PostgreSQL y conserva el SQL anterior en un borrador separado, con destino humano.
+- Límites por cliente/globales. Cancelar no libera el puesto del diagnóstico bloqueante
+  ni browse_gate PostgreSQL antes de que el trabajo real termine/drene el driver.
+- Comandos Tauri/capabilities enumerados; no dispatcher libre ni reconexión de perfiles.
+  Fuentes/dependencias y uso en DEPENDENCIES.md, SECURITY.md y MCP.md.
+
+## Regresiones y revisión independiente
+
+Las pruebas iniciales detectaron el estado/tipos ausentes; las regresiones de creación
+al desactivar/reactivar MCP, cambio de motor al abrir propuesta, descarte de destino
+obsoleto y permisos del directorio fallaron antes del fix y pasaron después.
+El test PostgreSQL retiene un lock real en pg_class **solo en el clúster desechable**,
+observa la lectura esperando, cancela su await y prueba que browse_gate sigue ocupado
+hasta liberar el lock. Reprodujo la liberación prematura y pasó tras conservar el
+guard en la tarea que realmente drena el driver.
+
+Un revisor independiente encontró P1 (worker diagnóstico tras cancelar) y P2 de
+lifecycle PostgreSQL/canal y propuestas. Se corrigieron con regresiones. Su última
+revisión confirmó los P1/P2 cerrados en código; la aprobación del revisor no se
+presenta como ejecución de tests. Minor pendiente: al salir normalmente pueden
+quedar entradas MCP obsoletas en el llavero; no reautorizan tras reiniciar, y se
+borran al revocar/desactivar. Esta retención está documentada, no oculta.
+
+## Resultados reales de esta revisión
+
+Host: macOS ARM64, PostgreSQL 18.6 existente. No se usaron bases personales.
+
+- `npm test`: **125 correctas**, 19 archivos. Selección/revocación, respuesta inválida
+  y borrador separado sin ejecución incluidos.
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml`: **83 correctas, 29
+  ignoradas**, doc-tests correctos. Las ignoradas no se contabilizan como pasadas.
+- `node scripts/test-postgres.mjs --mcp`: **2 correctas** con PostgreSQL real,
+  sin secretos en metadatos, sin escrituras por propuesta, aislamiento, OID obsoleto
+  y compuerta retenida tras cancelar.
+- `node scripts/test-postgres.mjs --acceptance`: **8 correctas**, CU-R07 pendientes
+  de la tanda anterior siguen pasando, incluido reinicio del clúster propio.
+- `KUBO_CHROME_CHANNEL=chrome npx playwright test --fully-parallel --workers=4`:
+  **208 resultados esperados**, **200 éxitos y ocho fallos esperados de producto**,
+  ningún fallo inesperado. El runner los resume como 208 passed; no se retiraron
+  marcas `test.fail`. Duración 4,3 min. Es interfaz con IPC simulado.
+- Tras ajustar la posición del borrador para preservar la barra de conexión, se
+  repitió `tests/mcp.spec.ts`: correcto. Captura `test-results/mcp-proposal.png`
+  inspeccionada; test conserva el SQL principal al venir de SQLite.
+- Protocolos reales SDK + broker Unix en tests: 2025-11-25 con initialize y
+  2026-07-28 con metadatos por petición; tools/list, autorización, llamadas y EOF.
+  Almacén efímero inyectado solo en tests de núcleo, nunca fallback de producción.
+- Lint, Clippy `--all-targets -- -D warnings` y `git diff --check`: correctos.
+  Formato Rust aplicado y verificado tras completar los tests.
+- `npm run desktop:build -- --debug --ci`: compilación web/desktop debug final
+  correcta. No se generaron nuevos instaladores.
+- `mcp_native_store_roundtrip` explícito con `KUBO_TEST_KEYCHAIN=1`: **correcto**
+  con entrada temporal real creada/leída/eliminada en Keychain.
+- Smoke al **ejecutable de producción** con cliente Node independiente:
+  primera corrida y corrida de diagnóstico fallaron por timeout al leer la entrada
+  temporal de Keychain, antes de conectar con el broker. La traza sin secretos se
+  detuvo en `loading native credential`. El usuario confirmó un aviso macOS de acceso
+  al llavero. El reintento con 120 s de espera también falló en esa fase: el paso
+  manual no se completó durante la corrida. Se retiraron las entradas temporales y
+  procesos propios al finalizar. **No se da por pasado este smoke de ejecutable.**
+  Su cierre requiere repetirlo coordinando el permiso macOS; el roundtrip dentro
+  del proceso de test sí está probado. No se modificaron ACLs ni protecciones del llavero.
+
+## Archivos de esta entrega
+
+Nuevos: `src-tauri/src/mcp/` (types/state/native/bridge/protocol/tests/postgres_tests),
+`src-tauri/src/mcp_commands.rs`, `src-tauri/src/databases/agent.rs`,
+`src/features/agents/`, permisos MCP generados, `scripts/test-mcp.mjs`,
+`tests/mcp.spec.ts`, `docs/MCP.md` y plan M1.
+Integración mínima: lib.rs/build.rs/Cargo/capabilities; agent_epochs/agent_status en
+Dominios; App, DatabaseHub y DatabaseWorkspace; fixture de aceptación, script
+PostgreSQL y CI. Documentación: README, SECURITY, DEPENDENCIES, ROADMAP,
+PUBLIC_READINESS, diseño/ADR 0010, PRUEBAS_ACEPTACION y esta evidencia.
+
+## Límites que siguen abiertos
+
+- No recorrido autenticado desde una cuenta real Claude Code/Codex: no se consumieron
+  turnos ni se alteraron sus configuraciones. SDK/protocolo no equivale a esa prueba.
+- GUI nativa Tauri, Linux/Secret Service, Intel y AppImage instalada no se recorrieron
+  aquí. Se añadieron pasos CI Linux para MCP/PostgreSQL y smoke stdio/almacén nativo;
+  configurarlos no demuestra que hayan corrido. Windows sigue fuera de la matriz.
+- M1 no aplica cambios por IA ni genera datos de prueba; esas capacidades son M2.
+  Sin chat embebido, instalador de servidores ni gestión general de servicios.
+- La seguridad tiene un alcance definido: no es una auditoría integral ni aislamiento
+  frente a malware con los permisos del mismo usuario y acceso a su llavero.
+
+# Diseño de MCP y entregas de producto — 2026-12-02
+
+Se añadieron [diseño MCP M1](superpowers/specs/2026-12-02-kubo-mcp-design.md),
+[ADR 0010 propuesto](adr/0010-local-agent-mcp.md) y
+[entregas de salida pública](PUBLIC_READINESS.md); ROADMAP enlaza el alcance.
+La elección de MCP está aprobada por el usuario; el diseño concreto espera revisión.
+Una revisión independiente de planificación no encontró preguntas importantes
+pendientes. Esto es revisión de diseño, no evidencia de implementación o seguridad
+validada del futuro servidor.
+
+En esta preparación solo se cambió documentación: no hay servidor MCP, herramientas
+IA ni permisos nuevos ejecutables. Se revisaron rutas/módulos existentes y fuentes
+primarias MCP/SDK/Claude Code/Codex. Verificaciones: enlaces locales de los documentos
+y espacios del diff. No se repitieron pruebas de código: siguen siendo resultados
+históricos de la tanda PostgreSQL de abajo, no una aceptación de MCP. No se instaló
+software, configuraron agentes personales, conectaron bases ni tocaron hosts.
+
+# PostgreSQL: aceptación nativa CU-R07-05/06/10/11/15 — 2026-12-02
+
+## Estado de rama y alcance
+
+Revisión local de `fixed/column-structure-editor`, HEAD `2178be1`. HEAD coincide
+con la referencia local `origin/main` (0/0 commits); no se consultó el estado remoto
+actual. La implementación ampliada estaba en numerosos cambios locales, incluidos
+archivos sin seguimiento. Se conservaron: no hubo reset, checkout, stash, commit,
+instalación del sistema, cambios de hosts, ni publicación. No se añadieron dependencias.
+
+Cinco regresiones iniciales fallaron contra PostgreSQL real antes de corregir:
+ordenar `json` y abrir una vista con columna `t` devolvían 42883; el editor ocultaba
+el diagnóstico/posición; el script fallido mostraba una fila que PostgreSQL había
+revertido; el reinicio devolvía 57P01 sin instrucción de reconexión.
+
+## Cambios y evidencia por criterio
+
+| Criterio | Corrección y aceptación real |
+|---|---|
+| CU-R07-05 | Filtro parametrizado escapa `%`, `_` y barra inversa como literales. Se conserva el orden nativo; solo si PostgreSQL rechaza la comparación con 42883 se prepara orden textual con colación C. Pruebas de `json`, `json[]` ascendente/descendente y dominio numérico (2 antes de 10). La regresión del dominio también falló antes del ajuste final. |
+| CU-R07-06 | `row_to_json(t.*)` refiere a la fila completa: una vista con columna `t` se abre y sigue sin edición visual. |
+| CU-R07-10 | Resultados múltiples; SQLSTATE, mensaje estructural permitido y posición original aportada por el servidor. Se ocultan fragmentos citados, contraseña configurada, mensajes arbitrarios de funciones y DETAIL/HINT/consultas internas. La cancelación espera a observar `PgSleep` en `pg_stat_activity`, cancela la operación correcta, comprueba 57014, ausencia de trabajo activo y reutilización de sesión; un identificador obsoleto no cancela. |
+| CU-R07-11 | `affectedRows` es nullable: error o límite/interrupción producen conteo no confirmado, mostrado explícitamente en UI. Se verifican rollback implícito, transacción explícita abortada y COMMIT anterior que sí conserva una fila. No se inventa un conteo de cero escrituras ni se interpreta SQL para adivinar commits. |
+| CU-R07-15 | Reinicio real por `pg_ctl` sobre el datadir recién creado por el runner; la sesión vieja pide comprobar el servidor y volver a conectar, y una conexión nueva consulta el catálogo. Se conserva la vía explícita Desconectar/conectar; no hay reintentos ni reejecución automática de SQL. |
+
+Harness: `scripts/test-postgres.mjs --acceptance` selecciona explícitamente los
+casos `postgres_acceptance*` y los serializa porque uno reinicia el servidor.
+Crea datadir temporal `kubo-pg-test-*`, escucha solo en loopback, elige puerto
+aleatorio distinto de 5432 y detiene/elimina exclusivamente ese clúster al salir.
+Las pruebas exigen `KUBO_TEST_PG_ISOLATED=1`; no leen perfiles del usuario. El
+password de fixture es sintético y el clúster usa trust; esta tanda no certifica
+autenticación por contraseña ni Keychain. Se añadió el comando a CI Linux;
+configurarlo no equivale a haberlo ejecutado en Linux.
+
+## Archivos modificados en esta tarea
+
+- Núcleo: `src-tauri/src/databases/{mod,postgres,query,types}.rs` y el nuevo
+  `src-tauri/src/databases/acceptance_tests.rs`.
+- UI: `src/features/databases/{types.ts,SqlEditor.tsx}` y el nuevo
+  `src/features/databases/SqlEditor.test.tsx`.
+- Harness/CI: `scripts/test-postgres.mjs`, `.github/workflows/ci.yml`.
+- Documentación: `docs/PRUEBAS_ACEPTACION.md`, `docs/DATABASES.md`, `docs/VALIDATION.md`.
+
+El resto de archivos existentes conserva sus hashes de inicio de esta tarea;
+no se eliminaron archivos previos. Las ediciones sobre archivos ya modificados
+se limitaron a los bloques descritos arriba.
+
+## Verificaciones de esta tanda
+
+Host real: macOS ARM64, PostgreSQL 18.6 existente, sin instalaciones adicionales.
+
+- `node scripts/test-postgres.mjs --acceptance`: **8 correctas** con motor real.
+- `node scripts/test-postgres.mjs`: **2 correctas**, incluidas workspace y explorer.
+- `node scripts/test-postgres.mjs --structure`: **2 correctas**, estructura y restricciones.
+- `npm test`: **122 correctas**, 17 archivos; dos nuevas verifican conteos SQL en UI.
+- `npm run lint`: correcto.
+- `node scripts/test-postgres.mjs --backups`: **1 correcta**, respaldo/restauración real.
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml`: **70 correctas, 25
+  ignoradas por defecto**, doc-tests correctos. Las integraciones explícitas anteriores
+  se ejecutaron por separado, no se presentan las ignoradas como pruebas pasadas.
+- `npm run desktop:build -- --debug --ci`: compilación web y desktop debug final correctas.
+- Formato Rust `cargo fmt --manifest-path src-tauri/Cargo.toml --check` y
+  `git diff --check`: correctos.
+- `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`:
+  correcto, sin advertencias.
+- `KUBO_CHROME_CHANNEL=chrome npx playwright test --workers=4`: **207 casos con
+  resultado esperado**, salida 0, `failedTests: []`. El runner los resume como
+  “207 passed”: se distinguen **199 éxitos y 8 fallos esperados** (`test.fail`) de
+  funciones de producto pendientes; **0 fallos inesperados**. Incluye 189 casos
+  de aceptación/auditoría y 18 recorridos adicionales. El fixture IPC sigue siendo
+  simulado; no es evidencia nativa de los cuatro motores. Duración: 14,1 minutos;
+  no se retiró ninguna marca de brecha para obtener una suite verde.
+- `npm audit --omit=dev --json`: 0 vulnerabilidades npm reportadas en dependencias
+  de producción. No audita crates Rust, dependencias del sistema ni toda la seguridad.
+
+Límites: la integración real usa el adaptador Rust; Playwright utiliza IPC simulado.
+No se recorrió la ventana Tauri nativa, no se probaron Linux/Intel/Secret Service,
+ni se generaron o instalaron paquetes de distribución. No certifica versiones
+anteriores de PostgreSQL, tipos de extensiones ni todos los demás criterios R07.
+Las vistas siguen teniendo paginación sin instantánea transaccional; otros clientes
+pueden cambiar datos entre páginas. El fallback textual no representa orden numérico
+para JSON ni orden semántico específico de tipos sin comparación nativa.
+
+# Preparación para salida pública — revisión local 2026-12-02
+
+**Dictamen: esta rama no está lista como versión estable del sistema completo.**
+Puede prepararse como candidata a una nueva alpha de alcance explícito una vez
+cerradas las verificaciones de distribución. Completar estos cinco criterios
+PostgreSQL no cierra R01–R10 ni convierte la auditoría visual simulada en QA nativa.
+
+## Decisión con los cinco criterios solicitados
+
+| Pregunta | Dictamen actual | Evidencia y límite |
+|---|---|---|
+| 1. ¿Instalar Kubo permite iniciar, pausar y detener servicios como gestor general? | **No** | `src/App.tsx` mantiene Iniciar todo/Detener todo deshabilitados; el diagnóstico no controla servicios externos. Dominios sí inicia/detiene su Apache propio aislado, pero eso no administra todo el stack ni implementa pausa. |
+| 2. ¿Instala Apache, MySQL/MariaDB y PostgreSQL? | **No** | Catálogo y asistente inicial están pendientes (R04/R09). Necesita servidores y herramientas existentes; conectarse no los instala ni arranca. La distribución oficial de [XAMPP](https://www.apachefriends.org/index.html) enumera Apache, MariaDB, PHP y Perl. |
+| 3. ¿Reutiliza instalaciones y abre bases existentes? | **Parcial** | Hay detección de instalaciones y proveedor Apache/mod_php XAMPP en macOS/Linux; los adaptadores conectan por TCP loopback a servidores activos compatibles con host/puerto/usuario/contraseña y permisos válidos. No necesita importar/copiar la base. No descubre contraseñas ni garantiza reconocimiento automático de todo proveedor. Laragon/Windows no está validado ni forma parte de la matriz actual. Aquí no se abrieron bases personales: solo instancias desechables. |
+| 4. ¿El editor es como phpMyAdmin? | **Parcial** | Comparte organización de explorador, datos, SQL, estructura e importación/exportación, con UI propia y capacidades distintas por motor. No es un clon ni tiene paridad total; la matriz PostgreSQL no prueba MySQL/MariaDB. [phpMyAdmin](https://www.phpmyadmin.net/) administra MySQL/MariaDB y documenta capacidades adicionales. Véase PHPMYADMIN_PARITY.md y las guías de cada adaptador. |
+| 5. ¿Se puede afirmar “hacemos lo mismo de XAMPP, pero más extendido”? | **No** | Tener más adaptadores de bases de datos no compensa la ausencia de instalación y control general de servicios. La afirmación atribuiría funciones aún pendientes. |
+
+Por estos criterios, **no aprobar la salida como sustituto ampliado de XAMPP**.
+Un alcance comunicable para una futura alpha, después de las verificaciones de
+empaquetado, sería: “Kubo es un administrador local de bases de datos y dominios
+PHP/HTML que aprovecha instalaciones existentes; la instalación de servidores y
+su control general todavía están en desarrollo”. Esta descripción debe acompañar
+los límites por motor y plataforma, sin sugerir que la versión anterior publicada
+ya incluye todos los cambios del checkout.
+
+## Condiciones pendientes de publicación
+
+Pendientes que impiden afirmar una salida completa:
+
+1. Funciones de producto: R02 (servicios), R03 (proyectos), R04 (catálogo), catálogo
+   ampliable R05, resolución `.test` aplicada/revertida R06, respaldos globales R08,
+   asistente de equipo limpio R09 y configuración R10 siguen declarados como brechas
+   en aceptación. Mantener esos fallos esperados y el alcance público honesto.
+2. Ejecutar CI del commit final en macOS ARM64/Intel y Linux, incluidas aceptación
+   PostgreSQL, Secret Service y smoke WebView. Esta revisión local no verifica CI remoto.
+3. Preparar una versión nueva (los manifiestos siguen en `0.1.0-alpha.1`), changelog
+   y notas que reflejen administradores/dominios actuales; integrar y revisar también
+   los archivos nuevos sin seguimiento. No reutilizar la versión pública anterior.
+4. Generar instaladores y probar hashes, instalación/desinstalación/actualización en
+   equipos limpios por plataforma. Un build debug no prueba DMG, DEB, RPM ni AppImage.
+   Firma/notarización permanecen pendientes según RELEASING.md; cualquier alpha sin
+   firma debe explicarlo, y la salida estable requiere resolver su política.
+5. Actualizar SECURITY.md antes de publicar esta ampliación: aún describe un único
+   IPC de lectura y ausencia de credenciales/listeners, mientras el código actual
+   escribe bases/archivos, usa Keychain/Secret Service y gestiona Apache propio.
+   La descripción del bundle también sigue describiendo solo diagnóstico inicial.
+6. Completar QA nativa y accesibilidad (foco de diálogos, lector de pantalla, contraste),
+   matriz de motores/versiones y revisión de avisos/licencias transitivas. Las pruebas
+   de navegador con fixture no sustituyen estos resultados.
+
+No se publicó, firmó ni modificó ningún release durante esta revisión. La evaluación
+se basa en el checkout y sus documentos, no en una auditoría integral de seguridad
+ni en una inspección del estado público actual de GitHub.
+
+# Aceptación e interfaz: revisión del reporte — 2026-12-01
+
+Correcciones en `src/App.tsx` (tooltips, búsqueda sin navegación involuntaria y
+retirada del texto muerto de bases de datos) y `mongo/MongoWorkspace.tsx`
+(validación de listas de perfiles, error visible y preservación de estado).
+Tres regresiones nuevas cubren respuestas `null` al cargar, guardar y eliminar
+perfiles. Se completan ayudas en StructureEditor, QueryLibrary, RecordEditor,
+TableOperations, BackupPanel y AdministrationPanel: diez controles en seis vistas.
+No se añaden dependencias ni se implementan funciones de producto ficticias.
+
+Pruebas reales ejecutadas en macOS:
+
+- Antes de corregir: aceptación por requisito con 3 fallos reales y 24 resultados
+  esperados; chequeo aislado de deshabilitados con 6 fallos y 21 éxitos. Las tres
+  regresiones nuevas MongoDB también fallaron antes del guard.
+- `npm test`: 120 pruebas correctas en 16 archivos, incluidas las 9 de MongoDB.
+- `npm run lint`, `npm run build`, `npm run desktop:build -- --debug --ci` y
+  `git diff --check`: correctos. Ejecutable debug recompilado, sin publicar.
+- Aceptación completa: 189 casos, 181 éxitos y 8 fallos esperados, sin fallos
+  inesperados. Al revisar logs se detectó que la prueba de botones no vigilaba
+  errores durante acciones y el fixture SQLite omitía `sqlite_save_profile`.
+  Se completó el contrato de ese fixture y se añadieron listeners/asserts de
+  pageerror y console.error al recorrido de botones.
+- Verificación final tras ese ajuste: 27 recorridos de botones correctos y,
+  después, las otras 162 comprobaciones correctas según su estado esperado.
+  Los informes JSON contienen 189 IDs únicos sin solapamiento: 181 éxitos,
+  8 fallos esperados de producto, 0 fallos inesperados y 0 flaky.
+  Comandos: `KUBO_CHROME_CHANNEL=chrome npx playwright test tests/acceptance/
+  --fully-parallel --workers=4`; la verificación final se dividió con
+  `--grep 'ningún botón habilitado'` y `--grep-invert 'ningún botón habilitado'`.
+- Ayuda de columna generada inspeccionada por teclado en Chrome a 720 y 1280 px;
+  detector mecánico de Impeccable sobre los ocho componentes editados: sin hallazgos.
+- `node scripts/test-postgres.mjs`: 2 integraciones reales correctas, incluida
+  `postgres_workspace_roundtrip_explorer`. El bloqueo descrito en el reporte ya
+  estaba corregido en esta rama con finalización interna bajo compuertas propias.
+- `node scripts/test-mysql.mjs`: integración correcta MariaDB 10.4.28 usando un
+  datadir y base nuevos del script. No prueba Oracle MySQL.
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml sqlite::`: 14 pruebas
+  correctas con archivos temporales reales; no equivale a recorrer todos los
+  diálogos nativos del motor.
+
+MongoDB real 8.0.38 ya tiene evidencia previa en esta conversación y las secciones
+siguientes; no se repitió en esta tanda. La auditoría visual usa IPC simulado y
+no certifica los adaptadores nativos. Los ocho fallos esperados siguen declarando
+brechas de producto, no requisitos completos. No se ejecutaron Linux/Secret Service,
+ni se instaló software, se modificaron hosts o se accedió a bases personales.
+Documentación de casos y comandos: [PRUEBAS_ACEPTACION.md](PRUEBAS_ACEPTACION.md).
+
+# Auditoría E4: supervisor de Apache — 2026-12-01
+
+Implementación en `domains/supervisor.rs`, integración de arranque/cierre en
+`domains/mod.rs` y entrada interna previa a Tauri en `lib.rs`. Usa el mismo
+binario, proveedor cerrado y tubería privada; sin shell, dependencia adicional,
+PID recuperado ni control de servicios ajenos. [ADR 0009](adr/0009-domain-process-supervisor.md).
+
+Verificación macOS ARM64 con Apache 2.4.56/PHP 8.2.4 de XAMPP existente:
+
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml`: 70 correctas,
+  17 ignoradas por defecto; doc-tests correctos.
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml domains:: -- --include-ignored`:
+  17 entradas correctas: nueve pruebas de núcleo, seis integraciones Apache
+  reales y dos entradas auxiliares de procesos que no actúan fuera del harness.
+  El padre de prueba se mata con SIGKILL, sin callbacks de cierre, mientras un
+  trabajador PHP ejecuta una petición lenta. Apache libera su puerto y el
+  trabajador no responde; un listener ajeno y el proyecto quedan intactos.
+  También comprueba el cierre explícito del pipe y los casos anteriores de
+  lifecycle, rutas, archivos sensibles, `.htaccess`, HTML y MIME.
+- `npm run desktop:build -- --debug --ci`: compilación macOS debug correcta,
+  incluido TypeScript/Vite; sin bundle ni publicación.
+- `node scripts/test-domain-supervisor.mjs`: HTTP real desde el modo interno del
+  ejecutable compilado; EOF detiene Apache y preserva el listener ajeno. Esta
+  prueba complementa el harness Rust, sin afirmar un recorrido visual Tauri.
+- Clippy `--all-targets -- -D warnings`, formato Rust y ESLint del nuevo script:
+  correctos. `git diff --check` correcto.
+
+Se amplió `.github/workflows/ci.yml` para las regresiones de dominios y el smoke
+compilado en Linux; esa corrida no se ejecutó desde este entorno. Tampoco se
+prueban aquí AppImage/DEB, la terminación independiente del propio supervisor ni
+la recuperación de Apache huérfanos creados por versiones anteriores. La app no
+adopta esos procesos. La parada del supervisor termina deliberadamente su propio
+grupo con SIGKILL tras solicitar TERM al Apache; ese estado es parte del protocolo.
+El resto de errores PostgreSQL y de producto de la auditoría continúa pendiente.
+
+# Auditoría: primera tanda de correcciones — 2026-12-01
+
+Alcance: C1 (ruta del test de llavero), E5/E6 (acceso a respaldos y `.htaccess`),
+E12/E13 (MIME y HTML). Cambios de núcleo en `domains/mod.rs`, regresiones en
+`domains/tests.rs` y ajuste del test `postgres_secure_reconnect` en
+`databases/tests.rs`. Sin dependencias nuevas ni configuración de sistema.
+Plan y pendientes: [correcciones de auditoría](superpowers/plans/2026-12-01-audit-corrections.md).
+
+Evidencia de reproducción previa a los cambios:
+
+- El nuevo test de HTML falló por exigir `index.php`.
+- El nuevo smoke HTTP real leyó `backup.sql` con respuesta 200 y contenido
+  de fixture. Tras añadir reglas devuelve 403, sin el contenido privado.
+- La prueba de directivas `.htaccess` detectó un 500 con el log exacto
+  `Option MultiViews not allowed here`; se autorizó la opción explícitamente.
+
+Verificación local macOS:
+
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml`: 70 correctas,
+  13 ignoradas por defecto y doc-tests correctos. Una corrida concurrente con
+  la compilación Tauri falló en rustdoc por dependencias no encontradas; al
+  repetir todos los comandos secuencialmente, pasó sin cambios adicionales.
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml domains:: -- --include-ignored`:
+  13 correctas, incluidas cuatro integraciones Apache/PHP reales. Regresiones
+  de backup SQL comprimido y claves con 403, incluso tras `.htaccess`, entrada
+  HTML y Content-Type GIF/MJS/TTF, directivas habituales y subcarpeta denegada.
+  Usó Apache 2.4.56/PHP 8.2.4 de XAMPP existente con carpetas y puertos propios.
+- `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`,
+  `cargo fmt --manifest-path src-tauri/Cargo.toml --check` y `git diff --check`:
+  correctos. No se modificó frontend; el build nativo volvió a validar TypeScript.
+- `node scripts/test-postgres.mjs --secure-store`: reconexión segura correcta
+  en PostgreSQL 18.6 desechable y Keychain. Guardar, cargar y eliminar ahora se
+  ejecutan en `spawn_blocking`, como los wrappers IPC existentes. La corrección
+  de C1 requiere repetición con Linux Secret Service; no se confirma CI remoto.
+- `npm run desktop:build -- --debug --ci`: aplicación macOS debug compilada,
+  incluido `npm run build` (TypeScript/Vite). No se publicó instalador.
+
+La terminación forzada y supervivencia de Apache (E4) sigue pendiente; no se
+adoptan PIDs persistidos ni se señalan procesos ajenos para ocultar el problema.
+Los archivos sensibles de nombre arbitrario y proyectos PHP no confiables no
+quedan protegidos por una lista de extensiones. HTML sigue requiriendo el
+proveedor Apache/mod_php existente y su sonda independiente.
+
+# Administrador local de cuatro motores — 2026-12-01
+
+Integración de estructura y restricciones PostgreSQL, respaldos, SQLite,
+MySQL/MariaDB y MongoDB, administración PostgreSQL, favoritos e historial
+opcional de metadatos. El selector conserva sesiones y borradores por motor.
+El cierre de ventana coordina los motores y espera cancelación/limpieza.
+Alcance: [plan de entrega](superpowers/plans/2026-11-30-database-completion.md)
+y [matriz de capacidades](PHPMYADMIN_PARITY.md).
+
+Resultados actuales en macOS ARM64:
+
+- `npm test`: 117 pruebas correctas en 16 archivos; clientes inyectados para UI.
+- `npm run lint` y `npm run build`: correctos.
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml`: 69 correctas,
+  11 ignoradas por defecto; las integraciones seleccionadas abajo se ejecutaron
+  explícitamente. Incluye 14 pruebas SQLite con archivos temporales reales.
+- `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`
+  y `cargo fmt --manifest-path src-tauri/Cargo.toml --check`: correctos.
+- `git diff --check`: correcto.
+- `KUBO_CHROME_CHANNEL=chrome npm run test:e2e`: 18 pruebas correctas;
+  navegación, confirmaciones, estructura, respaldos, administración y cambio de
+  motor conservando borradores. Capturas de los cuatro motores a 720 y 1280 px
+  en `test-results/engine-*.png`; MongoDB 720 px inspeccionada. Estas pruebas
+  usan el bridge de fixtures del renderer, no sesiones reales de la ventana Tauri.
+- `node scripts/test-postgres.mjs --structure`: dos integraciones reales correctas
+  en PostgreSQL 18.6 privado: restricciones compuestas, dependencias, permisos,
+  rollback, herencia y carrera de sustitución de tabla tras esperar bloqueo.
+  Incluye cierre con una consulta SQL activa.
+- `node scripts/test-postgres.mjs`: dos integraciones reales correctas de datos,
+  SQL, CSV, navegación, renombrado y borrado de bases. La primera corrida detectó
+  una espera sobre los propios bloqueos al cerrar sesiones para renombrar;
+  se separó la retirada interna de la sesión y se repitió el flujo completo verde.
+- `node scripts/test-postgres.mjs --backups`: una integración real correcta;
+  round-trip de datos, IDENTITY, índices, FK y ACL, nombres especiales, destinos
+  existentes, archivos inválidos, limpieza, cancelación y carreras de publicación.
+- `node scripts/test-mysql.mjs`: integración real correcta en MariaDB 10.4.28
+  usando binarios XAMPP existentes y un datadir/puerto privados. Incluye CRUD,
+  SQL, precisión de tipos, CSV, respaldo v2 con objetos programables,
+  restauración, conflictos y cancelación de transferencias.
+- `KUBO_MONGO_BIN=<mongod verificado> node scripts/test-mongo.mjs`: integración
+  real correcta en MongoDB Community 8.0.38 autenticado y desechable. Incluye
+  tipos BSON, concurrencia, validadores, índices, JSONL, respaldo/restauración,
+  cancelación y preservación de destinos creados por otra sesión. El binario
+  portable de QA se obtuvo de fastdl.mongodb.org, cotejando el manifiesto oficial
+  SHA256 `5c372533187a7789b6b2f4d7856f0651557dfbed572dbe5f4c23f43578fc74df`
+  antes de ejecutar. No se instaló un servicio del sistema.
+- `npm run desktop:build -- --debug --ci`: compilación nativa macOS correcta,
+  ejecutable en `src-tauri/target/debug/kubo`; sin bundle ni publicación.
+- Revisión de integración: 82 comandos de los clientes contrastados con handlers,
+  manifiesto y permisos de la ventana principal, sin faltantes.
+
+La revisión independiente inicial de restricciones identificó cinco problemas
+(bloqueo/identidad, herencia, nombres ambiguos, lecturas repetidas y estado de
+formulario); se corrigieron con regresiones. La revisión independiente final
+completa no pudo ejecutarse por límite de uso de los subagentes. Se realizó
+revisión y validación integrada por el coordinador; no equivale a esa auditoría.
+
+Límites: sin pruebas en Linux, Oracle MySQL ni interacción manual completa de
+selectores/WebView Tauri. Los perfiles de los motores nuevos no tienen prueba
+integrada del almacén seguro del sistema. MongoDB standalone requiere pausar
+escrituras externas para consistencia global; la publicación de una base puede
+ser parcial. MySQL confirma DDL implícitamente y una restauración fallida puede
+dejar parte de su base nueva; los archivos son de confianza, sin promesa de
+sandbox SQL. No hay paridad visual universal entre motores, conexiones remotas
+ni formatos de oficina nuevos. No se accedió a bases personales ni se publicó
+un instalador. Las validaciones históricas siguientes corresponden a incrementos
+anteriores y conservan sus propios conteos y límites.
+
+# Tipos y valores predeterminados de columnas — 2026-11-30
+
+Continuación del editor de estructura. Formulario React por columna, selección
+explícita del tipo, límites de modificadores y default cerrado literal/NULL/fecha,
+quitar default, confirmación exacta y transacción existente. Se revalida bajo
+bloqueo que la columna exista y no sea IDENTITY/generada. Sin dependencias nuevas.
+Plan: [tipos y defaults](superpowers/plans/2026-11-30-column-type-defaults.md).
+
+Verificación local en macOS:
+- RED inicial: siete regresiones frontend por ausencia del formulario y contrato
+  Rust rechazando `setColumnType`. GREEN después de implementar las acciones.
+- `npm test`: 80 pruebas correctas en ocho archivos. Incluye cancelar, errores sin
+  éxito optimista, vacío/NULL/fecha/quitar default, validación UTF-8, permisos UI,
+  protección de columnas generadas e invalidación del formulario al cambiar tabla.
+- `npm run lint`, `npm run build` y `git diff --check`: correctos.
+- `npm run desktop:build -- --debug --ci`: ejecutable macOS debug compilado
+  en `src-tauri/target/debug/kubo`; sin bundle ni publicación.
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml`: 39 correctas y siete
+  integraciones/nativas ignoradas por defecto.
+- `node scripts/test-postgres.mjs --structure`: una integración real correcta en
+  PostgreSQL desechable, loopback y puerto distinto de 5432. Comprueba widening,
+  rechazo de narrowing/conversión sin cast de asignación, vista dependiente,
+  rollback y preservación de filas/catálogo; defaults literales con comillas,
+  barras y Unicode con standard_conforming_strings on/off, vacío frente a texto
+  NULL y NULL real, DROP DEFAULT, fecha/hora actual y rechazo de tipo incompatible.
+  Comprueba además permisos reales y guardas Rust de IDENTITY/generadas para las
+  tres acciones. No se accedió a bases personales.
+- `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`
+  y `cargo fmt --manifest-path src-tauri/Cargo.toml --check`: correctos.
+- `KUBO_CHROME_CHANNEL=chrome npm run test:e2e`: 14 smoke correctos. Flujo nuevo de
+  tipo/default con confirmación, cancelar, nombre exacto y refresco, a 720 px sin
+  desbordamiento de página. Captura inspeccionada en
+  `test-results/column-type-defaults-720.png` (renderer con fixture, sin BD real).
+
+Durante QA se corrigieron dos selectores de pruebas: una consulta global de texto
+hallaba la expresión tanto en tabla como formulario; se acotó al formulario. El
+selector Playwright de etiqueta exacta del select se cambió al rol combobox con
+su nombre accesible, confirmado en el snapshot. Ambas suites se repitieron verdes.
+
+Límites: no se probó esta revisión en Linux ni el flujo completo en ventana Tauri;
+no se publicaron instaladores. Cambios de tipo pueden bloquear/reescribir tablas
+y redondear datos según PostgreSQL; la UI lo advierte. Sin expresiones USING,
+CASCADE ni retirada automática de defaults/restricciones. Los defaults de catálogo
+no se ejecutan como entrada del formulario. IDENTITY/generadas y expresiones
+avanzadas se administran desde SQL. Tipo y default son cambios independientes.
+Referencia semántica: [ALTER TABLE PostgreSQL 18](https://www.postgresql.org/docs/18/sql-altertable.html).
+
+# Nulabilidad de columnas existentes — 2026-11-30
+
+Se añade `setNullable` al contrato de estructura existente y botones Exigir valor /
+Permitir NULL con confirmación exacta por columna. No hay dependencias nuevas,
+instalaciones ni cambios de arquitectura. Archivos de implementación:
+`src/features/databases/StructureEditor.tsx` y `src-tauri/src/databases/structure.rs`.
+Plan: [edición de nulabilidad](superpowers/plans/2026-11-30-column-nullability.md).
+
+Resultados locales en macOS:
+- RED inicial: tres pruebas UI fallaron por falta del control y la prueba Rust
+  falló por acción `setNullable` desconocida. GREEN tras la implementación.
+- `npm test`: 71 pruebas correctas en ocho archivos.
+- `npm run lint` y `npm run build`: correctos.
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml`: 38 correctas,
+  siete integraciones/nativas ignoradas por defecto.
+- `node scripts/test-postgres.mjs --structure`: una integración real correcta,
+  en clúster temporal y puerto distinto de 5432; SET/DROP NOT NULL, rechazo de
+  NULL existentes y preservación de datos/catálogo, rechazo PK/IDENTITY, nombres
+  con comillas, rollback y rol sin permisos. No se tocaron bases personales.
+- `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`,
+  `cargo fmt --manifest-path src-tauri/Cargo.toml --check` y `git diff --check`: correctos.
+- `KUBO_CHROME_CHANNEL=chrome npm run test:e2e`: 13 smoke correctos. El nuevo flujo
+  verifica cancelar, exigir nombre exacto y refrescar ambos sentidos. Es renderer
+  con fixture explícita; PostgreSQL se comprueba en la integración anterior.
+
+No se ejecutó smoke de esta revisión en Linux ni interacción completa en la app
+nativa. No se generaron ni publicaron instaladores. Cambiar tipos/defaults,
+relaciones visuales y backups/restauración permanecen pendientes. PostgreSQL puede
+bloquear o recorrer tablas y propagar DDL a tablas heredadas; se advierte antes de
+confirmar. No se rellenan ni eliminan NULL automáticamente.
+
 # Reconexión segura, estructura y dominios PHP — 2026-11-29
 
 Implementación integrada de credenciales Keychain/Secret Service con reconexión

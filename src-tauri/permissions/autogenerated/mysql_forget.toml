@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mysql-forget"
+description = "Enables the mysql_forget command without any pre-configured scope."
+commands.allow = ["mysql_forget"]
+
+[[permission]]
+identifier = "deny-mysql-forget"
+description = "Denies the mysql_forget command without any pre-configured scope."
+commands.deny = ["mysql_forget"]

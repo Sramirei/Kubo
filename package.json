@@ -1,6 +1,6 @@
 {
   "name": "kubo",
-  "version": "0.1.0-alpha.1",
+  "version": "0.2.0-alpha.1",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -20,7 +20,8 @@
     "test:native": "cargo test --manifest-path src-tauri/Cargo.toml",
     "tauri": "node scripts/tauri.mjs",
     "clean:build": "node scripts/clean-build.mjs",
-    "test:database": "node scripts/test-postgres.mjs"
+    "test:database": "node scripts/test-postgres.mjs",
+    "stack:build": "node scripts/build-stack.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "2.13.0",

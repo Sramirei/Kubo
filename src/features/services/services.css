@@ -1,0 +1,10 @@
+.owned-services { margin-bottom:24px; padding-bottom:16px; }
+.owned-services>p,.owned-list { margin:12px 20px; }
+.owned-services>p { color:var(--muted);font-size:13px;line-height:1.6; }
+.owned-card { display:flex;align-items:center;justify-content:space-between;gap:16px;border-top:1px solid var(--border);padding:16px 0; }
+.owned-card h3 { font-size:14px;margin:0 0 6px; }
+.owned-card p { font-size:12px;margin:5px 0;color:var(--muted); }
+.owned-actions { display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end; }
+.owned-error { color:var(--danger,#df7979)!important;white-space:pre-wrap;overflow-wrap:anywhere; }
+.owned-logs { max-height:50vh;max-width:100%;overflow:auto;white-space:pre-wrap;font-size:12px; }
+@media(max-width:800px){.owned-card{align-items:flex-start;flex-direction:column}.owned-actions{justify-content:flex-start}.owned-services .panel-heading{align-items:flex-start;flex-direction:column;gap:12px}}

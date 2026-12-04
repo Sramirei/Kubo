@@ -122,7 +122,7 @@ pub struct QueryInput {
 pub struct QueryResult {
     pub columns: Vec<String>,
     pub rows: Vec<Vec<Option<String>>>,
-    pub affected_rows: u64,
+    pub affected_rows: Option<u64>,
 }
 
 #[derive(Serialize)]

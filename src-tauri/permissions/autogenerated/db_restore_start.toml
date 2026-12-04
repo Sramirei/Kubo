@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-db-restore-start"
+description = "Enables the db_restore_start command without any pre-configured scope."
+commands.allow = ["db_restore_start"]
+
+[[permission]]
+identifier = "deny-db-restore-start"
+description = "Denies the db_restore_start command without any pre-configured scope."
+commands.deny = ["db_restore_start"]

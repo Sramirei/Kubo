@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sqlite-execute"
+description = "Enables the sqlite_execute command without any pre-configured scope."
+commands.allow = ["sqlite_execute"]
+
+[[permission]]
+identifier = "deny-sqlite-execute"
+description = "Denies the sqlite_execute command without any pre-configured scope."
+commands.deny = ["sqlite_execute"]

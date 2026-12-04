@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mysql-backup"
+description = "Enables the mysql_backup command without any pre-configured scope."
+commands.allow = ["mysql_backup"]
+
+[[permission]]
+identifier = "deny-mysql-backup"
+description = "Denies the mysql_backup command without any pre-configured scope."
+commands.deny = ["mysql_backup"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-db-backup-cancel"
+description = "Enables the db_backup_cancel command without any pre-configured scope."
+commands.allow = ["db_backup_cancel"]
+
+[[permission]]
+identifier = "deny-db-backup-cancel"
+description = "Denies the db_backup_cancel command without any pre-configured scope."
+commands.deny = ["db_backup_cancel"]

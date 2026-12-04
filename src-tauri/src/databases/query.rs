@@ -1,7 +1,49 @@
 use super::*;
 use futures_util::TryStreamExt;
 use std::time::Instant;
-use tokio_postgres::SimpleQueryMessage;
+use tokio_postgres::{error::ErrorPosition, SimpleQueryMessage};
+
+// SQL editor diagnostics only: never include DETAIL/HINT/internal queries, which
+// can contain row contents. Connection and visual-operation errors stay sanitized.
+fn sql_error(error: tokio_postgres::Error, session: &Session) -> String {
+    let Some(db) = error.as_db_error() else {
+        return db_error(error);
+    };
+    // Only structural diagnostics are safe to echo. PostgreSQL can include SQL
+    // literals in quoted excerpts; custom RAISE messages can contain arbitrary data.
+    let mut message = String::new();
+    if matches!(
+        db.code().code(),
+        "42601" | "42703" | "42P01" | "42883" | "22012" | "25P02" | "57014"
+    ) {
+        let mut quoted = false;
+        for character in db.message().chars() {
+            if character == '"' {
+                quoted = !quoted;
+                if quoted {
+                    message.push_str("[contenido omitido]");
+                }
+            } else if !quoted {
+                message.push(character);
+            }
+        }
+    }
+    if let Some(password) = session.config.get_password().filter(|p| !p.is_empty()) {
+        if let Ok(password) = std::str::from_utf8(password) {
+            message = message.replace(password, "[credencial omitida]");
+        }
+    }
+    let position = match db.position() {
+        Some(ErrorPosition::Original(position)) => format!(" Posición: {position}."),
+        _ => String::new(),
+    };
+    format!(
+        "{} {}{}",
+        db_error(error),
+        message.chars().take(1024).collect::<String>(),
+        position
+    )
+}
 
 pub(super) async fn execute(session: &Session, input: QueryInput) -> Result<QueryOutcome, String> {
     if input.sql.trim().is_empty()
@@ -30,9 +72,13 @@ pub(super) async fn execute(session: &Session, input: QueryInput) -> Result<Quer
             .sql
             .simple_query_raw(&input.sql)
             .await
-            .map_err(db_error)?;
+            .map_err(|error| sql_error(error, session))?;
         futures_util::pin_mut!(stream);
-        while let Some(message) = stream.try_next().await.map_err(db_error)? {
+        while let Some(message) = stream
+            .try_next()
+            .await
+            .map_err(|error| sql_error(error, session))?
+        {
             match message {
                 SimpleQueryMessage::RowDescription(columns) => {
                     if !current.columns.is_empty() {
@@ -57,7 +103,7 @@ pub(super) async fn execute(session: &Session, input: QueryInput) -> Result<Quer
                     current.rows.push(values);
                 }
                 SimpleQueryMessage::CommandComplete(affected) => {
-                    current.affected_rows = affected;
+                    current.affected_rows = Some(affected);
                     results.push(std::mem::take(&mut current));
                     if results.len() >= 100 {
                         limited = true;
@@ -113,10 +159,18 @@ pub(super) async fn execute(session: &Session, input: QueryInput) -> Result<Quer
     .await;
     let transaction_open =
         matches!(state,Ok(Ok(Some(ref row))) if row.get::<_,String>(0).contains("transaction"));
+    // CommandComplete reports execution, not durability. PostgreSQL may roll
+    // back an implicit multi-statement transaction after an error; explicit COMMITs
+    // may also have succeeded. Do not claim either zero writes or committed counts.
+    if error.is_some() || limited {
+        for result in &mut results {
+            result.affected_rows = None;
+        }
+    }
     let warning = if limited {
         Some("Se alcanzó el límite de resultados (500 filas, 1 MiB o 100 sentencias). La ejecución se interrumpió; las escrituras ya confirmadas no se deshacen. Acota la consulta para continuar.".into())
     } else if error.is_some() {
-        Some("Una sentencia anterior puede haber confirmado cambios. Un error no garantiza rollback del script completo.".into())
+        Some("Conteos no confirmados: el script falló y puede haber revertido escrituras. Los COMMIT explícitos anteriores pueden conservar cambios. Revisa los datos antes de repetirlo.".into())
     } else {
         None
     };

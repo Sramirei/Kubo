@@ -9,16 +9,21 @@ macOS y Linux son las primeras plataformas; Docker no es un requisito.
 
 Kubo busca combinar la facilidad de XAMPP con gestión de runtimes, proyectos,
 dominios locales y bases de datos. La alpha inicial es una vertical funcional
-de diagnóstico; el código fuente incorpora ahora la primera vertical del administrador PostgreSQL.
+de diagnóstico; el código fuente incorpora ahora el administrador local de bases de datos con cuatro motores.
 
 ## Qué funciona hoy
 
 - App Tauri 2/Rust + React/TypeScript con tema oscuro, teclado y búsqueda.
+- Asistente inicial y Catálogo: Apache/PHP incluido, MySQL descargable y PostgreSQL opcional, con instancias propias. Actualmente validado en macOS Apple Silicon 15+. [Instalación y límites](docs/INSTALLATION.md).
 - Detección de ejecutables Apache, PHP, MySQL, PostgreSQL, MongoDB, Node.js y Python.
 - Comprobación de puertos locales y detalle de la evidencia encontrada.
 - Carga, error, reintento y actualización; sin datos de demostración como fallback.
-- En código fuente: administrador PostgreSQL local con credenciales en el almacén seguro y conexión automática, bases/esquemas, CRUD visual,
-  estructura y SQL con resultados múltiples/cancelación. [Uso y límites](docs/DATABASES.md).
+- En código fuente: PostgreSQL, SQLite, MySQL/MariaDB y MongoDB con espacios propios,
+  datos reales, estructura, consultas y respaldos según las capacidades del motor.
+  MCP M1 en código fuente permite diagnóstico, estructura PostgreSQL seleccionada
+  y propuestas SQL revisables desde agentes externos; [uso y límites](docs/MCP.md).
+  PostgreSQL añade restricciones, roles y conexión automática segura; MongoDB usa
+  documentos BSON, no SQL. [Uso, pruebas y límites](docs/DATABASES.md).
 
 Un ejecutable detectado no demuestra que esté activo. Un puerto abierto no
 identifica al programa que lo utiliza. Kubo consulta versiones con argumentos fijos, salida acotada y timeout; verifica
@@ -38,7 +43,9 @@ además de las rutas estándar. Consulta el [alcance probado](docs/FUNCTIONAL_AU
 | 6 · Distribución estable | Compatibilidad, accesibilidad, firma, instaladores y actualizaciones |
 
 Las pantallas futuras explican su alcance. Todavía no hay instalación ni gestión general
-de servicios externos, proyectos persistentes, dominios .test aplicados automáticamente, adaptadores adicionales de BD o backups reales.
+de servicios externos, proyectos persistentes ni dominios .test aplicados automáticamente.
+Los cuatro adaptadores y sus respaldos están en código fuente; no están incluidos
+en los instaladores alpha anteriores. Las conexiones remotas siguen fuera del administrador local.
 Dominios PHP en código fuente reutiliza Apache/mod_php existente con virtual hosts propios y puertos locales; consulta [uso y límites](docs/DOMAINS.md).
 No uses la alpha como gestor de producción. [Roadmap](docs/ROADMAP.md) ·
 [Requisitos](docs/REQUIREMENTS.md) · [Evidencia actual](docs/VALIDATION.md).
@@ -95,7 +102,7 @@ la decisión de los mantenedores. [Gobernanza y equipo](GOVERNANCE.md) ·
 - [Objetivo y contexto](docs/PROJECT_CONTEXT.md), [plan](docs/IMPLEMENTATION_PLAN.md).
 - [Diseño](docs/DESIGN_SYSTEM.md), [revisión](docs/DESIGN_REVIEW.md), [marca](docs/BRANDING.md).
 - [Dependencias y licencias de terceros](docs/DEPENDENCIES.md).
-- [Administrador de bases de datos](docs/DATABASES.md).
+- [Administrador de bases de datos](docs/DATABASES.md), [agentes MCP](docs/MCP.md).
 - [Instalar](docs/INSTALLATION.md), [preparar releases](docs/RELEASING.md), [changelog](CHANGELOG.md).
 - [Configuración de GitHub](docs/REPOSITORY_SETUP.md), [resultados y límites](docs/VALIDATION.md).
 
@@ -107,3 +114,9 @@ procedencia. No se redistribuyen fuentes propietarias de Apple.
 
 [MIT](LICENSE) — Copyright (c) 2026 Sebastian Ramirez y contribuidores de Kubo.
 Las contribuciones son bienvenidas y se revisan según GOVERNANCE.md.
+
+### Instancias propias (B1)
+
+Inicio permite preparar/iniciar/detener/reiniciar PostgreSQL y Apache/PHP propios,
+individualmente o en grupo, con logs y datos separados. Requiere binarios compatibles
+ya instalados: todavía no instala el stack. [Uso y límites](docs/SERVICES.md).

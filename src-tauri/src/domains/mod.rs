@@ -1,4 +1,8 @@
 //! Local Apache/PHP virtual hosts. No system configuration or external process ownership.
+mod supervisor;
+pub(crate) fn run_supervisor_mode() -> Option<i32> {
+    (std::env::args().nth(1).as_deref() == Some(supervisor::MODE)).then(supervisor::run)
+}
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::fs;
@@ -59,12 +63,13 @@ pub struct ResolutionPlan {
 }
 #[derive(Clone)]
 struct Provider {
-    id: &'static str,
-    label: &'static str,
+    id: String,
+    label: String,
     apache: PathBuf,
     modules: PathBuf,
     php: PathBuf,
     ini: Option<PathBuf>,
+    fpm: Option<PathBuf>,
 }
 fn candidates() -> Vec<Provider> {
     let mut result = Vec::new();
@@ -83,12 +88,13 @@ fn candidates() -> Vec<Provider> {
         ),
     ] {
         result.push(Provider {
-            id,
-            label,
+            id: id.into(),
+            label: label.into(),
             apache: Path::new(root).join(executable),
             modules: Path::new(root).join("modules"),
             php: Path::new(root).join("modules/libphp.so"),
             ini: Some(Path::new(root).join("etc")),
+            fpm: None,
         });
     }
     // System/Homebrew installs only qualify when an actual compatible mod_php exists.
@@ -139,39 +145,52 @@ fn candidates() -> Vec<Provider> {
             .find(|p| p.is_file())
             .unwrap_or_else(|| Path::new(phpdirs[0]).join("libphp.so"));
         result.push(Provider {
-            id,
-            label,
+            id: id.into(),
+            label: label.into(),
             apache: binary.into(),
             modules: modules.into(),
             php,
             ini: None,
+            fpm: None,
         });
     }
     result
 }
-fn provider(id: &str) -> Result<Provider, String> {
-    candidates()
+fn candidates_with_components(components: Option<&Path>) -> Vec<Provider> {
+    let mut result = candidates();
+    if let Some(root) = components {
+        for (p, path) in crate::installer::store::installed_packages(root)
+            .into_iter()
+            .filter(|(p, _)| p.role == crate::installer::Role::Web)
+        {
+            let fpm = path.join("php/sbin/php-fpm");
+            result.push(Provider {
+                id: format!("kubo-{}", p.id),
+                label: format!("{} · instalado por Kubo", p.version),
+                apache: path.join("apache/bin/httpd"),
+                modules: path.join("apache/modules"),
+                php: fpm.clone(),
+                ini: None,
+                fpm: Some(fpm),
+            });
+        }
+    }
+    result
+}
+fn provider_with_components(id: &str, components: Option<&Path>) -> Result<Provider, String> {
+    candidates_with_components(components)
         .into_iter()
         .find(|p| p.id == id)
-        .ok_or_else(|| "Proveedor Apache/PHP no reconocido.".into())
+        .ok_or_else(|| "Proveedor Apache/PHP no reconocido o componente no disponible.".into())
 }
 pub fn providers() -> Vec<DomainProvider> {
-    candidates()
-        .into_iter()
-        .filter(|p| p.apache.is_file())
-        .map(|p| {
-            let reason = (!p.php.is_file()).then(|| {
-                "Falta mod_php compatible. Kubo no instala ni modifica Apache del sistema.".into()
-            });
-            DomainProvider {
-                id: p.id.into(),
-                label: p.label.into(),
-                apache_path: p.apache.to_string_lossy().into(),
-                available: reason.is_none(),
-                reason,
-            }
-        })
-        .collect()
+    providers_with_components(None)
+}
+pub(crate) fn providers_with_components(components: Option<&Path>) -> Vec<DomainProvider> {
+    candidates_with_components(components).into_iter().filter(|p|p.apache.is_file()).map(|p|{
+        let reason=(!p.php.is_file()).then(||"Falta PHP compatible. Selecciona otro proveedor o instala el stack desde Catálogo.".into());
+        DomainProvider{id:p.id,label:p.label,apache_path:p.apache.to_string_lossy().into(),available:reason.is_none(),reason}
+    }).collect()
 }
 
 pub fn validate_domain(value: &str) -> Result<String, String> {
@@ -218,22 +237,32 @@ fn document_root(path: &str) -> Result<(String, String), String> {
     if !project.is_dir() || project.parent().is_none() {
         return Err("Selecciona una carpeta de proyecto; no la raíz del sistema.".into());
     }
-    let root = if project.join("public/index.php").is_file() {
+    let has_entrypoint = |folder: &Path| {
+        ["index.php", "index.html", "index.htm"]
+            .iter()
+            .any(|name| folder.join(name).is_file())
+    };
+    if (project.join("artisan").exists() || project.join("symfony.lock").exists())
+        && !project.join("public/index.php").is_file()
+    {
+        return Err(
+            "El framework necesita public/index.php. Prepara el proyecto antes de publicarlo."
+                .into(),
+        );
+    }
+    let root = if has_entrypoint(&project.join("public")) {
         fs::canonicalize(project.join("public")).map_err(|e| e.to_string())?
     } else {
-        if project.join("artisan").exists() || project.join("symfony.lock").exists() {
-            return Err(
-                "El framework necesita public/index.php. Prepara el proyecto antes de publicarlo."
-                    .into(),
-            );
-        }
         project.clone()
     };
     if !root.starts_with(&project) {
         return Err("La carpeta pública apunta fuera del proyecto.".into());
     }
-    if !root.join("index.php").is_file() {
-        return Err("No se encontró index.php en el proyecto ni en public/.".into());
+    if !has_entrypoint(&root) {
+        return Err(
+            "No se encontró index.php, index.html ni index.htm en el proyecto ni en public/."
+                .into(),
+        );
     }
     Ok((safe_path(&project)?, safe_path(&root)?))
 }
@@ -276,23 +305,19 @@ struct Running {
 }
 impl Running {
     fn stop(&mut self) {
-        // Never signal persisted PIDs or a reaped child's reused group.
+        // EOF asks the supervisor to stop its own Apache group, including on app death.
+        drop(self.child.stdin.take());
+        let until = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < until && matches!(self.child.try_wait(), Ok(None)) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        // Only signal the group while its directly owned leader remains unreaped.
         if matches!(self.child.try_wait(), Ok(None)) {
             #[cfg(unix)]
             unsafe {
-                libc::kill(-(self.child.id() as i32), libc::SIGTERM);
+                libc::kill(-(self.child.id() as i32), libc::SIGKILL);
             }
-            let until = Instant::now() + Duration::from_secs(2);
-            while Instant::now() < until && matches!(self.child.try_wait(), Ok(None)) {
-                std::thread::sleep(Duration::from_millis(20));
-            }
-            if matches!(self.child.try_wait(), Ok(None)) {
-                #[cfg(unix)]
-                unsafe {
-                    libc::kill(-(self.child.id() as i32), libc::SIGKILL);
-                }
-                let _ = self.child.kill();
-            }
+            let _ = self.child.kill();
         }
         let _ = self.child.wait();
     }
@@ -327,6 +352,8 @@ fn drain(reader: impl Read + Send + 'static, ring: Arc<Mutex<VecDeque<u8>>>) {
 }
 #[derive(Default)]
 struct Inner {
+    agent_epochs: HashMap<String, u64>,
+    next_epoch: u64,
     configs: Vec<DomainConfig>,
     running: HashMap<String, Running>,
     errors: HashMap<String, String>,
@@ -334,11 +361,19 @@ struct Inner {
 }
 pub struct DomainManager {
     root: PathBuf,
+    components: Option<PathBuf>,
     inner: Mutex<Inner>,
 }
 impl DomainManager {
     /// Caller supplies an exclusive directory within app.path().app_data_dir().
+    #[cfg(test)]
     pub fn new(root: PathBuf) -> Result<Self, String> {
+        Self::new_with_components(root, None)
+    }
+    pub(crate) fn with_components(root: PathBuf, components: PathBuf) -> Result<Self, String> {
+        Self::new_with_components(root, Some(components))
+    }
+    fn new_with_components(root: PathBuf, components: Option<PathBuf>) -> Result<Self, String> {
         private_dir(&root)?;
         let path = root.join("domains.json");
         reject_symlink(&path)?;
@@ -357,7 +392,7 @@ impl DomainManager {
             if validate_domain(&c.domain)? != c.domain || c.port < 1024 {
                 return Err("Registro de dominios inválido.".into());
             }
-            provider(&c.provider_id)?;
+            provider_with_components(&c.provider_id, components.as_deref())?;
             safe_path(Path::new(&c.project_path))?;
             safe_path(Path::new(&c.document_root))?;
             if configs[..i]
@@ -369,11 +404,21 @@ impl DomainManager {
         }
         Ok(Self {
             root,
+            components,
             inner: Mutex::new(Inner {
+                agent_epochs: configs
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| (c.domain.clone(), i as u64 + 1))
+                    .collect(),
+                next_epoch: configs.len() as u64 + 1,
                 configs,
                 ..Inner::default()
             }),
         })
+    }
+    pub fn provider_list(&self) -> Vec<DomainProvider> {
+        providers_with_components(self.components.as_deref())
     }
     fn persist(&self, configs: &[DomainConfig]) -> Result<(), String> {
         atomic_write(
@@ -386,7 +431,7 @@ impl DomainManager {
         if input.port < 1024 {
             return Err("Usa un puerto entre 1024 y 65535; Kubo no solicita privilegios.".into());
         }
-        let p = provider(&input.provider_id)?;
+        let p = provider_with_components(&input.provider_id, self.components.as_deref())?;
         if !p.apache.is_file() || !p.php.is_file() {
             return Err("No hay Apache/mod_php disponible para ese proveedor.".into());
         }
@@ -413,6 +458,9 @@ impl DomainManager {
         next.push(c.clone());
         self.persist(&next)?;
         inner.configs = next;
+        let epoch = inner.next_epoch;
+        inner.next_epoch += 1;
+        inner.agent_epochs.insert(c.domain.clone(), epoch);
         Ok(status(&c, "stopped", None))
     }
     pub fn list(&self) -> Result<Vec<DomainStatus>, String> {
@@ -445,6 +493,31 @@ impl DomainManager {
             result.push(status(&c, state, error));
         }
         Ok(result)
+    }
+    pub fn agent_status(&self, domain: &str) -> Result<(u64, serde_json::Value), String> {
+        // Refresh owned-child state through the existing lifecycle, never inspect logs.
+        self.list()?;
+        let inner = self.inner.lock().map_err(io_error)?;
+        let c = inner
+            .configs
+            .iter()
+            .find(|c| c.domain == domain)
+            .ok_or("El dominio ya no existe.")?;
+        let epoch = *inner
+            .agent_epochs
+            .get(domain)
+            .ok_or("El dominio ya no está disponible.")?;
+        let state = if inner.running.contains_key(domain) {
+            "php_ready"
+        } else if inner.errors.contains_key(domain) {
+            "error"
+        } else {
+            "stopped"
+        };
+        Ok((
+            epoch,
+            serde_json::json!({"domain":c.domain,"port":c.port,"state":state}),
+        ))
     }
     pub fn start(&self, domain: &str) -> Result<DomainStatus, String> {
         let domain = validate_domain(domain)?;
@@ -488,7 +561,7 @@ impl DomainManager {
             TcpListener::bind(SocketAddrV4::new(Ipv4Addr::LOCALHOST, c.port)).map_err(|_| {
                 "Puerto ocupado. Elige otro puerto o detén su propietario desde su aplicación."
             })?;
-        let p = provider(&c.provider_id)?;
+        let p = provider_with_components(&c.provider_id, self.components.as_deref())?;
         let folder = self.root.join(&c.domain);
         private_dir(&folder)?;
         reject_symlink(&folder.join("httpd.pid"))?;
@@ -507,9 +580,19 @@ impl DomainManager {
             &health.join("index.php"),
             format!("<?php header('Content-Type: text/plain'); echo '{token}';").as_bytes(),
         )?;
+        if p.fpm.is_some() {
+            write_fpm_config(&folder)?;
+        }
         let conf = folder.join("httpd.conf");
-        let compiled = crate::probe::run(&p.apache, &["-l"], Duration::from_secs(3))
-            .map_err(str::to_string)?;
+        // XAMPP macOS runs translated binaries; loading mod_php can exceed five
+        // seconds on a cold start. Match the existing diagnostic's bounded budget.
+        let xampp_macos = cfg!(target_os = "macos") && p.id == "xampp-macos";
+        let compiled = crate::probe::run(
+            &p.apache,
+            &["-l"],
+            Duration::from_secs(if xampp_macos { 12 } else { 3 }),
+        )
+        .map_err(|e| format!("No se pudieron comprobar los módulos de Apache: {e}"))?;
         if compiled.code != Some(0) {
             return Err(format!("Apache no se puede ejecutar: {}", compiled.stderr));
         }
@@ -519,8 +602,12 @@ impl DomainManager {
         let previous = fs::read(&conf).ok();
         atomic_write(&conf, config.as_bytes())?;
         let conf_arg = safe_path(&conf)?;
-        let check = crate::probe::run(&p.apache, &["-t", "-f", &conf_arg], Duration::from_secs(5))
-            .map_err(str::to_string);
+        let check = crate::probe::run(
+            &p.apache,
+            &["-t", "-f", &conf_arg],
+            Duration::from_secs(if xampp_macos { 12 } else { 5 }),
+        )
+        .map_err(str::to_string);
         match check {
             Ok(output) if output.code == Some(0) => (),
             other => {
@@ -531,29 +618,13 @@ impl DomainManager {
                 }
                 return Err(match other {
                     Ok(o) => format!("Apache rechazó la configuración: {} {}", o.stderr, o.stdout),
-                    Err(e) => e,
+                    Err(e) => format!("No se pudo validar la configuración de Apache: {e}"),
                 });
             }
         }
-        let mut command = Command::new(&p.apache);
-        command
-            .args(["-f", &conf_arg, "-DFOREGROUND"])
-            .env_clear()
-            .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
-            .env("LC_ALL", "C")
-            .current_dir(&folder)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            command.process_group(0);
-        }
         drop(_port);
-        let child = command
-            .spawn()
-            .map_err(|e| format!("No se pudo iniciar Apache: {e}"))?;
+        let child =
+            supervisor::spawn_with_components(&c.provider_id, &folder, self.components.as_deref())?;
         let mut running = Running {
             child,
             logs: Arc::new(Mutex::new(VecDeque::new())),
@@ -640,6 +711,16 @@ impl DomainManager {
         inner.errors.remove(&domain);
         inner.logs.remove(&domain);
         Ok(())
+    }
+    /// Nonblocking liveness for the owned-service dashboard during startup/shutdown.
+    pub(crate) fn try_process_alive(&self, domain: &str) -> Option<bool> {
+        let mut inner = self.inner.try_lock().ok()?;
+        Some(
+            inner
+                .running
+                .get_mut(domain)
+                .is_some_and(|r| matches!(r.child.try_wait(), Ok(None))),
+        )
     }
     pub fn logs(&self, domain: &str) -> Result<String, String> {
         let domain = validate_domain(domain)?;
@@ -775,16 +856,75 @@ fn apache_config(
             safe_path(&file)?
         ));
     }
-    if !p.php.is_file() {
-        return Err("El proveedor no tiene mod_php.".into());
+    // Optional compatibility modules come only from the selected existing provider.
+    // Missing modules are not installed; Apache reports unsupported project directives.
+    for module in [
+        "authn_core",
+        "authz_user",
+        "authn_file",
+        "auth_basic",
+        "access_compat",
+        "setenvif",
+        "env",
+        "headers",
+        "expires",
+        "filter",
+        "deflate",
+        "negotiation",
+    ] {
+        if compiled
+            .lines()
+            .any(|line| line.trim() == format!("mod_{module}.c"))
+        {
+            continue;
+        }
+        let file = p.modules.join(format!("mod_{module}.so"));
+        if file.is_file() {
+            config.push_str(&format!(
+                "LoadModule {module}_module \"{}\"\n",
+                safe_path(&file)?
+            ));
+        }
     }
-    config.push_str(&format!(
-        "LoadModule php_module \"{}\"\n",
-        safe_path(&p.php)?
-    ));
-    if let Some(ini) = &p.ini {
-        config.push_str(&format!("PHPIniDir \"{}\"\n", safe_path(ini)?));
-    }
+    let (php_admin, php_handler) = if p.fpm.is_some() {
+        for module in ["proxy", "proxy_fcgi"] {
+            if !compiled
+                .lines()
+                .any(|line| line.trim() == format!("mod_{module}.c"))
+            {
+                let file = p.modules.join(format!("mod_{module}.so"));
+                if !file.is_file() {
+                    return Err("Falta módulo FastCGI del paquete Apache.".into());
+                }
+                config.push_str(&format!(
+                    "LoadModule {module}_module \"{}\"\n",
+                    safe_path(&file)?
+                ));
+            }
+        }
+        config.push_str("ProxyRequests Off\n");
+        let socket = fpm_socket(folder)?;
+        (
+            String::new(),
+            format!(
+                "SetHandler \"proxy:unix:{}|fcgi://localhost\"",
+                safe_path(&socket)?
+            ),
+        )
+    } else {
+        if !p.php.is_file() {
+            return Err("El proveedor no tiene mod_php.".into());
+        }
+        config.push_str(&format!(
+            "LoadModule php_module \"{}\"\n",
+            safe_path(&p.php)?
+        ));
+        if let Some(ini) = &p.ini {
+            config.push_str(&format!("PHPIniDir \"{}\"\n", safe_path(ini)?));
+        }
+        let temp = safe_path(&folder.join("php-temp"))?;
+        (format!("php_admin_flag log_errors On\n  php_admin_value error_log /dev/stderr\n  php_admin_value session.save_path \"{temp}\"\n  php_admin_value upload_tmp_dir \"{temp}\"\n  php_admin_value sys_temp_dir \"{temp}\""),"SetHandler application/x-httpd-php".into())
+    };
     config.push_str(&format!(
         r#"ErrorLog /dev/stderr
 LogLevel warn
@@ -799,16 +939,20 @@ MaxSpareServers 2
 MaxRequestWorkers 4
 TypesConfig /dev/null
 AddType text/html .html .htm
+AddType image/gif .gif
 AddType image/png .png
 AddType image/jpeg .jpg .jpeg
 AddType image/webp .webp
 AddType image/x-icon .ico
+AddType font/woff .woff
+AddType font/ttf .ttf
+AddType font/otf .otf
 AddType font/woff2 .woff2
 AddType text/css .css
-AddType application/javascript .js
+AddType application/javascript .js .mjs
 AddType application/json .json
 AddType image/svg+xml .svg
-DirectoryIndex index.php index.html
+DirectoryIndex index.php index.html index.htm
 <Directory />
   AllowOverride None
   Require all denied
@@ -816,20 +960,16 @@ DirectoryIndex index.php index.html
 <VirtualHost 127.0.0.1:{port}>
   ServerName {domain}
   DocumentRoot "{root}"
-  php_admin_flag log_errors On
-  php_admin_value error_log /dev/stderr
-  php_admin_value session.save_path "{temp}"
-  php_admin_value upload_tmp_dir "{temp}"
-  php_admin_value sys_temp_dir "{temp}"
+  {php_admin}
   <Directory "{root}">
     Options -Indexes +FollowSymLinks
-    AllowOverride FileInfo Limit Options
+    AllowOverride FileInfo Limit Options=All,MultiViews AuthConfig Indexes
     Require local
   </Directory>
   <FilesMatch "(?i)\.(php[0-9]*|phtml|phar)$">
-    SetHandler application/x-httpd-php
+    {php_handler}
   </FilesMatch>
-  <FilesMatch "(?i)^(\.|composer\.(json|lock)$|package(-lock)?\.json$)">
+  <FilesMatch "(?i)(^(\.|composer\.(json|lock)$|package(-lock)?\.json$)|(~|\.(sql(\.(gz|bz2|xz|zip))?|sqlite[0-9]*|db|bak|backup|old|orig|save|sw[op]|pem|key|p12|pfx))$)">
     Require all denied
   </FilesMatch>
   <DirectoryMatch "(?i)/(vendor|node_modules|\.git)(/|$)">
@@ -850,7 +990,8 @@ DirectoryIndex index.php index.html
         domain = c.domain,
         root = c.document_root,
         health = safe_path(health)?,
-        temp = safe_path(&folder.join("php-temp"))?,
+        php_admin=php_admin,
+        php_handler=php_handler,
         escaped = c.domain.replace('.', "\\.")
     ));
     Ok(config)
@@ -883,3 +1024,45 @@ fn health_check(c: &DomainConfig, token: &str) -> bool {
 
 #[cfg(test)]
 mod tests;
+
+fn fpm_socket(folder: &Path) -> Result<PathBuf, String> {
+    let id = String::from_utf8(fs::read(folder.join("fpm-socket-id")).map_err(io_error)?)
+        .map_err(io_error)?;
+    if id.len() != 32 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("Identificador PHP-FPM inválido.".into());
+    }
+    let base = Path::new("/tmp")
+        .canonicalize()
+        .map_err(io_error)?
+        .join(format!("kubo-fpm-{}", unsafe { libc::geteuid() }));
+    crate::services::storage::private_existing(&base)?;
+    let dir = base.join(id);
+    crate::services::storage::private_existing(&dir)?;
+    Ok(dir.join("php.sock"))
+}
+fn write_fpm_config(folder: &Path) -> Result<(), String> {
+    let mut random = [0; 16];
+    getrandom::fill(&mut random).map_err(io_error)?;
+    let id = random
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    let base = Path::new("/tmp")
+        .canonicalize()
+        .map_err(io_error)?
+        .join(format!("kubo-fpm-{}", unsafe { libc::geteuid() }));
+    crate::services::storage::directory(&base)?;
+    crate::services::storage::directory(&base.join(&id))?;
+    atomic_write(&folder.join("fpm-socket-id"), id.as_bytes())?;
+    let socket = safe_path(&fpm_socket(folder)?)?;
+    let temp = safe_path(&folder.join("php-temp"))?;
+    reject_symlink(&folder.join("php-fpm.pid"))?;
+    let pid = safe_path(&folder.join("php-fpm.pid"))?;
+    let ca_file = if cfg!(target_os = "linux") {
+        "/etc/ssl/certs/ca-certificates.crt"
+    } else {
+        "/etc/ssl/cert.pem"
+    };
+    let config=format!("[global]\ndaemonize = no\nerror_log = /dev/stderr\npid = \"{pid}\"\n[www]\nlisten = {socket}\nlisten.mode = 0600\npm = ondemand\npm.max_children = 4\npm.process_idle_timeout = 10s\nclear_env = yes\nsecurity.limit_extensions = .php .php8 .phtml .phar\nphp_admin_flag[log_errors] = on\nphp_admin_value[openssl.cafile] = {ca_file}\nphp_admin_value[error_log] = /dev/stderr\nphp_admin_value[session.save_path] = \"{temp}\"\nphp_admin_value[upload_tmp_dir] = \"{temp}\"\nphp_admin_value[sys_temp_dir] = \"{temp}\"\n");
+    atomic_write(&folder.join("php-fpm.conf"), config.as_bytes())
+}

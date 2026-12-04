@@ -1,0 +1,4 @@
+{
+  "mysql": {"version":"8.4.13","url":"https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13-linux-glibc2.28-x86_64-minimal.tar.xz","sha256":"5dfbb764f731df40ef9e4f5d69aed32bdac8ba1af20bd96b7d40a942d83d4ed2","size":79753532,"license":"GPL-2.0 with exceptions; included dependency notices","source":"https://dev.mysql.com/downloads/mysql/"},
+  "postgres": {"version":"18.7","url":"https://github.com/theseus-rs/postgresql-binaries/releases/download/18.7.0/postgresql-18.7.0-x86_64-unknown-linux-gnu.tar.gz","sha256":"53ca01952cb581145e4fb16b6b3b675da345a82879f350707b9f65863a0642f4","size":40530262,"license":"PostgreSQL and included dependency notices; distribution Apache-2.0/MIT","source":"https://github.com/theseus-rs/postgresql-binaries"}
+}

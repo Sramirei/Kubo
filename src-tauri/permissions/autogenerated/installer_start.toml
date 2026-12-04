@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-installer-start"
+description = "Enables the installer_start command without any pre-configured scope."
+commands.allow = ["installer_start"]
+
+[[permission]]
+identifier = "deny-installer-start"
+description = "Denies the installer_start command without any pre-configured scope."
+commands.deny = ["installer_start"]

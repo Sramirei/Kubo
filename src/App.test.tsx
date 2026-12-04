@@ -46,7 +46,7 @@ describe('environment dashboard', () => {
     expect(screen.getByText('Puerto 3306 abierto')).toBeInTheDocument();
     expect(screen.getByText('Estado del servicio desconocido')).toBeInTheDocument();
     expect(screen.queryByText(/1 activo/)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Iniciar todo/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Iniciar propios/ })).toBeDisabled();
     expect(screen.getByText('Versión sin verificar')).toBeInTheDocument();
   });
 
@@ -116,7 +116,7 @@ describe('environment dashboard', () => {
     await screen.findByRole('heading', { name: 'MySQL' });
     fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Catálogo' }));
     expect(screen.getByRole('heading', { name: 'Catálogo' })).toBeInTheDocument();
-    expect(screen.getByText('La instalación y actualización de herramientas todavía no están disponibles.')).toBeInTheDocument();
+    expect(screen.getByText('La instalación real requiere la aplicación de escritorio. Esta vista web no accede al sistema.')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     expect(screen.getByRole('searchbox')).toHaveFocus();
   });
@@ -126,7 +126,7 @@ describe('environment dashboard', () => {
     await screen.findByRole('heading', { name: 'MySQL' });
     const catalog = within(screen.getByRole('navigation')).getByRole('button', { name: 'Catálogo' });
     fireEvent.mouseEnter(catalog);
-    expect(screen.getByRole('tooltip')).toHaveTextContent('Herramientas para instalar y actualizar en tu equipo. Todavía no disponible.');
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Instala componentes verificados y prepara instancias propias con el asistente.');
     expect(catalog).toHaveAccessibleDescription(screen.getByRole('tooltip').textContent!);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();

@@ -674,10 +674,24 @@ async fn postgres_secure_reconnect() {
         .profile_from_session(&info.id, profile_id.clone())
         .await
         .unwrap();
-    credentials::remember(&credentials::NativeStore, &path, profile, &password).unwrap();
+    // Match the IPC path: Linux Secret Service owns a runtime internally and
+    // must not be called directly from an async Tokio worker.
+    let save_path = path.clone();
+    tokio::task::spawn_blocking(move || {
+        credentials::remember(&credentials::NativeStore, &save_path, profile, &password)
+    })
+    .await
+    .unwrap()
+    .unwrap();
     state.disconnect(&info.id).await.unwrap();
     let result = async {
-        let (profile, password) = credentials::load(&credentials::NativeStore, &path, &profile_id)?;
+        let load_path = path.clone();
+        let load_id = profile_id.clone();
+        let (profile, password) = tokio::task::spawn_blocking(move || {
+            credentials::load(&credentials::NativeStore, &load_path, &load_id)
+        })
+        .await
+        .unwrap()?;
         let restarted = DatabaseState::default();
         let next = restarted
             .reconnect_saved(profile.clone(), password.clone())
@@ -696,7 +710,13 @@ async fn postgres_secure_reconnect() {
         Ok::<_, String>(())
     }
     .await;
-    credentials::remove(&credentials::NativeStore, &path, &profile_id).unwrap();
+    let remove_path = path.clone();
+    tokio::task::spawn_blocking(move || {
+        credentials::remove(&credentials::NativeStore, &remove_path, &profile_id)
+    })
+    .await
+    .unwrap()
+    .unwrap();
     result.unwrap();
     assert!(!std::fs::read_to_string(path)
         .unwrap()

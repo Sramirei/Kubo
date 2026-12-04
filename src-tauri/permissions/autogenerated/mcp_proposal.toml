@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mcp-proposal"
+description = "Enables the mcp_proposal command without any pre-configured scope."
+commands.allow = ["mcp_proposal"]
+
+[[permission]]
+identifier = "deny-mcp-proposal"
+description = "Denies the mcp_proposal command without any pre-configured scope."
+commands.deny = ["mcp_proposal"]

@@ -1,0 +1,106 @@
+name: Linux installer candidate
+on:
+  push:
+    branches: ['fixed/linux-prerelease']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: linux-installer-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.1
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .kubo-build/stack/linux-x86_64
+            src-tauri/resources/stack/linux-x86_64
+          key: linux-stack-v1-${{ hashFiles('scripts/build-linux-stack.mjs','scripts/linux-package.mjs','scripts/*sources.json') }}
+      - name: Disposable runner build prerequisites
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential pkg-config libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev libxml2-dev libsqlite3-dev libexpat1-dev zlib1g-dev libaio1 libnuma1 libtinfo6 patchelf webkit2gtk-driver xvfb xdg-desktop-portal dbus-x11 gnome-keyring
+      - run: npm ci
+      - run: node --test scripts/tests/*.test.mjs
+      - name: Build and verify portable Linux stack
+        run: npm run stack:build
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
+      - run: npm run desktop:build -- --debug --ci
+      - name: Bundled stack native acceptance
+        env:
+          KUBO_TEST_INSTALLER: '1'
+        run: |
+          export KUBO_TEST_SERVICE_BINARY="$PWD/src-tauri/target/debug/kubo"
+          export KUBO_TEST_INSTALLER_BUNDLE="$PWD/src-tauri/resources/stack"
+          cargo test --locked --manifest-path src-tauri/Cargo.toml installer::tests::native_installed_stack_roundtrip --lib -- --ignored --nocapture
+      - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - run: cargo install tauri-driver --locked
+      - name: Actual WebKit first launch and installer
+        run: xvfb-run -a node scripts/native-smoke.mjs
+      - name: Build release DEB
+        run: npm run tauri -- build --bundles deb --ci
+      - name: Collect tested package
+        run: KUBO_RELEASE_FORMATS=deb node scripts/collect-installers.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-linux-x64
+          path: dist-release/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-native-evidence
+          path: test-results/native*linux.png
+  clean-install:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: installers-linux-x64
+          path: dist-release
+      - name: Verify and install candidate DEB
+        run: |
+          cd dist-release
+          sha256sum -c SHA256SUMS-linux-x64.txt
+          sudo apt-get update
+          sudo apt-get install -y ./*.deb webkit2gtk-driver xvfb
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.1
+      - run: cargo install tauri-driver --locked
+      - name: Test installed package first launch
+        env:
+          KUBO_SMOKE_BINARY: /usr/bin/kubo
+        run: xvfb-run -a node scripts/native-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installed-${{ matrix.os }}
+          path: test-results/native*linux.png

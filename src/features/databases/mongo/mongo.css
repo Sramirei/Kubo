@@ -1,0 +1,40 @@
+.mongo-workspace { margin-top: 0; }
+.mongo-connections-bar, .mongo-session-list, .mongo-section header, .mongo-transfer-status {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+.mongo-connections-bar { justify-content: space-between; margin-bottom: 8px; }
+.mongo-session-list button { display: inline-flex; align-items: center; gap: 6px; }
+.mongo-session-list button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); }
+.mongo-session-actions { justify-content: flex-end; padding-right: 0; }
+.mongo-profiles { margin-bottom: 8px; }
+.mongo-tree button { display: flex; gap: 6px; align-items: center; }
+.mongo-tree button span { min-width: 0; }
+.mongo-fields { margin: 0; border: 0; padding: 0; }
+.mongo-fields .mongo-check { display: flex; align-items: center; }
+.mongo-field-wide { grid-column: 1 / -1; }
+.mongo-pipeline, .mongo-find-fields label { display: grid; gap: 6px; font-size: 12px; }
+.mongo-query { padding: 12px; }
+.mongo-query-actions { padding: 10px 0 0; }
+.mongo-find-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mongo-workspace textarea, .db-dialog .mongo-pipeline textarea, .db-dialog .mongo-fields textarea {
+  width: 100%; resize: vertical; color: var(--text); background: #202226;
+  border: 1px solid var(--border); border-radius: 6px; padding: 8px;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.mongo-results { padding: 0; margin: 0; list-style: none; }
+.mongo-results li { border-top: 1px solid var(--border); }
+.mongo-workspace pre {
+  margin: 0; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere;
+  max-height: 260px; overflow: auto; color: var(--text); background: #ffffff03;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.mongo-section { padding: 12px; border-top: 1px solid var(--border); }
+.mongo-section header { justify-content: space-between; }
+.mongo-section article { border-top: 1px solid var(--border); margin-top: 8px; }
+.mongo-section article details { padding: 8px 0; }
+.mongo-transfers { margin: 12px; }
+.mongo-transfer-status { padding: 10px 12px; font-size: 12px; }
+.mongo-transfer-status .db-error { flex-basis: 100%; }
+@media (max-width: 760px) {
+  .mongo-find-fields { grid-template-columns: minmax(0, 1fr); }
+}

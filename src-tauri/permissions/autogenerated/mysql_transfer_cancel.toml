@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mysql-transfer-cancel"
+description = "Enables the mysql_transfer_cancel command without any pre-configured scope."
+commands.allow = ["mysql_transfer_cancel"]
+
+[[permission]]
+identifier = "deny-mysql-transfer-cancel"
+description = "Denies the mysql_transfer_cancel command without any pre-configured scope."
+commands.deny = ["mysql_transfer_cancel"]

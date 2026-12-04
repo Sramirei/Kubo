@@ -31,7 +31,7 @@ try {
   clearInterval(keepAlive);
  } else {
  const cargo=join(homedir(),'.cargo','bin','cargo');
- const child=spawn(cargo,['test','--locked','--manifest-path','src-tauri/Cargo.toml',process.argv.includes('--secure-store')?'postgres_secure_reconnect':process.argv.includes('--structure')?'structure_postgres_roundtrip':'postgres_workspace_roundtrip','--','--ignored','--nocapture'],{stdio:'inherit',env:{...process.env,KUBO_TEST_PG_PORT:String(port),KUBO_TEST_PG_USER:userInfo().username,KUBO_TEST_PG_ISOLATED:'1',...(process.argv.includes('--secure-store')?{KUBO_TEST_KEYCHAIN:'1'}:{})}});
+ const child=spawn(cargo,['test','--locked','--manifest-path','src-tauri/Cargo.toml',process.argv.includes('--mcp')?'postgres_mcp_roundtrip':process.argv.includes('--acceptance')?'postgres_acceptance':process.argv.includes('--secure-store')?'postgres_secure_reconnect':process.argv.includes('--structure')?'structure_postgres_roundtrip':process.argv.includes('--backups')?'postgres_backups_roundtrip':'postgres_workspace_roundtrip','--','--ignored','--nocapture',...((process.argv.includes('--acceptance')||process.argv.includes('--mcp'))?['--test-threads=1']:[])],{stdio:'inherit',env:{...process.env,KUBO_TEST_PG_PORT:String(port),KUBO_TEST_PG_USER:userInfo().username,KUBO_TEST_PG_ISOLATED:'1',KUBO_TEST_PG_CTL:join(bin,'pg_ctl'),KUBO_TEST_PG_DATA:join(directory,'data'),...(process.argv.includes('--secure-store')?{KUBO_TEST_KEYCHAIN:'1'}:{})}});
  const terminate=()=>child.kill('SIGTERM');
  process.once('SIGINT',terminate);process.once('SIGTERM',terminate);
  try { process.exitCode=await new Promise((resolve,reject)=>{child.once('exit',code=>resolve(code??1));child.once('error',reject);}); }

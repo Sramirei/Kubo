@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DatabaseWorkspace } from './DatabaseWorkspace';
 import type { DatabaseClient } from './types';
@@ -395,4 +395,12 @@ it('does not overwrite a newly saved profile with a late startup response',async
  expect(screen.getByRole('button',{name:/Prueba.*127/})).toBeInTheDocument();
  await act(async()=>resolve([]));
  expect(screen.getByRole('button',{name:/Prueba.*127/})).toBeInTheDocument();
+});
+it('keeps an unsaved record when an owned service connection is cancelled',async()=>{
+ const api=client();await connect(api);fireEvent.click(screen.getByRole('button',{name:'Editar registro 1'}));
+ fireEvent.change(await screen.findByLabelText('nombre'),{target:{value:'Edición pendiente'}});
+ act(()=>window.dispatchEvent(new CustomEvent('kubo:owned-service-connection',{detail:{id:'a'.repeat(32),name:'Propia',kind:'postgres',port:55439,user:'qa'}})));
+ expect(await screen.findByText('¿Descartar la edición pendiente de este registro?')).toBeInTheDocument();
+ const dialog=screen.getByRole('dialog',{name:'Confirmar operación'});fireEvent.click(within(dialog).getByRole('button',{name:'Cancelar'}));
+ expect(screen.queryByRole('dialog',{name:'Nueva conexión'})).not.toBeInTheDocument();expect(screen.getByLabelText('nombre')).toHaveValue('Edición pendiente');expect(api.connect).toHaveBeenCalledTimes(1);
 });

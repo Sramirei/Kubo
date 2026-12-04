@@ -11,7 +11,7 @@ export interface DataPage { columns: ColumnInfo[]; rows: DataRow[]; offset: numb
 export interface ReadInput { connectionId: string; table: TableRef; offset: number; sort: string | null; descending: boolean; filter: string }
 export interface MutationInput { connectionId: string; table: TableRef; action: 'insert' | 'update' | 'delete'; values: Record<string, string | null>; identity: RowIdentity | null }
 export interface QueryInput { connectionId: string; operationId: string; sql: string; timeoutSeconds: number }
-export interface QueryResult { columns: string[]; rows: (string | null)[][]; affectedRows: number }
+export interface QueryResult { columns: string[]; rows: (string | null)[][]; affectedRows: number | null }
 export interface QueryOutcome { results: QueryResult[]; error: string | null; warning: string | null; elapsedMs: number; transactionOpen: boolean; sessionClosed: boolean }
 export interface DatabaseClient {
   connect(input: ConnectionInput): Promise<ConnectionInfo>;

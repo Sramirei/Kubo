@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-db-backup-start"
+description = "Enables the db_backup_start command without any pre-configured scope."
+commands.allow = ["db_backup_start"]
+
+[[permission]]
+identifier = "deny-db-backup-start"
+description = "Denies the db_backup_start command without any pre-configured scope."
+commands.deny = ["db_backup_start"]
