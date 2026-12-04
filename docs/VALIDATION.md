@@ -1,3 +1,44 @@
+# Publicación verificada — 2026-12-04
+
+**[v0.2.0-alpha.1 publicada para testers](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.1)**,
+marcada como prerelease. Tag, BUILD.json y main al integrar la aplicación apuntan
+al commit `3ff35c8c9392e0ddc7ec6e9ba42e29e828123405`. Este registro posterior es
+solo documental y no mueve el tag ni sustituye los instaladores.
+
+- [CI general](https://github.com/Sramirei/Kubo/actions/runs/47391449751): correcta
+  en web, macOS ARM64/Intel y Linux x64; lint, build, Clippy y pruebas pertinentes.
+  135 pruebas UI pasan. Playwright informa 210 resultados esperados: 204 positivos
+  y 6 casos `test.fail` que documentan brechas, no funcionalidades aceptadas.
+- [Publicación](https://github.com/Sramirei/Kubo/actions/runs/47391586990): correcta.
+  Linux ejecutó 99 pruebas Rust, integración real SQL/HTTP y primera apertura
+  WebKit; el DEB optimizado se instaló y probó en runners nuevos Ubuntu22.04 y24.04.
+  macOS pasó aceptación nativa contra el ejecutable optimizado dentro de Kubo.app.
+  Las pruebas opt-in no ejecutadas por la suite general no se cuentan como aprobadas.
+- El primer intento de publicación no consiguió runner macOS; se reintentaron
+  únicamente los jobs fallidos. No se omitió ninguna validación para publicar.
+- Se descargaron los cuatro adjuntos finales del borrador: DEB, DMG,
+  SHA256SUMS.txt y BUILD.json. `shasum -a 256 -c SHA256SUMS.txt` pasó para ambos
+  instaladores; `hdiutil verify` confirmó el DMG válido. Tras publicar, la API
+  confirmó prerelease pública con cuatro adjuntos completos y se resolvió el tag
+  al mismo commit del BUILD.json.
+- PR #1 integrada; el propietario utilizó su excepción administrativa de revisión.
+  Hubo revisión técnica independiente por agente; no se declara aprobación humana adicional.
+
+SHA256 finales:
+
+```text
+783a5cf0b52d6b24e687f90c9cb5cd1eb8934cb8afc90313a38af90a046f8834  Kubo_0.2.0-alpha.1_amd64.deb
+7ac8238ede580831b04859f66cf4e9cc37a4a1039abcc61b6a3d93373b8e796d  Kubo_0.2.0-alpha.1_aarch64.dmg
+```
+
+La aceptación se hizo con datos desechables y no certifica hardware físico ni
+otras distribuciones. macOS sigue sin firma/notarización. MariaDB instalable,
+pausa general, actualización/desinstalación, proyectos y descubrimiento de
+herramientas de respaldo PostgreSQL privadas siguen pendientes. Es apta para
+invitar a probar una alpha, no para anunciar paridad completa o versión estable.
+Los archivos locales CLAUDE.md y .impeccable/ se conservaron fuera de los commits.
+Las secciones siguientes conservan la evolución y los límites históricos.
+
 # Prerelease Linux0.2.0-alpha.1 — 2026-12-04
 
 Instalador implementado para una **prerelease de pruebas públicas**, sujeto a los

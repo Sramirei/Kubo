@@ -24,7 +24,7 @@ con XAMPP/phpMyAdmin ni compatibilidad con todas las distribuciones Linux.
 ## Qué funciona hoy
 
 - App Tauri 2/Rust + React/TypeScript con tema oscuro, teclado y búsqueda.
-- Asistente inicial y Catálogo: Apache/PHP incluido, MySQL descargable y PostgreSQL opcional, con instancias propias. Actualmente validado en macOS Apple Silicon 15+. [Instalación y límites](docs/INSTALLATION.md).
+- Asistente inicial y Catálogo: Apache/PHP incluido, MySQL descargable y PostgreSQL opcional, con instancias propias. Validado en macOS Apple Silicon 15+ y Ubuntu 22.04/24.04 x86_64; Linux incluye los tres componentes. [Instalación y límites](docs/INSTALLATION.md).
 - Detección de ejecutables Apache, PHP, MySQL, PostgreSQL, MongoDB, Node.js y Python.
 - Comprobación de puertos locales y detalle de la evidencia encontrada.
 - Carga, error, reintento y actualización; sin datos de demostración como fallback.
