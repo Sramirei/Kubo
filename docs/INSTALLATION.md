@@ -1,3 +1,19 @@
+# Instaladores de prueba 0.2.0-alpha.1
+
+La prerelease se prepara con `.deb` para Ubuntu22.04/24.04 x86_64 y `.dmg` para
+macOS Apple Silicon15+. Consulta [TESTING](TESTING.md), las notas de versión y
+[VALIDATION](VALIDATION.md) para resultados reales. En Linux se incluyen los tres
+componentes (Apache/PHP, MySQL y PostgreSQL) y sus bibliotecas privadas: el primer
+inicio no necesita descargar servidores ni compilar. La instalación del `.deb`
+resuelve las dependencias de escritorio mediante el instalador de paquetes del SO.
+
+Linux x86_64 requiere glibc2.35+; no se ofrece ese paquete para Alpine/musl ni ARM.
+No se publica RPM/AppImage hasta aceptar esos formatos. macOS conserva descarga
+inicial de MySQL/PG y Apache/PHP incluido. La base MySQL elegida no es MariaDB.
+
+Los apartados siguientes conservan el funcionamiento y la evidencia local B2;
+el estado Linux de la prerelease se registra en la sección más nueva de VALIDATION.
+
 # Instalar Kubo y preparar el entorno
 
 El objetivo es que una persona con un computador nuevo instale Kubo y prepare

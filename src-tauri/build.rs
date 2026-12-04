@@ -19,7 +19,11 @@ fn main() {
                 assert_eq!(component["platform"], target_os);
                 assert_eq!(component["arch"], arch);
                 assert_eq!(component["bundled"], true);
-                catalog.push(component.clone());
+                let mut entry = component.clone();
+                let fields = entry.as_object_mut().expect("Invalid component metadata");
+                fields.remove("file");
+                fields.remove("recipe");
+                catalog.push(entry);
             }
         }
         catalog.push(serde_json::json!({"id":p["id"],"role":"web","version":p["version"],"platform":target_os,"arch":arch,"url":format!("{target_os}-{arch}/{}",p["file"].as_str().unwrap()),"size":p["size"],"sha256":p["sha256"],"stripPrefix":"","license":"Apache-2.0; PHP-3.01; BSD-3-Clause; OpenSSL Apache-2.0","source":"https://httpd.apache.org/ ; https://www.php.net/","maxExpanded":500000000,"bundled":true}));

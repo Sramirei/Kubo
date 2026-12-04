@@ -11,6 +11,16 @@ Kubo busca combinar la facilidad de XAMPP con gestión de runtimes, proyectos,
 dominios locales y bases de datos. La alpha inicial es una vertical funcional
 de diagnóstico; el código fuente incorpora ahora el administrador local de bases de datos con cuatro motores.
 
+## Pruebas públicas — 0.2.0-alpha.1
+
+Estamos preparando una prerelease para probar el instalador inicial en **Ubuntu
+22.04/24.04 x86_64** y **macOS Apple Silicon15+**. Descargas oficiales en
+[GitHub Releases](https://github.com/Sramirei/Kubo/releases), con checksums y commit
+identificable. [Guía para testers](docs/TESTING.md) y [límites/evidencia](docs/VALIDATION.md).
+No necesitas instalar Apache, PHP, MySQL, PostgreSQL, XAMPP ni Docker previamente:
+el asistente prepara instancias privadas. Esta alpha no implica paridad completa
+con XAMPP/phpMyAdmin ni compatibilidad con todas las distribuciones Linux.
+
 ## Qué funciona hoy
 
 - App Tauri 2/Rust + React/TypeScript con tema oscuro, teclado y búsqueda.
@@ -117,6 +127,7 @@ Las contribuciones son bienvenidas y se revisan según GOVERNANCE.md.
 
 ### Instancias propias (B1)
 
-Inicio permite preparar/iniciar/detener/reiniciar PostgreSQL y Apache/PHP propios,
-individualmente o en grupo, con logs y datos separados. Requiere binarios compatibles
-ya instalados: todavía no instala el stack. [Uso y límites](docs/SERVICES.md).
+Inicio permite preparar/iniciar/detener/reiniciar MySQL, PostgreSQL y Apache/PHP
+propios, individualmente o en grupo, con logs y datos separados. El asistente
+instala sus paquetes; también permite proveedores existentes compatibles.
+[Uso y límites](docs/SERVICES.md).

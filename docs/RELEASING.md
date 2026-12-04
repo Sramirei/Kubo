@@ -1,3 +1,20 @@
+# Prerelease 0.2.0-alpha.1
+
+El propietario pidió expresamente publicar instaladores para testers. El workflow
+Prepare installers se ejecuta manualmente sobre un commit del repositorio y produce
+solo un **borrador de prerelease** tras: CI general, instalación nativa y WebKit del
+stack Linux, instalación del DEB en runners nuevos Ubuntu22.04/24.04 y aceptación
+del ejecutable de release macOS ARM. No se publican Intel/Windows/RPM/AppImage.
+
+Los dos instaladores se verifican por SHA256 y arquitectura/version exacta antes de
+adjuntarlos. BUILD.json contiene commit/run. Un mantenedor verifica los archivos,
+integra el código aprobado y publica el borrador; nunca se modifica una release ya
+pública. La instrucción actual del propietario autoriza ese último paso una vez
+pasen las comprobaciones. La versión anterior0.1.0-alpha.1 se conserva intacta.
+
+Se excluyen de git binarios generados, caches, datos de usuario, CLAUDE.md e
+.impeccable locales. Los bloques siguientes documentan el flujo histórico inicial.
+
 # Preparar y publicar una versión
 
 ## Flujo

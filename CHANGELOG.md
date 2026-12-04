@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0-alpha.1 — 2026-12-04
+
+- Asistente inicial y catálogo con Apache/PHP, MySQL y PostgreSQL opcional;
+  Linux x86_64 incluye paquetes privados y bibliotecas portables.
+- Controles de servicios propios con salud, logs, cierre supervisado y persistencia.
+- Editores PostgreSQL, MySQL/MariaDB, SQLite y MongoDB, más MCP M1 con permisos
+  por recurso y propuestas SQL revisables.
+- Instaladores para pruebas macOS ARM15+ y Ubuntu22.04/24.04 x86_64, guía de
+  testers, reporte de alpha, checksums y procedencia del build.
+- Sin promesa de estabilidad/paridad, firma/notarización ni otras plataformas.
+
+
 ## Sin publicar
 - Contraseñas en Keychain/Secret Service, conexión automática y reintento por perfil sin exponer secretos en UI/IPC.
 - Asistentes de tablas/esquemas, edición visual de columnas/índices y catálogo real de restricciones/FK.

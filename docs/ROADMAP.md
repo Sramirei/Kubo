@@ -1,3 +1,11 @@
+## Prerelease Linux — 2026-12-04
+
+Portabilidad del stack Ubuntu22.04/24.04 x86_64 y publicación0.2.0-alpha.1 para
+pruebas. Verificación en runners nuevos y pruebas WebKit del ejecutable nativo,
+conservando macOS ARM15+. Matriz y resultado final en VALIDATION.md.
+MariaDB instalable, actualización/desinstalación, Intel/ARM Linux y proyectos
+continúan como entregas posteriores, sin prometer paridad universal.
+
 ## Incremento B2 — 2026-12-04
 
 Asistente de primera apertura y Catálogo integrados con adquisición SHA256, preparación,

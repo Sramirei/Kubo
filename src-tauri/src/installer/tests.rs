@@ -550,3 +550,24 @@ fn native_assert_process_stopped(pid: libc::pid_t) {
         "owned FPM must stop with its Apache supervisor"
     );
 }
+
+#[test]
+fn generated_platform_catalog_is_readable_and_complete() {
+    let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
+        "resources/stack/{}-{}/catalog.generated.json",
+        std::env::consts::OS,
+        std::env::consts::ARCH
+    ));
+    if !file.exists() {
+        return;
+    }
+    let packages = catalog::packages()
+        .into_iter()
+        .filter(|p| p.platform == std::env::consts::OS && p.arch == std::env::consts::ARCH)
+        .collect::<Vec<_>>();
+    if cfg!(target_os = "linux") {
+        assert_eq!(packages.len(), 3);
+        assert!(packages.iter().all(|p| p.bundled));
+    }
+    assert!(packages.iter().any(|p| p.role == Role::Web));
+}

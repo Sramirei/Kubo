@@ -1,0 +1,3 @@
+import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import {pathToFileURL} from 'node:url';
+export function verifyIdentity(expected,draft,tagCommit){assert.match(expected,/^[a-f0-9]{40}$/,'Expected immutable commit SHA');if(tagCommit)assert.equal(tagCommit,expected,'Existing tag points to another commit');if(draft){assert.equal(draft.isDraft,true,'Published releases are immutable');assert.equal(draft.targetCommitish,expected,'Draft belongs to another commit');}}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){const draft=JSON.parse(await readFile(process.argv[2],'utf8'));verifyIdentity(process.env.GITHUB_SHA,draft,process.argv[3]||null);console.log('Release identity verified.');}

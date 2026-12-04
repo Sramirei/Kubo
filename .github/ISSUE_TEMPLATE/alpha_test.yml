@@ -1,0 +1,48 @@
+name: Reporte de prueba alpha
+description: Comparte el resultado de probar el instalador o una función de Kubo.
+title: '[Alpha] '
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: 'Gracias por probar Kubo. No publiques contraseñas, tokens, bases ni datos personales.'
+  - type: input
+    id: version
+    attributes:
+      label: Versión y archivo instalado
+      placeholder: Kubo 0.2.0-alpha.1 — archivo .deb o .dmg
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Sistema, versión y arquitectura
+      placeholder: Ubuntu 24.04 x86_64 o macOS 15 Apple Silicon
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Estado previo del equipo
+      options:
+        - Sin servidores instalados previamente
+        - Con XAMPP u otros servidores instalados
+        - No lo sé
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Componentes seleccionados y pasos para reproducir
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Qué esperabas y qué ocurrió
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Mensajes, capturas o logs revisados sin secretos
