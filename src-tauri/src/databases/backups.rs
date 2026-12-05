@@ -319,16 +319,13 @@ fn postgres_release(version: &str) -> Option<(u32, u32)> {
 fn find_tool(job: &Operation, name: &str, server_version: &str) -> Result<PathBuf, Failure> {
     let expected = postgres_release(server_version)
         .ok_or("No se pudo verificar la versión del servidor PostgreSQL.")?;
-    let home = std::env::var_os("HOME").map(PathBuf::from);
-    let path = std::env::var_os("PATH");
-    for directory in crate::discovery::directories(
-        std::env::consts::OS,
-        home.as_deref(),
-        Path::new("/"),
-        path.as_deref(),
-    ) {
+    for directory in crate::discovery::environment_directories() {
         job.checkpoint()?;
-        let binary = directory.path.join(name);
+        let binary = directory.path.join(if cfg!(windows) {
+            format!("{name}.exe")
+        } else {
+            name.into()
+        });
         if !binary.is_file() {
             continue;
         }
@@ -369,6 +366,16 @@ fn tool_command(path: &Path) -> Command {
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+        command
+            .current_dir(&root)
+            .env("SystemRoot", &root)
+            .env_remove("PATH")
+            .creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
+    }
     command
 }
 
@@ -386,7 +393,10 @@ fn connection_args(
         .arg(format!("--username={}", session.info.user))
         .arg(format!("--dbname={}", libpq_database(database)))
         .env("PGPASSWORD", password)
-        .env("PGPASSFILE", "/dev/null")
+        .env(
+            "PGPASSFILE",
+            if cfg!(windows) { "NUL" } else { "/dev/null" },
+        )
         .env("PGCONNECT_TIMEOUT", "5")
         .env("PGSSLMODE", "disable")
         .env("PGGSSENCMODE", "disable")

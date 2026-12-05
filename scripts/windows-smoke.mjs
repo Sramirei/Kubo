@@ -5,7 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 assert.equal(process.platform, 'win32', 'This smoke test requires native Windows');
-const binary = resolve('src-tauri/target/release/kubo.exe');
+const binary = resolve(process.argv[2] || 'src-tauri/target/release/kubo.exe');
 const exec = promisify(execFile);
 const { stdout } = await exec(binary, ['--diagnostics'], { timeout: 30_000, maxBuffer: 1024 * 1024 });
 const report = JSON.parse(stdout);

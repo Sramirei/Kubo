@@ -62,6 +62,8 @@ jobs:
         env:
           KUBO_RELEASE_FORMATS: nsis
         run: node scripts/collect-installers.mjs
+      - name: Install, open and uninstall on disposable Windows runner
+        run: ./scripts/windows-installer-smoke.ps1
       - name: Record preview identity
         run: |
           $version = (Get-Content package.json | ConvertFrom-Json).version

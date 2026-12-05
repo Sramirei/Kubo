@@ -29,6 +29,9 @@ pub struct Manager {
 }
 impl Manager {
     pub fn new(root: PathBuf) -> Result<Self, String> {
+        if cfg!(windows) {
+            return Err("Los servicios propios todavía no están disponibles en Windows.".into());
+        }
         let parent = root
             .parent()
             .ok_or("Ruta inválida.")?

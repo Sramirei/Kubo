@@ -6,6 +6,24 @@ pub struct SearchDirectory {
     pub source: &'static str,
 }
 
+pub fn environment_directories() -> Vec<SearchDirectory> {
+    let home =
+        std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+    #[cfg(windows)]
+    let root = PathBuf::from(format!(
+        "{}\\",
+        std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into())
+    ));
+    #[cfg(not(windows))]
+    let root = PathBuf::from("/");
+    directories(
+        std::env::consts::OS,
+        home.as_deref(),
+        &root,
+        std::env::var_os("PATH").as_deref(),
+    )
+}
+
 fn add(found: &mut Vec<SearchDirectory>, path: PathBuf, source: &'static str) {
     if path.is_absolute() && path.is_dir() && !found.iter().any(|item| item.path == path) {
         found.push(SearchDirectory { path, source });

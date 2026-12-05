@@ -118,26 +118,17 @@ const SERVICES: &[ServiceDefinition] = &[
         id: "python",
         name: "Python",
         kind: "runtime",
-        binaries: &["python3"],
+        binaries: if cfg!(windows) {
+            &["python", "python3"]
+        } else {
+            &["python3"]
+        },
         port: None,
     },
 ];
 
 fn search_directories() -> Vec<discovery::SearchDirectory> {
-    let home = env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
-    #[cfg(windows)]
-    let root = PathBuf::from(format!(
-        "{}\\",
-        env::var("SystemDrive").unwrap_or_else(|_| "C:".into())
-    ));
-    #[cfg(not(windows))]
-    let root = PathBuf::from("/");
-    discovery::directories(
-        env::consts::OS,
-        home.as_deref(),
-        &root,
-        env::var_os("PATH").as_deref(),
-    )
+    discovery::environment_directories()
 }
 
 fn executable(path: &Path) -> io::Result<bool> {

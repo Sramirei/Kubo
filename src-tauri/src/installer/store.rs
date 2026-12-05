@@ -11,6 +11,12 @@ pub struct Store {
 }
 impl Store {
     pub fn new(root: PathBuf) -> Result<Self, String> {
+        if cfg!(windows) {
+            return Err(
+                "La preparación de componentes propios todavía no está disponible en Windows."
+                    .into(),
+            );
+        }
         let parent = root
             .parent()
             .ok_or("Ruta de instalación inválida.")?

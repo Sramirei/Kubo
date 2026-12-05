@@ -2,7 +2,7 @@
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {copyFile,mkdir,open,readFile,readdir,writeFile} from 'node:fs/promises';
-import {basename,dirname,join,relative,resolve} from 'node:path';
+import {basename,join,posix} from 'node:path';
 export async function run(program,args,cwd,env={}) {
  return await new Promise((ok,bad)=>{let output='';const child=spawn(program,args,{cwd,env:{...process.env,...env},stdio:['ignore','pipe','pipe']});child.stdout.on('data',b=>output+=b);child.stderr.on('data',b=>output+=b);child.once('error',bad);child.once('exit',code=>code===0?ok(output):bad(new Error(`${program} ${args.join(' ')} failed (${code})\n${output.slice(-12000)}`)));});
 }
@@ -10,6 +10,7 @@ export const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 export function systemAbi(name){return /^(ld-linux.*|lib(c|m|dl|pthread|rt|resolv|util|anl|nss_[^.]+)\.so\..*)$/.test(name);}
 export function dependencies(output){return output.split('\n').flatMap(line=>{if(line.includes('=> not found')||/version .+ not found/.test(line))throw new Error(`Unresolved library: ${line.trim()}`);const m=line.match(/^\s*(\S+) => (\/\S+) \(/);return m?[[m[1],m[2]]]:[];});}
 export function relativeRpath(root,file,rpath){
+ const {join,relative,resolve,dirname}=posix;
  const paths=[join(root,'runtime/lib'),join(root,'lib'),join(root,'lib/private')];
  for(const item of rpath.split(':')){const p=item.replaceAll('${ORIGIN}','$ORIGIN');if(p.startsWith(root+'/'))paths.push(p);else if(p.startsWith('$ORIGIN')){const resolved=resolve(dirname(file),p.slice(7).replace(/^\//,''));if(resolved===root||resolved.startsWith(root+'/'))paths.push(resolved);}}
  return [...new Set(paths.map(p=>'$ORIGIN/'+relative(dirname(file),p)))].join(':');

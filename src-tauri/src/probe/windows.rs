@@ -7,8 +7,14 @@ use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::Path;
 use std::time::Duration;
 use windows_sys::Win32::{
-    Foundation::{SetHandleInformation, HANDLE, HANDLE_FLAG_INHERIT, WAIT_OBJECT_0},
+    Foundation::{
+        SetHandleInformation, GENERIC_READ, HANDLE, HANDLE_FLAG_INHERIT, INVALID_HANDLE_VALUE,
+        WAIT_OBJECT_0,
+    },
     Security::SECURITY_ATTRIBUTES,
+    Storage::FileSystem::{
+        CreateFileW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+    },
     System::{
         JobObjects::{
             AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
@@ -17,15 +23,56 @@ use windows_sys::Win32::{
         },
         Pipes::CreatePipe,
         Threading::{
-            CreateProcessW, GetExitCodeProcess, ResumeThread, TerminateProcess,
-            WaitForSingleObject, CREATE_NO_WINDOW, CREATE_SUSPENDED, CREATE_UNICODE_ENVIRONMENT,
-            PROCESS_INFORMATION, STARTF_USESTDHANDLES, STARTUPINFOW,
+            CreateProcessW, DeleteProcThreadAttributeList, GetExitCodeProcess,
+            InitializeProcThreadAttributeList, ResumeThread, TerminateProcess,
+            UpdateProcThreadAttribute, WaitForSingleObject, CREATE_NO_WINDOW, CREATE_SUSPENDED,
+            CREATE_UNICODE_ENVIRONMENT, EXTENDED_STARTUPINFO_PRESENT, PROCESS_INFORMATION,
+            PROC_THREAD_ATTRIBUTE_HANDLE_LIST, STARTF_USESTDHANDLES, STARTUPINFOEXW,
         },
     },
 };
 
 fn wide(value: &OsStr) -> Vec<u16> {
     value.encode_wide().chain(Some(0)).collect()
+}
+
+struct Attributes(Vec<usize>);
+impl Attributes {
+    unsafe fn new(handles: &mut [HANDLE]) -> Result<Self, &'static str> {
+        unsafe {
+            let mut bytes = 0;
+            InitializeProcThreadAttributeList(std::ptr::null_mut(), 1, 0, &mut bytes);
+            if bytes == 0 {
+                return Err("No se pudo preparar el aislamiento de canales.");
+            }
+            let mut storage = vec![0usize; bytes.div_ceil(std::mem::size_of::<usize>())];
+            if InitializeProcThreadAttributeList(storage.as_mut_ptr().cast(), 1, 0, &mut bytes) == 0
+            {
+                return Err("No se pudo preparar el aislamiento de canales.");
+            }
+            let mut attributes = Self(storage);
+            if UpdateProcThreadAttribute(
+                attributes.0.as_mut_ptr().cast(),
+                0,
+                PROC_THREAD_ATTRIBUTE_HANDLE_LIST as usize,
+                handles.as_mut_ptr().cast(),
+                std::mem::size_of_val(handles),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            ) == 0
+            {
+                return Err("No se pudieron aislar los canales de la sonda.");
+            }
+            Ok(attributes)
+        }
+    }
+}
+impl Drop for Attributes {
+    fn drop(&mut self) {
+        unsafe {
+            DeleteProcThreadAttributeList(self.0.as_mut_ptr().cast());
+        }
+    }
 }
 
 // Microsoft CRT argv quoting. This command line is passed directly to CreateProcess,
@@ -122,11 +169,38 @@ pub fn run(path: &Path, args: &[&str], timeout: Duration) -> Result<Output, &'st
         {
             return Err("No se pudo limitar la sonda de Windows.");
         }
-        let mut startup: STARTUPINFOW = std::mem::zeroed();
-        startup.cb = std::mem::size_of_val(&startup) as u32;
-        startup.dwFlags = STARTF_USESTDHANDLES;
-        startup.hStdOutput = out_write.as_raw_handle().cast();
-        startup.hStdError = err_write.as_raw_handle().cast();
+        let security = SECURITY_ATTRIBUTES {
+            nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+            lpSecurityDescriptor: std::ptr::null_mut(),
+            bInheritHandle: 1,
+        };
+        let null_name = wide(OsStr::new("NUL"));
+        let stdin = CreateFileW(
+            null_name.as_ptr(),
+            GENERIC_READ,
+            FILE_SHARE_READ | FILE_SHARE_WRITE,
+            &security,
+            OPEN_EXISTING,
+            FILE_ATTRIBUTE_NORMAL,
+            std::ptr::null_mut(),
+        );
+        if stdin == INVALID_HANDLE_VALUE {
+            return Err("No se pudo preparar la entrada de la sonda.");
+        }
+        let stdin = owned(stdin);
+        let mut handles = [
+            out_write.as_raw_handle().cast(),
+            err_write.as_raw_handle().cast(),
+            stdin.as_raw_handle().cast(),
+        ];
+        let mut attributes = Attributes::new(&mut handles)?;
+        let mut startup: STARTUPINFOEXW = std::mem::zeroed();
+        startup.StartupInfo.cb = std::mem::size_of_val(&startup) as u32;
+        startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+        startup.StartupInfo.hStdInput = stdin.as_raw_handle().cast();
+        startup.StartupInfo.hStdOutput = out_write.as_raw_handle().cast();
+        startup.StartupInfo.hStdError = err_write.as_raw_handle().cast();
+        startup.lpAttributeList = attributes.0.as_mut_ptr().cast();
         let mut info: PROCESS_INFORMATION = std::mem::zeroed();
         if CreateProcessW(
             application.as_ptr(),
@@ -134,10 +208,13 @@ pub fn run(path: &Path, args: &[&str], timeout: Duration) -> Result<Output, &'st
             std::ptr::null(),
             std::ptr::null(),
             1,
-            CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
+            CREATE_SUSPENDED
+                | CREATE_NO_WINDOW
+                | CREATE_UNICODE_ENVIRONMENT
+                | EXTENDED_STARTUPINFO_PRESENT,
             env.as_ptr().cast(),
             cwd.as_ptr(),
-            &startup,
+            &startup.StartupInfo,
             &mut info,
         ) == 0
         {
@@ -152,6 +229,8 @@ pub fn run(path: &Path, args: &[&str], timeout: Duration) -> Result<Output, &'st
             return Err("No se pudo iniciar la sonda dentro del aislamiento de Windows.");
         }
         drop(thread);
+        drop(attributes);
+        drop(stdin);
         drop(out_write);
         drop(err_write);
         let stdout = std::thread::spawn(move || bounded_read(stdout));
@@ -188,6 +267,46 @@ mod tests {
         }
     }
     #[test]
+    fn quotes_native_arguments_without_changing_backslashes_or_quotes() {
+        assert_eq!(
+            String::from_utf16(&quote(OsStr::new("José Smith"))).unwrap(),
+            "\"José Smith\""
+        );
+        assert_eq!(
+            String::from_utf16(&quote(OsStr::new("a\"b\\"))).unwrap(),
+            "\"a\\\"b\\\\\""
+        );
+    }
+    #[test]
+    fn concurrent_windows_probes_keep_independent_timeouts() {
+        let slow = std::thread::spawn(|| {
+            run(
+                &std::env::current_exe().unwrap(),
+                &[
+                    "--exact",
+                    "probe::windows::tests::fixture_hang",
+                    "--ignored",
+                    "--nocapture",
+                ],
+                Duration::from_secs(3),
+            )
+        });
+        let start = std::time::Instant::now();
+        assert!(run(
+            &std::env::current_exe().unwrap(),
+            &[
+                "--exact",
+                "probe::windows::tests::fixture_hang",
+                "--ignored",
+                "--nocapture"
+            ],
+            Duration::from_millis(200)
+        )
+        .is_err());
+        assert!(start.elapsed() < Duration::from_secs(2));
+        assert!(slow.join().unwrap().is_err());
+    }
+    #[test]
     fn windows_probe_bounds_output_and_terminates_inherited_pipes() {
         let exe = std::env::current_exe().unwrap();
         let start = std::time::Instant::now();
@@ -221,6 +340,7 @@ mod tests {
     }
     #[test]
     #[ignore = "internal probe fixture"]
+    #[allow(clippy::zombie_processes)] // Intentionally orphaned; the parent probe must terminate its Job.
     fn fixture_descendant() {
         let _child = std::process::Command::new(std::env::current_exe().unwrap())
             .args([

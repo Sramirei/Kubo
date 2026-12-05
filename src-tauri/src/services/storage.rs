@@ -156,6 +156,8 @@ impl std::os::fd::AsRawFd for Lease {
 }
 impl Drop for Lease {
     fn drop(&mut self) {
+        // The file also retains its lifetime on platforms where managers are unavailable.
+        let _ = &self.0;
         #[cfg(unix)]
         {
             use std::os::fd::AsRawFd;

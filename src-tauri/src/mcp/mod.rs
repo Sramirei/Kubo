@@ -1,6 +1,8 @@
 mod state;
 mod types;
-pub use state::{valid_id, State, TOOLS};
+#[cfg(unix)]
+pub use state::TOOLS;
+pub use state::{valid_id, State};
 pub use types::*;
 mod native;
 #[cfg(test)]
