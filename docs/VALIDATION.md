@@ -1,3 +1,22 @@
+# 0.3.0-alpha.1: cierre de auditoría — 2026-12-05
+
+Entorno: Ubuntu 24.04 en la nube. Rust 1.97 con `--ignore-rust-version` (el
+proyecto fija 1.100.1, que valida la CI).
+
+| Comprobación | Resultado |
+|---|---|
+| `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` | Correctos |
+| `cargo test --lib` como usuario sin privilegios | 115 correctos, 40 ignorados |
+| `cargo test domains:: -- --include-ignored` con Apache, mod_php y PHP-FPM 8.3 | 25 correctos |
+| `scripts/test-mysql.mjs` con MariaDB 10.11.14 desechable | 2 correctos |
+| Playwright, suite completa | 209 correctos (incluye brechas marcadas `test.fail`) |
+| Aplicación nativa (depuración) en Xvfb con WebKitWebDriver | Recorrido manual automatizado: proyecto, dominio `tienda.localhost` en **PHP listo**, tabla y usuarios MariaDB, Configuración; capturas en `docs/img/` |
+
+No probado aquí: macOS, Windows, diálogos de autorización, `/etc/hosts` real,
+instaladores de esta versión (los construye y acepta el workflow de publicación),
+firma y notarización. Los valores PHP por dominio se verificaron en un sitio real
+solo con mod_php.
+
 # Windows publicado — 2026-12-05
 
 **[v0.2.0-alpha.2 — Windows preview](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.2)**

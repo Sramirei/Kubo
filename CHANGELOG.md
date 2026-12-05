@@ -1,16 +1,26 @@
 # Changelog
 
-## Sin publicar — dominios locales (2026-12-05)
+## 0.3.0-alpha.1 — 2026-12-05
 
-- `.test`: aplicar y quitar la línea de Kubo en `/etc/hosts` con autorización del
-  sistema (ADR 0015, pendiente de aceptación nativa).
-- Corrige: entradas hosts no detectadas en archivos mayores de 128 KiB.
-- Corrige: PHP-FPM instalado por Kubo descartaba el encabezado `Authorization`.
-- Corrige: al eliminar un dominio con PHP-FPM quedaban archivos propios, y cada
-  arranque creaba una carpeta nueva en `/tmp`.
-- Añade tipos MIME (PDF, TXT, XML, WASM, manifiesto web, audio/vídeo y otros).
-- El formulario sugiere un puerto libre entre los dominios guardados.
-- Actualiza dependencias de desarrollo con avisos de `npm audit`.
+### Nuevo
+- MySQL/MariaDB: importar y exportar `.sql`, usuarios y privilegios, procesos,
+  variables y estado del servidor.
+- Proyectos: registro de carpetas con tecnología, comando y notas, y creación de
+  dominios desde ellas.
+- Configuración: sección de inicio y rutas donde Kubo guarda sus archivos.
+- Dominios: valores de PHP por dominio; `.test` aplicando y quitando la línea de
+  Kubo en `hosts` con autorización del sistema (ADR 0015).
+- Colaboración: guía de contribución y check `pr-rules`, que exige pruebas.
+- Publicación conjunta macOS, Linux y Windows (vista previa).
+
+### Correcciones
+- Entradas hosts no detectadas en archivos mayores de 128 KiB.
+- PHP-FPM instalado por Kubo descartaba el encabezado `Authorization`.
+- Al eliminar un dominio PHP-FPM quedaban archivos, y cada arranque creaba una
+  carpeta nueva en `/tmp`.
+- Tipos MIME ausentes (PDF, TXT, XML, WASM, manifiesto web, audio y vídeo).
+- El formulario de dominios propone un puerto libre.
+- Dependencias de desarrollo con avisos de `npm audit`.
 
 ## 0.2.0-alpha.2 — 2026-12-05 · Windows preview
 

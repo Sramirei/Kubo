@@ -1,6 +1,6 @@
 [package]
 name = "kubo"
-version = "0.2.0-alpha.2"
+version = "0.3.0-alpha.1"
 description = "Gestor visual de entornos de desarrollo locales"
 edition = "2021"
 rust-version = "1.100"

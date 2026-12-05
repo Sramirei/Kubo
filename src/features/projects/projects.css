@@ -2,12 +2,12 @@
 .projects > p, .projects-form, .projects-list { margin: 12px 18px; }
 .projects-form { display: grid; gap: 10px; max-width: 640px; }
 .projects-form label { display: grid; gap: 4px; }
-.projects-form input, .projects-form textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--line, #d4d4d8); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+.projects-form input, .projects-form textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
 .projects-path { display: flex; gap: 8px; }
-.projects button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--line, #d4d4d8); border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.projects button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .projects button:disabled { opacity: .5; cursor: default; }
 .projects-list { list-style: none; padding: 0; display: grid; gap: 10px; }
-.projects-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line, #d4d4d8); border-radius: 10px; overflow-wrap: anywhere; }
+.projects-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; overflow-wrap: anywhere; }
 .projects-list h3, .projects-list p { margin: 0 0 4px; }
 .projects-actions, .projects-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .projects-confirm { flex-basis: 100%; }

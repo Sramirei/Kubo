@@ -90,10 +90,6 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .quick-card > div { display: flex; justify-content: space-between; color: #c5c5d1; margin-bottom: 18px; }
 .quick-card > div svg:last-child { color: #aaa4b8; }
 .quick-card h2 { font-size: 14px; }
-.upcoming { min-height: 400px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 17px; }
-.upcoming-icon { color: var(--accent); margin-bottom: 8px; }
-.upcoming p { max-width: 450px; font-size: 14px; padding: 0 16px; }
-.upcoming > .tooltip-trigger { margin-top: 10px; }
 .settings { max-width: 740px; }
 .settings > p { margin-top: 18px; }
 .explanatory { margin-top: 20px; }

@@ -2,141 +2,179 @@
 
 # Kubo
 
-**Tu entorno de desarrollo local, en un solo lugar.** Una aplicación de escritorio
-para preparar y gestionar herramientas de desarrollo con una experiencia visual
-simple, inspirada en macOS e iOS. Gratuita, local-first y sin cuentas obligatorias.
-macOS y Linux son las primeras plataformas; Docker no es un requisito.
+**Tu entorno de desarrollo local, en un solo lugar.** Aplicación de escritorio
+gratuita y de código abierto para proyectos, dominios locales, servicios y bases de
+datos. Local-first, sin cuentas y sin Docker obligatorio. macOS y Linux primero;
+Windows en vista previa.
 
-## Windows — preview 0.2.0-alpha.2
+> Kubo está en **alpha**. Úsalo con proyectos y datos de prueba o con respaldos.
 
-[Descargar instalador Windows x64](https://github.com/Sramirei/Kubo/releases/download/v0.2.0-alpha.2/Kubo_0.2.0-alpha.2_x64-setup.exe)
-· [Notas y checksums](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.2).
-Es un preview sin firma, probado en runner Windows Server 2022; Windows 11 real
-y los servidores propios, dominios y MCP Windows siguen pendientes. No requiere
-terminal para instalar o usar la aplicación. macOS y Linux conservan los
-instaladores 0.2.0-alpha.1 descritos a continuación.
+![Inicio de Kubo con los servicios detectados](docs/img/inicio.png)
 
-Kubo busca combinar la facilidad de XAMPP con gestión de runtimes, proyectos,
-dominios locales y bases de datos. La alpha inicial es una vertical funcional
-de diagnóstico; el código fuente incorpora ahora el administrador local de bases de datos con cuatro motores.
+Las capturas son de la aplicación nativa en Linux (versión 0.3.0-alpha.1) sobre una
+máquina desechable: Apache, PHP y MariaDB reales, con un proyecto y datos de
+demostración creados para la captura.
 
-## Pruebas públicas — 0.2.0-alpha.1
+## Contenido
 
-Esta prerelease permite probar el instalador inicial en **Ubuntu
-22.04/24.04 x86_64** y **macOS Apple Silicon15+**. Descargas oficiales en
-[GitHub Releases](https://github.com/Sramirei/Kubo/releases), con checksums y commit
-identificable. [Guía para testers](docs/TESTING.md) y [límites/evidencia](docs/VALIDATION.md).
-No necesitas instalar Apache, PHP, MySQL, PostgreSQL, XAMPP ni Docker previamente:
-el asistente prepara instancias privadas. Esta alpha no implica paridad completa
-con XAMPP/phpMyAdmin ni compatibilidad con todas las distribuciones Linux.
+[Descargar](#descargar) · [Qué puedes hacer](#qué-puedes-hacer) ·
+[Primeros pasos](#primeros-pasos) · [Qué falta](#qué-falta) ·
+[Desarrollar](#desarrollar) · [Colaborar](#colaborar) · [Documentación](#documentación)
 
-## Qué funciona hoy
+## Descargar
 
-- App Tauri 2/Rust + React/TypeScript con tema oscuro, teclado y búsqueda.
-- Asistente inicial y Catálogo: Apache/PHP incluido, MySQL descargable y PostgreSQL opcional, con instancias propias. Validado en macOS Apple Silicon 15+ y Ubuntu 22.04/24.04 x86_64; Linux incluye los tres componentes. [Instalación y límites](docs/INSTALLATION.md).
-- Detección de ejecutables Apache, PHP, MySQL, PostgreSQL, MongoDB, Node.js y Python.
-- Comprobación de puertos locales y detalle de la evidencia encontrada.
-- Carga, error, reintento y actualización; sin datos de demostración como fallback.
-- En código fuente: PostgreSQL, SQLite, MySQL/MariaDB y MongoDB con espacios propios,
-  datos reales, estructura, consultas y respaldos según las capacidades del motor.
-  MCP M1 en código fuente permite diagnóstico, estructura PostgreSQL seleccionada
-  y propuestas SQL revisables desde agentes externos; [uso y límites](docs/MCP.md).
-  PostgreSQL añade restricciones, roles y conexión automática segura; MongoDB usa
-  documentos BSON, no SQL. [Uso, pruebas y límites](docs/DATABASES.md).
+Todos los instaladores están en [GitHub Releases](https://github.com/Sramirei/Kubo/releases),
+con `SHA256SUMS.txt` y `BUILD.json` (commit y ejecución que los generó).
 
-Un ejecutable detectado no demuestra que esté activo. Un puerto abierto no
-identifica al programa que lo utiliza. Kubo consulta versiones con argumentos fijos, salida acotada y timeout; verifica
-disponibilidad PostgreSQL con pg_isready sin credenciales. Los procesos externos
-no se arrancan ni detienen. Se reconocen XAMPP, PostgreSQL del instalador y NVM,
-además de las rutas estándar. Consulta el [alcance probado](docs/FUNCTIONAL_AUDIT.md).
+| Sistema | Archivo | Estado |
+|---|---|---|
+| macOS 15+ Apple Silicon | `Kubo_<versión>_aarch64.dmg` | Alpha, sin firma ni notarización |
+| Ubuntu 22.04 / 24.04 x86_64 | `Kubo_<versión>_amd64.deb` | Alpha, sin firma |
+| Windows x64 | `Kubo_<versión>_x64-setup.exe` | Vista previa, sin firma; sin servidores propios ni dominios |
 
-## Hacia dónde va
+La versión **0.3.0-alpha.1** reúne las tres plataformas en una sola prerelease. Si
+todavía no aparece en Releases, las publicadas son
+[0.2.0-alpha.1 (macOS y Linux)](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.1) y
+[0.2.0-alpha.2 (Windows)](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.2);
+no incluyen las funciones nuevas descritas abajo.
 
-| Etapa | Entrega |
-|---|---|
-| 1 · Fundaciones | Escritorio, navegación, diagnóstico, CI y distribución alpha |
-| 2 · Servicios | Procesos gestionados, inicio/parada, logs, salud; después Apache/PHP/MySQL |
-| 3 · Proyectos y runtimes | Carpetas, configuración, versiones y catálogo verificado |
-| 4 · Dominios | .test, resolución local y reversión de cambios propios |
-| 5 · Bases de datos | MySQL/SQLite primero, consultas y backups; luego otros motores |
-| 6 · Distribución estable | Compatibilidad, accesibilidad, firma, instaladores y actualizaciones |
+Instalación paso a paso y límites: [guía de instalación](docs/INSTALLATION.md).
+Para probar y reportar: [guía para testers](docs/TESTING.md).
 
-Las pantallas futuras explican su alcance. Todavía no hay instalación ni gestión general
-de servicios externos ni proyectos persistentes. La resolución .test con autorización del sistema está en código fuente, pendiente de aceptación nativa.
-Los cuatro adaptadores y sus respaldos están en código fuente; no están incluidos
-en los instaladores alpha anteriores. Las conexiones remotas siguen fuera del administrador local.
-Dominios PHP en código fuente reutiliza Apache/mod_php existente con virtual hosts propios y puertos locales; consulta [uso y límites](docs/DOMAINS.md).
-No uses la alpha como gestor de producción. [Roadmap](docs/ROADMAP.md) ·
-[Requisitos](docs/REQUIREMENTS.md) · [Evidencia actual](docs/VALIDATION.md).
+## Qué puedes hacer
 
-## Instalar
+### Proyectos
 
-Los instaladores se preparan como borradores y se publican después de revisión.
-Consulta [Releases](https://github.com/Sramirei/Kubo/releases) y la
-[guía de instalación](docs/INSTALLATION.md). Objetivos de la primera matriz:
-DMG para macOS Apple Silicon/Intel y DEB/RPM/AppImage para Linux x86_64.
-La primera alpha [v0.1.0-alpha.1](https://github.com/Sramirei/Kubo/releases/tag/v0.1.0-alpha.1)
-ya está publicada con cinco instaladores y checksums. Los paquetes macOS no tienen
-firma Developer ID ni notarización; revisa las notas y los checksums antes de instalar.
+Registra carpetas con su tecnología, comando de arranque y notas, y crea un dominio
+desde ellas. Kubo no ejecuta el comando ni modifica la carpeta.
+
+![Pantalla de proyectos](docs/img/proyectos.png)
+
+### Dominios locales PHP
+
+Un Apache propio por dominio en `127.0.0.1`, con `*.localhost` o `*.test`. Para
+`.test` Kubo muestra la línea de `hosts` y solo la aplica con la autorización del
+sistema. La URL conserva el puerto. [Guía de dominios](docs/DOMAINS.md).
+
+![Dominio PHP en ejecución](docs/img/dominios.png)
+
+Memoria, subidas, tiempo de ejecución, errores y zona horaria se ajustan por
+dominio sin tocar el `php.ini` del sistema.
+
+![Valores PHP por dominio](docs/img/dominio-php.png)
+
+### Bases de datos
+
+PostgreSQL, MySQL/MariaDB, SQLite y MongoDB, cada uno con su propio adaptador.
+Conexiones locales, exploración, edición, consultas y respaldos según el motor.
+[Guía](docs/DATABASES.md).
+
+Para MySQL/MariaDB, lo más usado de phpMyAdmin: filas y estructura, SQL, CSV,
+**importar y exportar `.sql`**, **usuarios y privilegios**, procesos y variables.
+[Guía MySQL](docs/MYSQL.md) · [comparación](docs/PHPMYADMIN_PARITY.md).
+
+![Tabla MariaDB en Kubo](docs/img/mysql-tabla.png)
+![Usuarios y privilegios](docs/img/mysql-usuarios.png)
+
+### Servicios, catálogo y diagnóstico
+
+- Detección de Apache, PHP, MySQL/MariaDB, PostgreSQL, MongoDB, Node.js y Python.
+- Instancias propias de Apache/PHP, MySQL y PostgreSQL: preparar, iniciar,
+  detener, reiniciar y ver logs, con datos separados. [Servicios](docs/SERVICES.md).
+- Los servicios externos se detectan, pero Kubo no los arranca ni los detiene.
+- Agentes de IA mediante MCP, con permisos por recurso. [MCP](docs/MCP.md).
+
+### Configuración
+
+Sección de inicio y rutas reales donde Kubo guarda perfiles, servicios, dominios y
+componentes.
+
+![Configuración y carpetas](docs/img/configuracion.png)
+
+## Primeros pasos
+
+1. Instala el paquete de tu sistema y abre Kubo. El asistente ofrece preparar los
+   componentes incluidos o disponibles; puedes omitirlo con **Más tarde**.
+2. En **Inicio**, crea o arranca tus instancias.
+3. En **Proyectos**, agrega la carpeta de tu proyecto y pulsa **Crear dominio**.
+4. En **Dominios locales**, pulsa **Iniciar** y después **Abrir en navegador**.
+5. En **Bases de datos**, elige el motor y crea una conexión local.
+
+## Qué falta
+
+- HTTPS y URLs sin puerto (80/443); nombres con certificado local.
+- Dominios sin Apache con mod_php en proveedores externos, y sitios sin PHP.
+- Instalar MariaDB desde el catálogo; actualizar y desinstalar componentes.
+- Windows: servidores propios, dominios y MCP.
+- Instaladores para Mac Intel y Linux ARM; firma, notarización y actualizador.
+- Conexiones remotas a bases de datos.
+- Aceptación en equipos reales del diálogo de autorización `.test`.
+
+Detalle en la [auditoría](docs/AUDITORIA_2026-12-05.md), el
+[roadmap](docs/ROADMAP.md) y la [evidencia de validación](docs/VALIDATION.md).
 
 ## Desarrollar
 
-Requiere Node 22.12+, Rust/Cargo 1.100.1 y las
-[dependencias de Tauri](https://v2.tauri.app/start/prerequisites/) de tu SO.
+Requisitos: Node 22.12+, Rust 1.100.1 y las
+[dependencias de Tauri](https://v2.tauri.app/start/prerequisites/) de tu sistema.
 
 ```sh
 git clone https://github.com/Sramirei/Kubo.git
 cd Kubo
 npm ci
-npm run desktop
+npm run desktop      # aplicación nativa
+npm run dev          # solo la vista web (no accede al sistema)
 ```
 
-El launcher localiza rustup sin editar perfiles de shell. No hay secretos ni
-variables de cuenta que configurar. Para la vista web de desarrollo:
-`npm run dev`, después http://127.0.0.1:1420; esa vista no accede al sistema.
-La raíz del repositorio contiene package.json: ejecuta los comandos desde esa carpeta.
+Pruebas:
 
 ```sh
-npm test
+npm test             # unitarias de interfaz y scripts
 npm run lint
 npm run build
-npm run test:native
-npm run tauri -- build --ci
+npm run test:e2e     # Playwright; la suite completa tarda unos 20 minutos
+npm run test:native  # Rust
 ```
 
-[Guía de desarrollo y pruebas](docs/DEVELOPMENT.md) ·
-[Estructura y funcionamiento](docs/STRUCTURE.md) ·
-[Arquitectura](docs/ARCHITECTURE.md) · [ADR inicial](docs/adr/0001-desktop-foundation.md).
+Más detalle: [desarrollo](docs/DEVELOPMENT.md), [estructura](docs/STRUCTURE.md),
+[arquitectura](docs/ARCHITECTURE.md) y [decisiones (ADR)](docs/adr/).
 
-## Contribuir
+## Colaborar
 
-Los issues y PR de la comunidad son bienvenidos. Primero lee
-[CONTRIBUTING.md](CONTRIBUTING.md). Los cambios se integran con aprobación de un
-propietario de código, CI y conversaciones resueltas; el pipeline no sustituye
-la decisión de los mantenedores. [Gobernanza y equipo](GOVERNANCE.md) ·
-[Código de conducta](CODE_OF_CONDUCT.md) · [Seguridad](SECURITY.md).
+El camino corto: **clonar → crear una rama → programar con pruebas → enviar un PR →
+revisión**.
+
+```sh
+git switch -c feat/mi-cambio      # o fixed/mi-correccion
+# …cambios y sus pruebas…
+git commit -m "feat: describe el cambio"
+git push -u origin feat/mi-cambio # y abre el pull request hacia main
+```
+
+Reglas de los PR:
+
+- **El código nuevo o corregido lleva pruebas** de la misma área; lo comprueba el
+  check automático `pr-rules`.
+- CI en verde, aprobación de un propietario de código y conversaciones resueltas.
+- Título en formato Conventional Commits; capturas si cambia la interfaz.
+
+Guía completa, paso a paso: **[CONTRIBUTING.md](CONTRIBUTING.md)** ·
+[Gobernanza](GOVERNANCE.md) · [Código de conducta](CODE_OF_CONDUCT.md) ·
+[Seguridad](SECURITY.md).
 
 ## Documentación
 
-- [Objetivo y contexto](docs/PROJECT_CONTEXT.md), [plan](docs/IMPLEMENTATION_PLAN.md).
-- [Diseño](docs/DESIGN_SYSTEM.md), [revisión](docs/DESIGN_REVIEW.md), [marca](docs/BRANDING.md).
-- [Dependencias y licencias de terceros](docs/DEPENDENCIES.md).
-- [Administrador de bases de datos](docs/DATABASES.md), [agentes MCP](docs/MCP.md).
-- [Instalar](docs/INSTALLATION.md), [preparar releases](docs/RELEASING.md), [changelog](CHANGELOG.md).
-- [Configuración de GitHub](docs/REPOSITORY_SETUP.md), [resultados y límites](docs/VALIDATION.md).
+| Tema | Documento |
+|---|---|
+| Objetivo y requisitos | [Contexto](docs/PROJECT_CONTEXT.md), [requisitos](docs/REQUIREMENTS.md) |
+| Uso | [Instalación](docs/INSTALLATION.md), [servicios](docs/SERVICES.md), [dominios](docs/DOMAINS.md) |
+| Bases de datos | [General](docs/DATABASES.md), [MySQL](docs/MYSQL.md), [SQLite](docs/SQLITE.md), [MongoDB](docs/MONGODB.md), [respaldos PostgreSQL](docs/POSTGRES_BACKUPS.md) |
+| Diseño | [Sistema de diseño](docs/DESIGN_SYSTEM.md), [marca](docs/BRANDING.md) |
+| Proyecto | [Changelog](CHANGELOG.md), [publicar versiones](docs/RELEASING.md), [GitHub](docs/REPOSITORY_SETUP.md), [dependencias](docs/DEPENDENCIES.md) |
 
-Los materiales históricos StackDock en docs/mockups/ se conservan como referencias.
-Los originales de la nueva marca están en assets/brand/sources/ con hashes de
-procedencia. No se redistribuyen fuentes propietarias de Apple.
+Los materiales históricos StackDock en `docs/mockups/` se conservan como referencia.
+No se redistribuyen fuentes propietarias de Apple.
 
 ## Licencia
 
 [MIT](LICENSE) — Copyright (c) 2026 Sebastian Ramirez y contribuidores de Kubo.
-Las contribuciones son bienvenidas y se revisan según GOVERNANCE.md.
-
-### Instancias propias (B1)
-
-Inicio permite preparar/iniciar/detener/reiniciar MySQL, PostgreSQL y Apache/PHP
-propios, individualmente o en grupo, con logs y datos separados. El asistente
-instala sus paquetes; también permite proveedores existentes compatibles.
-[Uso y límites](docs/SERVICES.md).

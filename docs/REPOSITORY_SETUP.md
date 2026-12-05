@@ -16,7 +16,7 @@ La política versionada en `.github/branch-protection.json` mantiene para los
 colaboradores sin administración:
 - Un PR y una aprobación humana de CODEOWNER.
 - Aprobaciones obsoletas descartadas; último push aprobado por otra persona.
-- Checks obligatorios y actualizados: web-checks, native-macos-arm64,
+- Checks obligatorios y actualizados: pr-rules, web-checks, native-macos-arm64,
   native-macos-intel y native-linux-x64.
 - Conversaciones resueltas e historial lineal.
 - Sin force-push ni eliminación de main.
@@ -28,6 +28,14 @@ la regla. Para inspeccionar el estado efectivo con permisos de administración:
 gh api repos/Sramirei/Kubo/branches/main/protection
 ```
 
+El archivo versionado no se aplica solo. Tras añadir el check `pr-rules`, un
+administrador debe actualizar la protección y crear la etiqueta de excepción:
+
+```sh
+gh api -X PUT repos/Sramirei/Kubo/branches/main/protection --input .github/branch-protection.json
+gh label create sin-pruebas --repo Sramirei/Kubo --description "Excepción de pruebas aprobada por un mantenedor"
+```
+
 El 28 de noviembre de 2026 el propietario solicitó poder integrar sus cambios sin
 PR ni autorización de terceros. Se configuró `enforce_admins: false`. Actualmente
 @Sramirei es el único administrador: puede hacer push directo a `main` o integrar
@@ -37,7 +45,7 @@ no necesite administración; añadir CODEOWNERS no concede este bypass.
 
 La CI sigue ejecutándose con cada push a `main`, aunque el administrador puede
 integrar sin esperar sus resultados. Los colaboradores sin administración siguen
-necesitando PR, aprobación de CODEOWNER y los cuatro checks. Para incorporar
+necesitando PR, aprobación de CODEOWNER y los checks obligatorios. Para incorporar
 revisores después, ver GOVERNANCE.md.
 
 ## Ajustes adicionales verificados

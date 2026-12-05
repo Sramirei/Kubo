@@ -7,4 +7,4 @@ Lee README.md y docs/PROJECT_CONTEXT.md, REQUIREMENTS.md, ARCHITECTURE.md, DESIG
 - Implementar por fases, con pruebas unitarias, integración y smoke tests por plataforma; no presentar datos simulados como reales.
 - Mantener docs actualizados; reportar comandos ejecutados, resultados reales y limitaciones. No incluir secretos ni archivos de usuario en git.
 
-Primera tarea: revisar referencias, documentar ADR inicial y plan; crear scaffold solo después de identificar dependencias y riesgos. Priorizar una vertical de detección y estado de servicios antes de instalación real.
+Antes de entregar: sigue [CONTRIBUTING.md](CONTRIBUTING.md); todo cambio de código incluye pruebas de la misma área (`node scripts/check-pr-tests.mjs`). Trabaja en una rama `feat/` o `fixed/` con commits convencionales en inglés; interfaz y documentación en español.

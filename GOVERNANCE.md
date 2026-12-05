@@ -12,7 +12,8 @@ del propietario se describe más abajo.
 - Al menos una aprobación de CODEOWNER con permisos de escritura.
 - Aprobaciones obsoletas descartadas cuando cambia el código.
 - El último push requiere aprobación de alguien distinto de quien lo hizo.
-- CI obligatoria: `web-checks`, `native-macos-arm64`, `native-macos-intel`, `native-linux-x64`.
+- Pruebas obligatorias con cada cambio de código ([reglas](CONTRIBUTING.md#reglas-para-integrar-un-pr)).
+- CI obligatoria: `pr-rules`, `web-checks`, `native-macos-arm64`, `native-macos-intel`, `native-linux-x64`.
 - Conversaciones resueltas y rama actualizada antes del merge.
 - Sin force-push ni eliminación de `main`.
 - Los bots no aprueban PR. Un pipeline verde no sustituye la revisión humana.
@@ -47,8 +48,9 @@ Se recomienda verificar los checks antes de integrar; la excepción no sustituye
 las pruebas ni autoriza publicar automáticamente los releases.
 
 ## Releases
-Los workflows preparan borradores con instaladores y checksums. Un mantenedor
-revisa evidencias y publica expresamente cuando corresponda. La versión alpha
+El workflow prepara los instaladores y checksums. Lanzado a mano deja un
+borrador; un mantenedor publica expresamente, ya sea subiendo el tag de versión o
+marcando `publish` ([flujo](docs/RELEASING.md)). La versión alpha
 es una fundación de diagnóstico, no un sustituto funcional completo de XAMPP.
 No se publican instaladores sin aclarar estado de firma y plataformas verificadas.
 

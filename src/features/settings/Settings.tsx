@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { FolderCog } from 'lucide-react';
 import { saveStartSection, startSection } from './preferences';
+import './settings.css';
 
 export interface Location { label: string; detail: string; path: string }
 const loadLocations = (): Promise<Location[]> => isTauri() ? invoke('app_locations') : Promise.resolve([]);
@@ -22,7 +23,7 @@ export function Settings({ sections, locations = loadLocations }: { sections: re
     catch { setNotice('No se pudo copiar. Selecciona la ruta y cópiala manualmente.'); }
   }
 
-  return <section className="panel settings" aria-label="Preferencias y carpetas">
+  return <section className="panel preferences" aria-label="Preferencias y carpetas">
     <div className="panel-title"><FolderCog size={21} aria-hidden="true" /><h2>Preferencias y carpetas</h2></div>
     <p><label>Sección al abrir Kubo <select value={start} onChange={event => {
       setStart(event.target.value);

@@ -5,6 +5,7 @@ Base revisada: `fixed/windows-installer` (`1801d6d`, 0.2.0-alpha.2). Correccione
 historial, documentación y búsquedas dirigidas, no línea por línea.
 
 ## Ramas, commits y forma de trabajo
+Foto previa a las correcciones.
 - 35 commits entre el 28-11 y el 05-12; tags `v0.1.0-alpha.1`, `v0.2.0-alpha.1`,
   `v0.2.0-alpha.2` publicados como prerelease. Un PR (#1, integrado); sin issues abiertos.
 - `main` (`11db734`) está 9 commits por detrás de `fixed/windows-installer`.
@@ -28,16 +29,17 @@ historial, documentación y búsquedas dirigidas, no línea por línea.
 | Baja | El formulario proponía siempre el puerto 8088 | Segundo dominio chocaba |
 | Dependencias | `npm audit`: 1 crítica (`cross-spawn`) y 1 baja, solo desarrollo | Lockfile actualizado, 0 avisos |
 
-## Pendiente (orden recomendado)
-1. Probar el diálogo de autorización `.test` en macOS y Linux reales.
-2. Integrar `fixed/windows-installer` y esta rama en `main` con CI completa.
-3. Dominios en 80/443 sin puerto en la URL y HTTPS local: requiere ADR y helper propio.
-4. Dominios con PHP sin mod_php en proveedores externos (Homebrew PHP-FPM) y sin PHP.
-5. Proyectos (R03) y Configuración (R10): pantallas aún sin función.
-6. MariaDB instalable, actualizar/desinstalar componentes, paquetes Linux ARM e Intel Mac.
-7. Firma y notarización. Windows: servidores propios, dominios y MCP.
-8. Documentos desactualizados: `LICENSE-PENDING.md`, «Primera tarea» de `AGENTS.md`,
-   etapas del README.
+## Estado de los pendientes (actualizado el mismo día, 0.3.0-alpha.1)
+| # | Pendiente original | Estado |
+|---|---|---|
+| 1 | Probar el diálogo `.test` en macOS y Linux reales | **Abierto**: requiere equipos reales |
+| 2 | Unificar ramas en `main` | Hecho; la CI sobre el resultado corre al publicar |
+| 3 | Dominios en 80/443 y HTTPS local | **Abierto**: propuesta en [ADR 0016](adr/0016-ports-and-local-https.md), requiere decisión |
+| 4 | PHP sin mod_php en proveedores externos y sitios sin PHP | **Abierto** |
+| 5 | Proyectos (R03) y Configuración (R10) | Proyectos hecho. Configuración muestra carpetas y preferencia de inicio; cambiar rutas sigue como brecha |
+| 6 | MariaDB instalable, actualizar/desinstalar componentes, Linux ARM e Intel Mac | **Abierto**: requiere paquetes con origen y hash verificados por plataforma |
+| 7 | Firma, notarización; Windows con servidores, dominios y MCP | **Abierto**: certificados del propietario y equipos Windows |
+| 8 | Documentos desactualizados | Hecho |
 
 ## Paridad funcional
 Referencias: funciones conocidas de XAMPP y árbol de código de phpMyAdmin
@@ -46,13 +48,13 @@ Referencias: funciones conocidas de XAMPP y árbol de código de phpMyAdmin
 | Función | Referencia | Kubo |
 |---|---|---|
 | Iniciar/detener Apache, PHP, MySQL, logs | XAMPP | Instancias propias (macOS ARM, Ubuntu x64); MariaDB pendiente |
-| Editar `httpd.conf`, `php.ini`, `my.cnf` desde la app | XAMPP | Falta |
+| Editar `php.ini` | XAMPP | Valores comunes por dominio; `httpd.conf` y `my.cnf` faltan |
 | Elegir versión y extensiones de PHP | XAMPP | Falta |
 | Arranque automático, FTP, correo de pruebas | XAMPP | Falta |
-| Virtual hosts y nombres locales | XAMPP (manual) | Disponible con puerto; `.test` en esta rama |
-| Usuarios y privilegios MySQL/MariaDB | phpMyAdmin | Sin formularios (solo PostgreSQL tiene roles) |
-| Importar/exportar volcados `.sql` MySQL | phpMyAdmin | Falta; hay CSV y respaldo JSONL propio |
-| Procesos, variables y estado del servidor | phpMyAdmin | Falta |
+| Virtual hosts y nombres locales | XAMPP (manual) | Disponible con puerto, `.localhost` y `.test` |
+| Usuarios y privilegios MySQL/MariaDB | phpMyAdmin | Implementado por base |
+| Importar/exportar `.sql` MySQL | phpMyAdmin | Implementado |
+| Procesos, variables y estado del servidor | phpMyAdmin | Implementado |
 | Búsqueda en datos, buscar y reemplazar | phpMyAdmin | Falta |
 | Vistas, rutinas, triggers y eventos con formularios | phpMyAdmin | PostgreSQL: catálogo y SQL; MySQL: SQL |
 | Diseñador/diagrama ER | phpMyAdmin, DBeaver | Diagrama PostgreSQL; sin MySQL/SQLite |
@@ -61,8 +63,8 @@ Referencias: funciones conocidas de XAMPP y árbol de código de phpMyAdmin
 | Transferencia entre bases, comparación, tareas programadas | DBeaver | Falta |
 | Gráficas y paneles de resultados | DBeaver | Falta |
 
-Siguiente tanda de mayor valor para sustituir XAMPP: volcados `.sql`, usuarios y
-privilegios MySQL, edición segura de `php.ini` y proyectos.
+Siguiente tanda sugerida: búsqueda en datos, `EXPLAIN`, HTTPS local (ADR 0016) y
+MariaDB instalable.
 
 ## Ingeniería inversa con REA
 Se ejecutó `rea-agents` 7.0.0 en un entorno aislado, sin `setup`, con

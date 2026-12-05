@@ -4,6 +4,22 @@ Revisión: 1 de diciembre de 2026. phpMyAdmin administra **MySQL/MariaDB**;
 Kubo implementa adaptadores locales separados; esta matriz detalla **PostgreSQL**. La comparación identifica
 funciones útiles, no compatibilidad de motores, sintaxis ni paridad total.
 
+## MySQL y MariaDB (2026-12-05)
+
+| Lo más usado de phpMyAdmin | Kubo |
+|---|---|
+| Explorar bases, tablas y vistas; editar filas | Implementado |
+| Estructura: bases, tablas, columnas, índices | Implementado para operaciones comunes; lo avanzado por SQL |
+| Consultas SQL con varios resultados y cancelación | Implementado |
+| Importar y exportar `.sql` | Implementado; ver [guía](MYSQL.md#archivos-sql) |
+| CSV y respaldo propio con restauración | Implementado |
+| Cuentas, contraseñas y privilegios por base | Implementado; privilegios globales, por tabla y roles por SQL |
+| Procesos (con terminar), variables y estado | Implementado en lectura; cambiar variables por SQL |
+| Búsqueda en datos, buscar y reemplazar | Pendiente |
+| Formularios de vistas, rutinas, triggers y eventos | Pendiente; por SQL |
+| Diseñador de relaciones | Pendiente para MySQL |
+| Exportar a PDF, XML u hojas de cálculo | Pendiente |
+
 ## Referencias consultadas
 
 - [Funciones oficiales de phpMyAdmin](https://docs.phpmyadmin.net/en/latest/intro.html).

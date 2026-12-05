@@ -1,3 +1,11 @@
+# Versión 0.3.0-alpha.1
+
+Primera prerelease conjunta: DMG (macOS ARM 15+), DEB (Ubuntu 22.04/24.04 x64) y
+EXE (Windows x64, vista previa). Descárgalos de
+[Releases](https://github.com/Sramirei/Kubo/releases) cuando aparezca publicada;
+[notas](releases/0.3.0-alpha.1.md). Los pasos de las secciones siguientes valen
+cambiando el número de versión. Las secciones anteriores quedan como historial.
+
 # Windows — preview publicado 0.2.0-alpha.2
 
 [Descargar instalador Windows x64](https://github.com/Sramirei/Kubo/releases/download/v0.2.0-alpha.2/Kubo_0.2.0-alpha.2_x64-setup.exe)

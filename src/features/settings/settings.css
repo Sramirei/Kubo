@@ -1,0 +1,9 @@
+.preferences { padding: 18px 22px; margin-top: 16px; max-width: 740px; }
+.preferences h3 { margin: 18px 0 6px; font-size: 14px; }
+.preferences select, .preferences button { padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+.preferences select option { color: #111; }
+.preferences dl { margin: 0; }
+.preferences dl > div { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.preferences dt { font-weight: 600; margin-bottom: 4px; }
+.preferences dd { margin: 0; overflow-wrap: anywhere; text-align: left; }
+.preferences p { font-size: 13px; }

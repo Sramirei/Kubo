@@ -24,6 +24,35 @@ Puedes fijar entre 1 y 120 segundos de ejecución. Al cancelar, Kubo solicita ce
 
 Kubo selecciona las rutas mediante el diálogo del sistema. La exportación se publica de forma atómica en un nombre nuevo. El usuario de conexión necesita permisos de lectura para exportar y de inserción para importar.
 
+## Archivos `.sql`
+
+**Exportar .sql** escribe la base seleccionada desde una instantánea consistente:
+definiciones de tablas, filas en `INSERT` por lotes (binarios y `BIT` sin pérdida),
+funciones, procedimientos, vistas, triggers y eventos, sin cláusulas `DEFINER`.
+No incluye cuentas ni privilegios. Los objetos que no sean tablas o vistas, como
+secuencias, detienen la exportación con un mensaje.
+
+**Importar .sql** ejecuta el archivo en la base elegida, sentencia por sentencia,
+y pide escribir el nombre de la base para confirmar. Reconoce comillas,
+comentarios, comentarios ejecutables y `DELIMITER`, y acepta volcados de
+`mariadb-dump`. Se detiene en el primer error e informa la línea y cuántas
+sentencias se aplicaron: **no es transaccional** y lo aplicado permanece. Un
+volcado puede contener cualquier SQL permitido a tu usuario; importa solo archivos
+de confianza. Los objetos con `DEFINER` de otra cuenta requieren privilegios de
+administración. Cada sentencia admite hasta 64 MiB.
+
+## Usuarios y servidor
+
+La pestaña **Usuarios y servidor** lista las cuentas, muestra sus privilegios sin
+hashes de contraseña, crea cuentas, cambia contraseñas, concede privilegios por
+base (con perfiles predefinidos), los revoca y elimina cuentas. Cada cambio exige
+escribir `usuario@equipo`. Las cuentas internas del servidor y la cuenta de la
+conexión actual están protegidas. Se necesitan los privilegios correspondientes.
+Los privilegios globales, por tabla o columna, y los roles se gestionan con SQL.
+
+**Procesos y variables** muestra la lista de procesos, las variables y el estado
+global, y permite terminar un proceso confirmando su identificador.
+
 ## Respaldo y restauración
 
 **Respaldar base** genera un archivo JSONL de Kubo para bases visibles de usuario con tablas InnoDB. El respaldo transmite las filas tipadas de una instantánea de InnoDB y guarda las definiciones de tablas y objetos programables visibles. Evita cambios de estructura mientras se genera una copia. El archivo conserva columnas, índices, restricciones internas, vistas, funciones, procedimientos, triggers y eventos que cumplan las restricciones de restauración. [Instantáneas de transacción en MariaDB](https://mariadb.com/docs/server/ha-and-performance/standard-replication/enhancements-for-start-transaction-with-consistent-snapshot).
@@ -36,4 +65,4 @@ Las transferencias de archivos se hacen en segundo plano. El tamaño total de co
 
 ## Verificación
 
-`node scripts/test-mysql.mjs` crea y elimina una instancia MariaDB desechable. Usa la instalación existente de XAMPP en macOS o un directorio indicado con `KUBO_MARIADB_BASE`. El script inicializa un directorio privado y usa un puerto loopback aleatorio. Las pruebas validan MariaDB 10.4.28 en macOS. MySQL de Oracle, Linux y otros lanzamientos quedan pendientes de una ejecución real. `npx vitest run src/features/databases/mysql/MysqlWorkspace.test.tsx` prueba los flujos visuales con un cliente inyectado.
+`node scripts/test-mysql.mjs` crea y elimina una instancia MariaDB desechable. Incluye ida y vuelta de volcados `.sql` comparada con `CHECKSUM`, importación de un volcado de `mariadb-dump` y gestión de cuentas (MariaDB 10.11.14 en Ubuntu 24.04, 2026-12-05). Usa la instalación existente de XAMPP en macOS o un directorio indicado con `KUBO_MARIADB_BASE`. El script inicializa un directorio privado y usa un puerto loopback aleatorio. Las pruebas validan MariaDB 10.4.28 en macOS. MySQL de Oracle, Linux y otros lanzamientos quedan pendientes de una ejecución real. `npx vitest run src/features/databases/mysql/MysqlWorkspace.test.tsx` prueba los flujos visuales con un cliente inyectado.

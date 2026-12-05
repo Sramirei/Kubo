@@ -15,6 +15,17 @@ Los proyectos HTML siguen usando el proveedor Apache/mod_php y su sonda PHP inde
 
 La app ejecuta código PHP con los permisos del usuario. Publica solo proyectos confiables. Las reglas `.htaccess` de front controller se conservan, sin escribirlas. El acceso queda limitado a loopback; el nombre Host diferente se rechaza con 421. No se ofrece HTTPS ni ejecución en 80/443.
 
+## Valores de PHP por dominio
+
+El botón **PHP** de un dominio detenido ajusta memoria (16–4096 MB), subida máxima
+(1–2048 MB; `post_max_size` queda 8 MB por encima), tiempo de ejecución
+(1–3600 s), mostrar errores y zona horaria. Se aplican solo a ese dominio, con
+`php_admin_value` en mod_php o en su pool PHP-FPM propio, y se guardan en
+`<dominio>/php-settings.json`. El `php.ini` del proveedor no se modifica y
+**Volver a los del proveedor** elimina el archivo. La aplicación sobre un sitio en
+marcha se verificó con Apache y mod_php; PHP-FPM propio solo tiene prueba de la
+configuración generada.
+
 ## Archivos y compatibilidad de `.htaccess`
 
 Además de archivos ocultos, manifiestos de dependencias y carpetas internas,
