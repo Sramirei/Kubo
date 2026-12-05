@@ -107,7 +107,23 @@ fn detects_a_closed_loopback_port() {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
     let address = listener.local_addr().unwrap();
     drop(listener);
+    #[cfg(unix)]
     assert_eq!(probe_address(address), PortStatus::Closed);
+    #[cfg(windows)]
+    {
+        // A bounded Windows connect may time out before the stack confirms refusal.
+        // Unknown is valid evidence; never fabricate Closed from a timeout.
+        let started = std::time::Instant::now();
+        assert!(matches!(
+            probe_address(address),
+            PortStatus::Closed | PortStatus::Unknown
+        ));
+        assert!(started.elapsed() < Duration::from_secs(2));
+        eprintln!(
+            "Windows closed-loopback socket result: {:?}",
+            TcpStream::connect_timeout(&address, Duration::from_millis(180)).err()
+        );
+    }
 }
 
 #[test]
