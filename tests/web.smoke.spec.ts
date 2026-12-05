@@ -20,7 +20,7 @@ test('web preview is honest, searchable and navigable', async ({ page }) => {
   for (const section of ['Proyectos']) {
     await page.getByRole('navigation').getByRole('button', { name: section, exact: true }).click();
     await expect(page.getByRole('heading', { name: section, exact: true })).toBeVisible();
-    await expect(page.locator('.upcoming')).toContainText(/todavía no/);
+    await expect(page.getByRole('alert')).toContainText('Abre Kubo como aplicación de escritorio');
   }
   await page.getByRole('navigation').getByRole('button', { name: 'Dominios locales', exact: true }).click();
   await expect(page.getByRole('heading', {name:'Dominios PHP',exact:true})).toBeVisible();

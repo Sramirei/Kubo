@@ -3,7 +3,9 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { FolderOpen, Globe, Play, Plus, RefreshCw, Square, Trash2 } from 'lucide-react';
 import { Tooltip } from '../../Tooltip';
 import { domainsClient } from './client';
-import type { DomainProvider, DomainsClient, DomainStatus, ResolutionPlan } from './types';
+import { takeDomainDraft } from './draft';
+import { PhpSettingsForm } from './PhpSettingsForm';
+import type { DomainProvider, DomainsClient, DomainStatus, PhpSettings, ResolutionPlan } from './types';
 import './domains.css';
 function Action({ tip, children, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { tip: string }) {
   return <Tooltip content={tip}><button type="button" {...props}>{children}</button></Tooltip>;
@@ -31,6 +33,7 @@ export function DomainWorkspace({ client = domainsClient, query = '' }: { client
   const [draft, setDraft] = useState({ domain: '', projectPath: '', port: '8088', providerId: '' });
   const [remove, setRemove] = useState<string | null>(null);
   const [plan, setPlan] = useState<ResolutionPlan | null>(null);
+  const [php, setPhp] = useState<{ domain: string; saved: PhpSettings | null } | null>(null);
   const [logs, setLogs] = useState<{ domain: string; text: string } | null>(null);
   useEffect(() => {
     let disposed = false;
@@ -39,6 +42,10 @@ export function DomainWorkspace({ client = domainsClient, query = '' }: { client
         const [items, detected] = await Promise.all([client.list(), client.providers()]);
         if (disposed) return;
         setDomains(items); setProviders(detected); setError('');
+        const folder = takeDomainDraft();
+        const provider = detected.find(p => p.available);
+        if (folder && provider) { setDraft({ domain: '', projectPath: folder, port: freePort(items), providerId: provider.id }); setCreating(true); }
+        else if (folder) setError('Para crear el dominio se necesita Apache y PHP compatibles.');
       } catch (e) { if (!disposed) setError(errorText(e)); }
       finally { if (!disposed) setLoading(false); }
     }
@@ -71,6 +78,7 @@ export function DomainWorkspace({ client = domainsClient, query = '' }: { client
         <div className="domain-info"><h3>{d.config.domain}</h3><p className="domain-path">{d.config.documentRoot}</p><div className="domain-meta"><span className={`badge ${d.state === 'php_ready' ? 'detected' : ''}`}>{d.state === 'php_ready' ? 'PHP listo' : d.state === 'error' ? 'Error al iniciar' : 'Detenido'}</span><span>HTTP · {d.config.port}</span><span>{d.resolution === 'browser_localhost' ? 'Resolución .localhost del navegador' : d.resolution === 'hosts_entry_present' ? 'Entrada local encontrada' : d.resolution === 'hosts_conflict' ? 'Conflicto de resolución' : 'Resolución pendiente'}</span></div>{d.state === 'php_ready' && <div><code>{d.url}</code><Action aria-label={`Abrir ${d.url}`} tip="Abrir el dominio validado en el navegador del sistema" disabled={busy||!['browser_localhost','hosts_entry_present'].includes(d.resolution)} onClick={()=>void run(()=>client.open(d.config.domain))}>Abrir en navegador</Action></div>}{d.error && <p className="domain-error" role="alert">{d.error}</p>}</div>
         <div className="domain-actions"><Action tip={d.state === 'php_ready' ? 'Detener únicamente el Apache iniciado por Kubo' : 'Validar configuración e iniciar Apache propio; ejecutar prueba PHP'} disabled={busy} onClick={() => void run(async () => { const result = d.state === 'php_ready' ? await client.stop(d.config.domain) : await client.start(d.config.domain); if (result.error) setError(result.error); })}>{d.state === 'php_ready' ? <Square size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}{d.state === 'php_ready' ? 'Detener' : 'Iniciar'}</Action>
         <Action tip="Revisar la resolución del nombre y cambios propuestos del sistema" disabled={busy} onClick={() => void run(async () => { setPlan(await client.resolutionPlan(d.config.domain)); })}>Resolución</Action>
+        <Action tip="Ajustar memoria, subidas, tiempo y errores de PHP en este dominio" disabled={busy} onClick={() => void run(async () => { setPhp({ domain: d.config.domain, saved: await client.phpSettings(d.config.domain) }); })}>PHP</Action>
         <Action tip="Ver la salida reciente del Apache de este dominio" disabled={busy} onClick={() => void run(async () => { setLogs({ domain: d.config.domain, text: await client.logs(d.config.domain) }); })}>Logs</Action>
         <Action tip={d.state === 'php_ready' ? 'Detén el dominio antes de eliminar su configuración' : 'Eliminar solo la configuración de Kubo; conservar el proyecto'} aria-label={`Eliminar configuración de ${d.config.domain}`} disabled={busy || d.state === 'php_ready'} onClick={() => setRemove(d.config.domain)}><Trash2 size={14} aria-hidden="true" /></Action></div>
       </article>)}</div>}
@@ -88,6 +96,7 @@ export function DomainWorkspace({ client = domainsClient, query = '' }: { client
     </form></Dialog>}
     {remove && <Dialog title="Eliminar configuración" close={() => setRemove(null)} busy={busy}><p>Se eliminará la configuración de {remove} de Kubo. Los archivos del proyecto se conservan. Si añadiste una entrada del sistema manualmente, revierte solo su línea marcada.</p>{domains.some(d => d.config.domain === remove && d.resolution === 'hosts_entry_present') && <p className="domain-note">Este dominio todavía tiene una entrada en /etc/hosts. Para quitar la que aplicó Kubo, cancela y usa Resolución antes de eliminar.</p>}<div className="domain-form-actions"><button disabled={busy} onClick={() => setRemove(null)}>Cancelar</button><button disabled={busy} onClick={() => void run(async () => { await client.remove(remove); setRemove(null); })}>Eliminar configuración</button></div>{error && <p role="alert">{error}</p>}</Dialog>}
     {plan && <Dialog title={`Resolución de ${plan.domain}`} close={() => setPlan(null)} busy={busy}><p>{plan.instructions}</p>{plan.diff && <><h3>{plan.applied ? 'Aplicado por Kubo · cambio para revertir' : 'Cambio propuesto · no aplicado'}</h3><pre>{plan.diff}</pre><h3>Reversión</h3><pre>{plan.rollback}</pre></>}{error && <p className="domain-error" role="alert">{error}</p>}{busy && <p role="status">Esperando la autorización del sistema…</p>}{plan.action && <div className="domain-form-actions"><button type="button" disabled={busy} onClick={() => { const { domain, action, revision } = plan; if (action) void run(async () => { setPlan(await client.applyResolution(domain, action, revision)); }); }}>{plan.action === 'add' ? 'Aplicar resolución' : 'Quitar resolución'}</button></div>}</Dialog>}
+    {php && <Dialog title={`PHP de ${php.domain}`} close={() => setPhp(null)} busy={busy}><PhpSettingsForm saved={php.saved} busy={busy} running={domains.some(d => d.config.domain === php.domain && d.state === 'php_ready')} save={settings => void run(async () => { await client.savePhpSettings(php.domain, settings); setPhp(null); })} />{error && <p className="domain-error" role="alert">{error}</p>}</Dialog>}
     {logs && <Dialog title={`Logs de ${logs.domain}`} close={() => setLogs(null)}><pre>{logs.text || 'No hay salida reciente. Inicia el dominio para obtener logs.'}</pre></Dialog>}
   </div>;
 }

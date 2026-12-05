@@ -5,6 +5,8 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
   return invoke<T>(command, args);
 }
 export const domainsClient: DomainsClient = {
+  phpSettings: domain => call('domain_php_settings', { domain }),
+  savePhpSettings: (domain, settings) => call('domain_save_php_settings', { domain, settings }),
   providers: () => call('domain_providers'),
   list: () => call('domain_list'),
   create: input => call('domain_create', { input }),

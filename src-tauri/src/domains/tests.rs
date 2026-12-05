@@ -659,9 +659,9 @@ fn resolution_apply_checks_consent_state_and_confirms_the_result() {
 fn fpm_provider_forwards_authorization_and_reuses_its_socket_folder() {
     let temp = tempfile::tempdir().unwrap();
     let folder = temp.path().canonicalize().unwrap();
-    write_fpm_config(&folder).unwrap();
+    write_fpm_config(&folder, &None).unwrap();
     let first = fpm_socket(&folder).unwrap();
-    write_fpm_config(&folder).unwrap();
+    write_fpm_config(&folder, &None).unwrap();
     assert_eq!(fpm_socket(&folder).unwrap(), first);
     let config = apache_config(
         &DomainConfig {
@@ -688,4 +688,74 @@ fn fpm_provider_forwards_authorization_and_reuses_its_socket_folder() {
     assert!(config.contains("CGIPassAuth On"));
     assert!(config.contains("application/pdf .pdf"));
     let _ = fs::remove_dir(first.parent().unwrap());
+}
+
+#[test]
+fn php_settings_are_validated_stored_and_removed_with_the_domain() {
+    let (temp, manager) = manager();
+    let Some(provider) = available() else {
+        return;
+    };
+    let path = project(&temp);
+    manager.create(input(path, provider.id, 18471)).unwrap();
+    let domain = manager.list().unwrap()[0].config.domain.clone();
+    assert_eq!(manager.php_settings(&domain).unwrap(), None);
+    let mut settings = PhpSettings {
+        memory_limit_mb: 256,
+        upload_max_mb: 64,
+        timezone: "America/Bogota".into(),
+        ..PhpSettings::default()
+    };
+    manager
+        .save_php_settings(&domain, Some(settings.clone()))
+        .unwrap();
+    assert_eq!(
+        manager.php_settings(&domain).unwrap(),
+        Some(settings.clone())
+    );
+    settings.timezone = "x\"\nLoadModule".into();
+    assert!(manager.save_php_settings(&domain, Some(settings)).is_err());
+    manager.remove(&domain).unwrap();
+    assert!(!manager.root.join(domain).exists());
+}
+
+#[test]
+#[ignore = "Starts only an owned Apache/mod_php against a temporary project. Run explicitly on a compatible installation."]
+fn real_php_settings_reach_the_running_site() {
+    let (temp, manager) = manager();
+    let provider = available().expect("Apache and PHP are required");
+    let path = project(&temp);
+    std::fs::write(
+        std::path::Path::new(&path).join("public/index.php"),
+        "<?php echo ini_get('memory_limit'),'|',ini_get('upload_max_filesize'),'|',ini_get('post_max_size'),'|',ini_get('max_execution_time'),'|',ini_get('date.timezone'),'|',ini_get('display_errors');",
+    )
+    .unwrap();
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    manager.create(input(path, provider.id, port)).unwrap();
+    let domain = manager.list().unwrap()[0].config.domain.clone();
+    manager
+        .save_php_settings(
+            &domain,
+            Some(PhpSettings {
+                memory_limit_mb: 300,
+                upload_max_mb: 40,
+                max_execution_seconds: 90,
+                display_errors: true,
+                timezone: "America/Bogota".into(),
+            }),
+        )
+        .unwrap();
+    let started = manager.start(&domain).unwrap();
+    assert_eq!(started.error, None);
+    assert!(manager.save_php_settings(&domain, None).is_err());
+    let response = audit_request(port, &domain, "/index.php");
+    manager.stop(&domain).unwrap();
+    assert!(
+        response.contains("300M|40M|48M|90|America/Bogota|1"),
+        "{response}"
+    );
 }

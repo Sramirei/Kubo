@@ -7,6 +7,8 @@ const item: DomainStatus = { config: { domain: 'app.localhost', projectPath: '/t
 function fixture(): DomainsClient {
   let domains: DomainStatus[] = [];
   return {
+    phpSettings: vi.fn(async () => null),
+    savePhpSettings: vi.fn(async () => undefined),
     providers: vi.fn(async () => [{ id: 'xampp-macos', label: 'XAMPP · Apache/PHP', apachePath: '/Applications/XAMPP/xamppfiles/bin/httpd', available: true, reason: null }]),
     list: vi.fn(async () => [...domains]),
     create: vi.fn(async input => { const created = { ...item, config: { ...input, documentRoot: `${input.projectPath}/public` } }; domains = [created]; return created; }),
@@ -73,5 +75,13 @@ describe('domain workspace', () => {
     await screen.findByText('Cambio propuesto · no aplicado');
     expect(screen.getByText('Revisa la línea propuesta.')).toBeVisible();
     expect(client.applyResolution).not.toHaveBeenCalled();
+  });
+  it('saves typed PHP limits only while the domain is stopped', async () => {
+    const client = fixture(); vi.mocked(client.list).mockResolvedValue([item]);
+    render(<DomainWorkspace client={client} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'PHP' }));
+    fireEvent.change(await screen.findByLabelText('Memoria (MB)'), { target: { value: '512' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar valores PHP' }));
+    await waitFor(() => expect(client.savePhpSettings).toHaveBeenCalledWith('app.localhost', expect.objectContaining({ memoryLimitMb: 512 })));
   });
 });

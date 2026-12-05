@@ -14,32 +14,33 @@ import { ServiceCard } from './features/diagnostics/ServiceCard';
 import { Tooltip } from './Tooltip';
 import { DomainWorkspace } from './features/domains/DomainWorkspace';
 import { DatabaseHub } from './features/databases/DatabaseHub';
+import { Projects } from './features/projects/Projects';
+import { Settings } from './features/settings/Settings';
+import { startSection } from './features/settings/preferences';
+import { requestDomainDraft } from './features/domains/draft';
 
 const sections = [
   { name: 'Inicio', icon: Home, description: 'Consulta las instalaciones detectadas, sus versiones y los puertos locales.' },
-  { name: 'Proyectos', icon: Folder, description: 'Registro y configuración de proyectos locales. Todavía no disponible.' },
+  { name: 'Proyectos', icon: Folder, description: 'Registra carpetas de proyectos, su tecnología y comando de arranque, y crea dominios desde ellas.' },
   { name: 'Bases de datos', icon: Database, description: 'Administra PostgreSQL, SQLite, MySQL/MariaDB y MongoDB locales: datos, estructura, consultas y respaldos.' },
   { name: 'Catálogo', icon: Box, description: 'Instala componentes verificados y prepara instancias propias con el asistente.' },
   { name: 'Lenguajes', icon: Code2, description: 'Consulta los lenguajes y runtimes instalados y sus versiones.' },
   { name: 'Dominios locales', icon: Globe, description: 'Publica proyectos PHP o HTML en dominios locales. Para .test, revisa y aplica la resolución con autorización del sistema.' },
   { name: 'Herramientas', icon: Wrench, description: 'Revisa las instalaciones, puertos y el alcance del diagnóstico.' },
-  { name: 'Configuración', icon: Settings2, description: 'Consulta la versión, las plataformas compatibles y la licencia de Kubo.' },
+  { name: 'Configuración', icon: Settings2, description: 'Preferencias, carpetas que usa Kubo, versión y licencia.' },
 ] as const;
 type Section = typeof sections[number]['name'];
 
-const upcoming: Partial<Record<Section, string>> = {
-  Proyectos: 'El registro de carpetas y la configuración de arranque de proyectos todavía no están disponibles.',
-
-
-};
+function initialSection(): Section {
+  const saved = startSection();
+  return sections.find(section => section.name === saved)?.name ?? 'Inicio';
+}
 
 export function App({ inspect = inspectEnvironment }: { inspect?: InspectEnvironment }) {
-  const [page, setPage] = useState<Section>('Inicio');
+  const [page, setPage] = useState<Section>(initialSection);
   const [query, setQuery] = useState('');
   const search = useRef<HTMLInputElement>(null);
   const diagnostics = useDiagnostics(inspect);
-  const selected = sections.find(section => section.name === page)!;
-  const CurrentIcon = selected.icon;
   const services = diagnostics.report?.services.filter(service =>
     (page !== 'Inicio' || service.binaryStatus === 'detected') &&
     (page !== 'Lenguajes' || service.kind === 'runtime') &&
@@ -79,7 +80,7 @@ export function App({ inspect = inspectEnvironment }: { inspect?: InspectEnviron
     <aside className="sidebar"><div className="brand"><span className="brand-mark"><img src="/brand/symbol.png" alt="" width="32" height="36" /></span><span>Kubo</span></div>
       <nav aria-label="Navegación principal">{sections.map(({ name, icon: Icon, description }) => <Tooltip key={name} content={description} placement="right"><button onClick={() => navigate(name)} aria-label={name} aria-current={page === name ? 'page' : undefined}><Icon size={20} aria-hidden="true" /><span>{name}</span></button></Tooltip>)}</nav>
     </aside>
-    <div className="workspace"><header className="toolbar"><label className="search"><Search size={17} aria-hidden="true" /><Tooltip content={page === 'Bases de datos' ? 'Filtra tablas por nombre o esquema. ⌘K o Ctrl+K enfoca la búsqueda.' : page==='Dominios locales'?'Filtra dominios por nombre, carpeta o puerto.': 'Filtra los servicios por nombre o puerto. Atajo: ⌘K o Ctrl+K; Escape borra la búsqueda.'} className="search-field-tooltip"><input ref={search} type="search" aria-label={page==='Catálogo'?'Buscar componentes':page === 'Bases de datos' ? 'Buscar tablas' : page === 'Dominios locales'?'Buscar dominios':'Buscar servicios'} placeholder={page==='Catálogo'?'Buscar componentes…':page === 'Bases de datos' ? 'Buscar tablas…' : page === 'Dominios locales'?'Buscar dominios o proyectos…':'Buscar servicios o puertos…'} value={query} onChange={event => {
+    <div className="workspace"><header className="toolbar"><label className="search"><Search size={17} aria-hidden="true" /><Tooltip content={page === 'Bases de datos' ? 'Filtra tablas por nombre o esquema. ⌘K o Ctrl+K enfoca la búsqueda.' : page==='Dominios locales'?'Filtra dominios por nombre, carpeta o puerto.': 'Filtra los servicios por nombre o puerto. Atajo: ⌘K o Ctrl+K; Escape borra la búsqueda.'} className="search-field-tooltip"><input ref={search} type="search" aria-label={page==='Catálogo'?'Buscar componentes':page === 'Bases de datos' ? 'Buscar tablas' : page === 'Dominios locales'?'Buscar dominios':page === 'Proyectos'?'Buscar proyectos':'Buscar servicios'} placeholder={page==='Catálogo'?'Buscar componentes…':page === 'Bases de datos' ? 'Buscar tablas…' : page === 'Dominios locales'?'Buscar dominios o proyectos…':page === 'Proyectos'?'Buscar proyectos…':'Buscar servicios o puertos…'} value={query} onChange={event => {
         setQuery(event.target.value);
       }} /></Tooltip><kbd>⌘ / Ctrl K</kbd></label>
       <Tooltip className="refresh-tooltip" content={diagnostics.status === 'loading' ? 'Revisando instalaciones y puertos locales…' : 'Volver a detectar instalaciones, versiones y disponibilidad de los puertos.'}><button className="icon-button" aria-label="Actualizar diagnóstico" disabled={diagnostics.status === 'loading'} onClick={() => void diagnostics.refresh()}><RefreshCw size={17} aria-hidden="true" /></button></Tooltip></header>
@@ -87,11 +88,11 @@ export function App({ inspect = inspectEnvironment }: { inspect?: InspectEnviron
         <Installer catalog={page==='Catálogo'} query={page==='Catálogo'?query:''} onDone={()=>navigate('Inicio')} onView={()=>navigate('Catálogo')}/>
         <div hidden={page !== 'Bases de datos'}><DatabaseHub query={page === 'Bases de datos' ? query : ''} /></div>
         {page === 'Catálogo'?null:page === 'Dominios locales'?<DomainWorkspace query={query}/>: page === 'Bases de datos' ? null : ['Inicio', 'Lenguajes', 'Herramientas'].includes(page) ? <>{page==='Inicio'&&<ServicesPanel onConnect={config=>{navigate('Bases de datos');requestServiceConnection(config);}}/>}{diagnosticPanel}
-          {page === 'Inicio' && <><div className="overview-grid"><section className="panel recent-projects"><div className="panel-heading"><div className="panel-title"><Folder size={20} aria-hidden="true" /><h2>Proyectos recientes</h2></div><Tooltip content="Abrir la sección de proyectos y consultar su disponibilidad."><button className="text-button" onClick={() => navigate('Proyectos')}>Ver proyectos <ArrowRight size={15} aria-hidden="true" /></button></Tooltip></div><div className="empty-projects"><Folder size={30} strokeWidth={1.3} aria-hidden="true" /><p>El registro de proyectos todavía no está disponible.</p></div></section>
+          {page === 'Inicio' && <><div className="overview-grid"><section className="panel recent-projects"><div className="panel-heading"><div className="panel-title"><Folder size={20} aria-hidden="true" /><h2>Proyectos recientes</h2></div><Tooltip content="Abrir el registro de proyectos."><button className="text-button" onClick={() => navigate('Proyectos')}>Ver proyectos <ArrowRight size={15} aria-hidden="true" /></button></Tooltip></div><div className="empty-projects"><Folder size={30} strokeWidth={1.3} aria-hidden="true" /><p>Registra tus carpetas en Proyectos para crear dominios desde ellas.</p></div></section>
           <section className="panel environment"><div className="panel-title"><Activity size={20} aria-hidden="true" /><h2>Este entorno</h2></div><dl><div><dt>Plataforma</dt><dd>{diagnostics.report ? `${diagnostics.report.platform} · ${diagnostics.report.architecture}` : 'Sin verificar'}</dd></div><div><dt>Última revisión</dt><dd>{diagnostics.report ? new Date(diagnostics.report.inspectedAt).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' }) : 'Pendiente'}</dd></div><div><dt>Modo</dt><dd>Diagnóstico de solo lectura</dd></div></dl></section></div>
           <div className="quick-grid">{(['Bases de datos', 'Catálogo', 'Dominios locales'] as const).map(name => { const item = sections.find(section => section.name === name)!; const Icon = item.icon; return <Tooltip key={name} className="quick-tooltip" content={item.description}><button className="quick-card" aria-label={name} onClick={() => navigate(name)}><div><Icon size={24} strokeWidth={1.5} aria-hidden="true" /><ArrowRight size={17} aria-hidden="true" /></div><h2>{name}</h2></button></Tooltip>; })}</div></>}
           {page === 'Herramientas' && <section className="panel explanatory"><h2>Qué revisa Kubo</h2><p>Comprueba las instalaciones existentes, sus versiones y los puertos locales. No lee credenciales ni inicia, detiene o modifica servicios externos.</p></section>}
-        </> : page === 'Configuración' ? <><section className="panel settings"><div className="panel-title"><ShieldCheck size={23} aria-hidden="true" /><h2>Información de la aplicación</h2></div><p>Las preferencias todavía no están disponibles. El diagnóstico no modifica archivos del sistema.</p><dl><div><dt>Versión</dt><dd>{version}</dd></div><div><dt>Plataformas objetivo</dt><dd>macOS y Linux</dd></div><div><dt>Licencia</dt><dd>MIT · Código abierto</dd></div></dl></section><AgentSettings onOpened={proposal=>{navigate('Bases de datos');openAgentProposal(proposal);}}/></> : <section className="panel upcoming"><span className="upcoming-icon"><CurrentIcon size={34} strokeWidth={1.4} aria-hidden="true" /></span><p>{upcoming[page]}</p><Tooltip content="Volver al diagnóstico de instalaciones y puertos."><button onClick={() => navigate('Inicio')}>Volver al inicio <ArrowRight size={15} aria-hidden="true" /></button></Tooltip></section>}
+        </> : page === 'Configuración' ? <><section className="panel settings"><div className="panel-title"><ShieldCheck size={23} aria-hidden="true" /><h2>Información de la aplicación</h2></div><p>El diagnóstico no modifica archivos del sistema.</p><dl><div><dt>Versión</dt><dd>{version}</dd></div><div><dt>Plataformas objetivo</dt><dd>macOS y Linux · Windows en vista previa</dd></div><div><dt>Licencia</dt><dd>MIT · Código abierto</dd></div></dl></section><Settings sections={sections.map(section => section.name)}/><AgentSettings onOpened={proposal=>{navigate('Bases de datos');openAgentProposal(proposal);}}/></> : <Projects query={query} onDomain={path=>{requestDomainDraft(path);navigate('Dominios locales');}}/>}
       </main>
     </div>
   </div>;

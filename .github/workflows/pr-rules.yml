@@ -1,0 +1,35 @@
+name: Pull request rules
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+permissions:
+  contents: read
+concurrency:
+  group: pr-rules-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  rules:
+    name: pr-rules
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Require tests for code changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+        run: |
+          # Prefer the rules already reviewed on the base branch.
+          if git show "$BASE_SHA:scripts/check-pr-tests.mjs" > "$RUNNER_TEMP/check-pr-tests.mjs" 2>/dev/null; then
+            node "$RUNNER_TEMP/check-pr-tests.mjs"
+          else
+            node scripts/check-pr-tests.mjs
+          fi

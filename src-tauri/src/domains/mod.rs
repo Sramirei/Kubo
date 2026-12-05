@@ -1,5 +1,7 @@
 //! Local Apache/PHP virtual hosts. No system configuration or external process ownership.
 mod hosts;
+mod php;
+pub use php::PhpSettings;
 mod supervisor;
 pub use hosts::HostsAction;
 pub(crate) fn run_supervisor_mode() -> Option<i32> {
@@ -24,13 +26,14 @@ use std::time::{Duration, Instant};
 const LOG_LIMIT: usize = 16384;
 const MAX_DOMAINS: usize = 32;
 /// Everything Kubo writes per domain, apart from the health and temp folders.
-const OWNED_FILES: [&str; 6] = [
+const OWNED_FILES: [&str; 7] = [
     "httpd.conf",
     "httpd.pid",
     "health/index.php",
     "php-fpm.conf",
     "php-fpm.pid",
     "fpm-socket-id",
+    php::FILE,
 ];
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -605,7 +608,7 @@ impl DomainManager {
             format!("<?php header('Content-Type: text/plain'); echo '{token}';").as_bytes(),
         )?;
         if p.fpm.is_some() {
-            write_fpm_config(&folder)?;
+            write_fpm_config(&folder, &read_php_settings(&folder)?)?;
         }
         let conf = folder.join("httpd.conf");
         // XAMPP macOS runs translated binaries; loading mod_php can exceed five
@@ -745,6 +748,44 @@ impl DomainManager {
                 .get_mut(domain)
                 .is_some_and(|r| matches!(r.child.try_wait(), Ok(None))),
         )
+    }
+    /// Saved PHP settings, or `None` while the provider defaults apply.
+    pub fn php_settings(&self, domain: &str) -> Result<Option<PhpSettings>, String> {
+        let domain = validate_domain(domain)?;
+        let inner = self.inner.lock().map_err(io_error)?;
+        if !inner.configs.iter().any(|c| c.domain == domain) {
+            return Err("Dominio no registrado.".into());
+        }
+        read_php_settings(&self.root.join(domain))
+    }
+    pub fn save_php_settings(
+        &self,
+        domain: &str,
+        settings: Option<PhpSettings>,
+    ) -> Result<(), String> {
+        let domain = validate_domain(domain)?;
+        if let Some(settings) = &settings {
+            settings.validate()?;
+        }
+        let inner = self.inner.lock().map_err(io_error)?;
+        if !inner.configs.iter().any(|c| c.domain == domain) {
+            return Err("Dominio no registrado.".into());
+        }
+        if inner.running.contains_key(&domain) {
+            return Err("Detén el dominio antes de cambiar su configuración PHP.".into());
+        }
+        let folder = self.root.join(&domain);
+        private_dir(&folder)?;
+        let file = folder.join(php::FILE);
+        reject_symlink(&file)?;
+        match settings {
+            Some(settings) => atomic_write(
+                &file,
+                &serde_json::to_vec_pretty(&settings).map_err(io_error)?,
+            ),
+            None if file.exists() => fs::remove_file(file).map_err(io_error),
+            None => Ok(()),
+        }
     }
     pub fn logs(&self, domain: &str) -> Result<String, String> {
         let domain = validate_domain(domain)?;
@@ -972,6 +1013,11 @@ fn apache_config(
             ));
         }
     }
+    let settings = read_php_settings(folder)?;
+    // The proxy and the worker must outlive the longest allowed script.
+    let timeout = settings
+        .as_ref()
+        .map_or(20, |s| s.max_execution_seconds.max(20));
     // mod_proxy_fcgi drops Authorization unless asked; Bearer/Basic APIs need it.
     let pass_auth = if p.fpm.is_some() {
         "CGIPassAuth On"
@@ -1017,13 +1063,17 @@ fn apache_config(
         let temp = safe_path(&folder.join("php-temp"))?;
         (format!("php_admin_flag log_errors On\n  php_admin_value error_log /dev/stderr\n  php_admin_value session.save_path \"{temp}\"\n  php_admin_value upload_tmp_dir \"{temp}\"\n  php_admin_value sys_temp_dir \"{temp}\""),"SetHandler application/x-httpd-php".into())
     };
+    let php_admin = match &settings {
+        Some(settings) if p.fpm.is_none() => format!("{php_admin}{}", settings.apache()),
+        _ => php_admin,
+    };
     config.push_str(&format!(
         r#"ErrorLog /dev/stderr
 LogLevel warn
 ServerTokens Prod
 ServerSignature Off
 TraceEnable Off
-Timeout 20
+Timeout {timeout}
 KeepAlive Off
 StartServers 1
 MinSpareServers 1
@@ -1097,6 +1147,7 @@ DirectoryIndex index.php index.html index.htm
         php_admin=php_admin,
         php_handler=php_handler,
         pass_auth=pass_auth,
+        timeout = timeout,
         escaped = c.domain.replace('.', "\\.")
     ));
     Ok(config)
@@ -1127,6 +1178,21 @@ fn health_check(c: &DomainConfig, token: &str) -> bool {
             .is_some_and(|(_, body)| body == token)
 }
 
+fn read_php_settings(folder: &Path) -> Result<Option<PhpSettings>, String> {
+    let file = folder.join(php::FILE);
+    reject_symlink(&file)?;
+    if !file.exists() {
+        return Ok(None);
+    }
+    if fs::metadata(&file).map_err(io_error)?.len() > 4096 {
+        return Err("La configuración PHP guardada no es válida.".into());
+    }
+    let settings: PhpSettings =
+        serde_json::from_slice(&fs::read(file).map_err(io_error)?).map_err(io_error)?;
+    settings.validate()?;
+    Ok(Some(settings))
+}
+
 #[cfg(all(test, unix))]
 mod tests;
 
@@ -1152,11 +1218,11 @@ fn fpm_socket(_folder: &Path) -> Result<PathBuf, String> {
     Err("PHP-FPM no está disponible en Windows.".into())
 }
 #[cfg(windows)]
-fn write_fpm_config(_folder: &Path) -> Result<(), String> {
+fn write_fpm_config(_folder: &Path, _settings: &Option<PhpSettings>) -> Result<(), String> {
     Err("PHP-FPM no está disponible en Windows.".into())
 }
 #[cfg(unix)]
-fn write_fpm_config(folder: &Path) -> Result<(), String> {
+fn write_fpm_config(folder: &Path, settings: &Option<PhpSettings>) -> Result<(), String> {
     // Reuse this domain's identifier so restarts don't accumulate folders in /tmp.
     reject_symlink(&folder.join("fpm-socket-id"))?;
     let id = match stored_socket_id(folder) {
@@ -1184,5 +1250,10 @@ fn write_fpm_config(folder: &Path) -> Result<(), String> {
         "/etc/ssl/cert.pem"
     };
     let config=format!("[global]\ndaemonize = no\nerror_log = /dev/stderr\npid = \"{pid}\"\n[www]\nlisten = {socket}\nlisten.mode = 0600\npm = ondemand\npm.max_children = 4\npm.process_idle_timeout = 10s\nclear_env = yes\nsecurity.limit_extensions = .php .php8 .phtml .phar\nphp_admin_flag[log_errors] = on\nphp_admin_value[openssl.cafile] = {ca_file}\nphp_admin_value[error_log] = /dev/stderr\nphp_admin_value[session.save_path] = \"{temp}\"\nphp_admin_value[upload_tmp_dir] = \"{temp}\"\nphp_admin_value[sys_temp_dir] = \"{temp}\"\n");
+    // Later lines win in a PHP-FPM pool, so saved settings follow the defaults.
+    let config = match settings {
+        Some(settings) => format!("{config}{}", settings.fpm()),
+        None => config,
+    };
     atomic_write(&folder.join("php-fpm.conf"), config.as_bytes())
 }

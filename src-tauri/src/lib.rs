@@ -12,6 +12,8 @@ mod mongo_commands;
 mod mysql;
 mod mysql_commands;
 mod probe;
+mod project_commands;
+mod projects;
 mod query_library;
 mod services;
 mod services_commands;
@@ -446,6 +448,24 @@ async fn domain_resolution_apply(
     .await
 }
 #[tauri::command]
+async fn domain_php_settings(
+    state: tauri::State<'_, DomainState>,
+    domain: String,
+) -> Result<Option<domains::PhpSettings>, String> {
+    domain_job(state, move |manager| manager.php_settings(&domain)).await
+}
+#[tauri::command]
+async fn domain_save_php_settings(
+    state: tauri::State<'_, DomainState>,
+    domain: String,
+    settings: Option<domains::PhpSettings>,
+) -> Result<(), String> {
+    domain_job(state, move |manager| {
+        manager.save_php_settings(&domain, settings)
+    })
+    .await
+}
+#[tauri::command]
 async fn domain_open(state: tauri::State<'_, DomainState>, domain: String) -> Result<(), String> {
     domain_job(state, move |manager| {
         let current = manager
@@ -716,6 +736,12 @@ pub fn run() {
             domain_logs,
             domain_resolution_plan,
             domain_resolution_apply,
+            domain_php_settings,
+            domain_save_php_settings,
+            project_commands::project_list,
+            project_commands::project_save,
+            project_commands::project_remove,
+            project_commands::app_locations,
             domain_pick_project,
             domain_open
         ])

@@ -9,7 +9,10 @@ export interface DomainStatus {
 }
 export interface DomainProvider { id: string; label: string; apachePath: string; available: boolean; reason: string | null }
 export interface ResolutionPlan { domain: string; target: string; diff: string; rollback: string; requiresPrivilege: boolean; applied: boolean; instructions: string; action: 'add' | 'remove' | null; revision: string }
+export interface PhpSettings { memoryLimitMb: number; uploadMaxMb: number; maxExecutionSeconds: number; displayErrors: boolean; timezone: string }
 export interface DomainsClient {
+  phpSettings(domain: string): Promise<PhpSettings | null>;
+  savePhpSettings(domain: string, settings: PhpSettings | null): Promise<void>;
   providers(): Promise<DomainProvider[]>;
   list(): Promise<DomainStatus[]>;
   create(input: DomainInput): Promise<DomainStatus>;

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-domain-save-php-settings"
+description = "Enables the domain_save_php_settings command without any pre-configured scope."
+commands.allow = ["domain_save_php_settings"]
+
+[[permission]]
+identifier = "deny-domain-save-php-settings"
+description = "Denies the domain_save_php_settings command without any pre-configured scope."
+commands.deny = ["domain_save_php_settings"]

@@ -37,7 +37,6 @@ test.describe('R02 Servicios', () => {
 });
 
 test.describe('R03 Proyectos', () => {
-  test.fail(true, 'Brecha: la sección solo muestra «todavía no disponible».');
   test('permite registrar carpeta, tecnología y comando de arranque', async ({ page }) => {
     await section(page, 'Proyectos');
     await page.getByRole('button', { name: /Agregar proyecto|Nuevo proyecto/ }).click({ timeout: 1500 });
@@ -169,7 +168,7 @@ test.describe('R10 Configuración', () => {
 });
 
 test.describe('R10 Configuración (brecha)', () => {
-  test.fail(true, 'Brecha: la sección no tiene rutas, puertos, preferencias ni logs.');
+  test.fail(true, 'Brecha: Configuración muestra carpetas y preferencias, pero no permite cambiar rutas ni puertos.');
   test('permite ver y cambiar rutas, puertos y logs locales', async ({ page }) => {
     await section(page, 'Configuración');
     for (const label of [/Ruta de datos|Rutas/, /Puerto/, /Logs|Registros/]) await expect(page.getByText(label).first()).toBeVisible({ timeout: 1500 });
@@ -200,11 +199,10 @@ test.describe('No funcionales', () => {
 });
 
 test.describe('Coherencia entre lo que la interfaz promete y lo que existe', () => {
-  const placeholders = ['Proyectos'] as const;
   test('las secciones implementadas no dicen «Todavía no disponible»', async ({ page }) => {
     await installBridge(page); await page.goto('/');
     const lying: string[] = [];
-    for (const name of ['Bases de datos', 'Dominios locales', 'Lenguajes', 'Herramientas', 'Configuración'] as const) {
+    for (const name of ['Proyectos', 'Bases de datos', 'Dominios locales', 'Lenguajes', 'Herramientas', 'Configuración'] as const) {
       const button = page.getByRole('navigation').getByRole('button', { name, exact: true });
       await button.focus();
       const id = await button.getAttribute('aria-describedby');
@@ -212,15 +210,6 @@ test.describe('Coherencia entre lo que la interfaz promete y lo que existe', () 
       if (/Todav[ií]a no disponible/i.test(text ?? '')) lying.push(`${name}: ${text}`);
     }
     expect(lying, 'tooltips de navegación que niegan una función que ya existe').toEqual([]);
-  });
-  test('las secciones pendientes lo dicen sin simular funciones', async ({ page }) => {
-    await installBridge(page); await page.goto('/');
-    for (const name of placeholders) {
-      await page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
-      await expect(page.locator('.upcoming')).toContainText(/todavía no/);
-      const active = await enabledButtons(page, /Instalar|Agregar|Crear|Iniciar/).count();
-      expect(active, `${name} no debe tener acciones activas sin función`).toBe(0);
-    }
   });
   test('el tooltip de Bases de datos menciona todos los motores disponibles', async ({ page }) => {
     await installBridge(page); await page.goto('/');
