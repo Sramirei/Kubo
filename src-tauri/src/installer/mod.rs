@@ -4,7 +4,7 @@ mod download;
 mod jobs;
 pub use jobs::{Controller, InstallInput, Snapshot};
 pub(crate) mod store;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests;
 use crate::services::storage::{directory, lease, private_existing, read, regular, write};
 pub use catalog::{Package, Role};

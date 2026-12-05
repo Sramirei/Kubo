@@ -14,6 +14,15 @@ async fn job<T: Send + 'static>(
 pub async fn installer_snapshot(
     state: tauri::State<'_, InstallerState>,
 ) -> Result<installer::Snapshot, String> {
+    if cfg!(windows) {
+        return Ok(installer::Snapshot {
+            needs_setup: false,
+            destination: String::new(),
+            packages: Vec::new(),
+            job: None,
+            unavailable: Some("La preparación de Apache/PHP, MySQL y PostgreSQL propios todavía no está disponible en Windows. Puedes conectar con servidores locales existentes desde Bases de datos.".into()),
+        });
+    }
     job(state, |c| c.snapshot()).await
 }
 #[tauri::command]

@@ -1,0 +1,88 @@
+name: Windows installer preview
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    branches: [main, fixed/windows-installer]
+    paths:
+      - 'src-tauri/**'
+      - 'src/**'
+      - 'scripts/**'
+      - 'package*.json'
+      - '.github/workflows/windows-installer.yml'
+  pull_request:
+    paths:
+      - 'src-tauri/**'
+      - 'src/**'
+      - 'scripts/**'
+      - 'package*.json'
+      - '.github/workflows/windows-installer.yml'
+permissions:
+  contents: read
+concurrency:
+  group: windows-preview-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.100.1
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          cache-on-failure: true
+      - run: npm ci
+      - run: node --test (Get-ChildItem scripts/tests/*.test.mjs).FullName
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - run: cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+      - name: Native Windows credential store (temporary credential only)
+        env:
+          KUBO_TEST_KEYCHAIN: '1'
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml native_keychain_roundtrip -- --ignored
+      - name: Build NSIS preview installer
+        run: npm run tauri -- build --bundles nsis --ci
+      - name: Diagnose the actual release executable
+        run: node scripts/windows-smoke.mjs
+      - name: Collect Windows installer only
+        env:
+          KUBO_RELEASE_FORMATS: nsis
+        run: node scripts/collect-installers.mjs
+      - name: Record preview identity
+        run: |
+          $version = (Get-Content package.json | ConvertFrom-Json).version
+          @{
+            version = $version
+            commit = '${{ github.sha }}'
+            run = 'https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}'
+            platform = 'Windows x64 (runner Windows Server 2022; Windows 11 acceptance pending)'
+            previewOnly = $true
+            signed = $false
+            bundledServers = $false
+          } | ConvertTo-Json | Set-Content -Encoding utf8 dist-release/BUILD-windows.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-windows-x64-preview
+          path: dist-release/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-native-evidence
+          path: test-results/windows-*
+          if-no-files-found: ignore

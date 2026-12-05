@@ -10,7 +10,7 @@ pub trait SecretStore {
 pub struct NativeStore;
 const SERVICE: &str = "dev.kubo.desktop.database";
 fn unavailable() -> String {
-    "No se pudo acceder al almacén seguro del sistema. Desbloquea Keychain (macOS) o Secret Service (Linux) y vuelve a intentar. No se guardó la contraseña en texto plano.".into()
+    "No se pudo acceder al almacén seguro del sistema. Revisa Keychain (macOS), Secret Service (Linux) o el Administrador de credenciales (Windows) y vuelve a intentar. No se guardó la contraseña en texto plano.".into()
 }
 impl SecretStore for NativeStore {
     fn get(&self, id: &str) -> Result<Option<String>, String> {

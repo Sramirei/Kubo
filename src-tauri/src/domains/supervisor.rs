@@ -289,7 +289,7 @@ fn supervise() -> Result<(), String> {
     Err("No se confirmó la parada del grupo Apache.".into())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     #[cfg(unix)]

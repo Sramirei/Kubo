@@ -1,7 +1,13 @@
 use std::io::Read;
-use std::path::Path;
-use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+#[cfg(not(windows))]
+use std::{
+    path::Path,
+    process::{Child, Command, Stdio},
+    time::{Duration, Instant},
+};
+
+#[cfg(windows)]
+mod windows;
 
 pub struct Output {
     pub code: Option<i32>,
@@ -9,7 +15,9 @@ pub struct Output {
     pub stderr: String,
 }
 
+#[cfg(not(windows))]
 struct Process(Child);
+#[cfg(not(windows))]
 impl Drop for Process {
     fn drop(&mut self) {
         #[cfg(unix)]
@@ -28,6 +36,7 @@ fn bounded_read(reader: impl Read) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
+#[cfg(not(windows))]
 pub fn run(path: &Path, args: &[&str], timeout: Duration) -> Result<Output, &'static str> {
     if !path.is_absolute() {
         return Err("La ruta del ejecutable debe ser absoluta.");
@@ -77,6 +86,9 @@ pub fn run(path: &Path, args: &[&str], timeout: Duration) -> Result<Output, &'st
     };
     Ok(output)
 }
+
+#[cfg(windows)]
+pub use windows::run;
 
 pub fn version(service: &str, output: &str) -> Option<String> {
     let text = match service {

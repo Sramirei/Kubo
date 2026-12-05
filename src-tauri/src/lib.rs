@@ -18,6 +18,22 @@ mod services_commands;
 mod sqlite;
 mod sqlite_commands;
 
+#[cfg(all(test, windows))]
+mod windows_tests {
+    #[test]
+    fn pending_windows_managers_refuse_without_creating_directories() {
+        let temp = tempfile::tempdir().unwrap();
+        assert!(super::services::Manager::new(temp.path().join("services")).is_err());
+        assert!(super::installer::Store::new(temp.path().join("components")).is_err());
+        assert!(super::domains::DomainManager::with_components(
+            temp.path().join("domains"),
+            temp.path().join("components")
+        )
+        .is_err());
+        assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 0);
+    }
+}
+
 #[tauri::command]
 async fn inspect_environment() -> Result<diagnostics::EnvironmentReport, String> {
     tauri::async_runtime::spawn_blocking(diagnostics::inspect)

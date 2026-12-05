@@ -5,6 +5,9 @@ use std::io::{Read, Write};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 
 pub(crate) fn private_existing(path: &Path) -> Result<(), String> {
+    if cfg!(windows) {
+        return Err("Los servicios propios todavía no están disponibles en Windows.".into());
+    }
     let m = fs::symlink_metadata(path).map_err(error)?;
     #[cfg(unix)]
     if m.uid() != unsafe { libc::geteuid() } || m.mode() & 0o077 != 0 {
@@ -16,6 +19,9 @@ pub(crate) fn private_existing(path: &Path) -> Result<(), String> {
     Ok(())
 }
 pub(crate) fn directory(path: &Path) -> Result<(), String> {
+    if cfg!(windows) {
+        return Err("Los servicios propios todavía no están disponibles en Windows.".into());
+    }
     if !path.try_exists().map_err(error)? {
         // symlink_metadata catches dangling symlinks too.
         if fs::symlink_metadata(path).is_ok() {
@@ -84,6 +90,7 @@ pub(crate) fn config(root: &Path, id: &str) -> Result<Config, String> {
     }
     Ok(c)
 }
+#[cfg(unix)]
 pub(crate) fn socket(root: &Path, id: &str) -> Result<PathBuf, String> {
     valid_id(id)?;
     // Root-specific random ID avoids reusing sockets belonging to another registry.
@@ -96,6 +103,10 @@ pub(crate) fn socket(root: &Path, id: &str) -> Result<PathBuf, String> {
     directory(&path)?;
     let _ = root;
     Ok(path)
+}
+#[cfg(windows)]
+pub(crate) fn socket(_root: &Path, _id: &str) -> Result<PathBuf, String> {
+    Err("Los sockets de servicios propios todavía no están disponibles en Windows.".into())
 }
 /// A retained kernel lease prevents competing app processes from rewriting snapshots.
 pub(crate) fn lease(root: &Path) -> Result<Lease, String> {

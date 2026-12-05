@@ -4,10 +4,10 @@ pub(crate) mod mysql;
 mod providers;
 pub(crate) mod storage;
 mod supervisor;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests;
 pub use manager::Manager;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 pub use providers::providers;
 pub use providers::Provider;
 use serde::{Deserialize, Serialize};
@@ -15,7 +15,13 @@ use std::path::{Path, PathBuf};
 use storage::*;
 
 pub(crate) fn run_mode() -> Option<i32> {
-    (std::env::args().nth(1).as_deref() == Some(supervisor::MODE)).then(supervisor::run)
+    (std::env::args().nth(1).as_deref() == Some(supervisor::MODE)).then(|| {
+        if cfg!(windows) {
+            1
+        } else {
+            supervisor::run()
+        }
+    })
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

@@ -72,6 +72,57 @@ pub fn directories(
             "PostgreSQL (sistema)",
         );
     }
+    if platform == "windows" {
+        for dir in ["xampp/apache/bin", "xampp/php", "xampp/mysql/bin"] {
+            add(&mut found, root.join(dir), "XAMPP");
+        }
+        for (dir, suffix) in [
+            ("apache", "bin"),
+            ("php", ""),
+            ("mysql", "bin"),
+            ("postgresql", "bin"),
+            ("nodejs", ""),
+            ("python", ""),
+        ] {
+            versions(
+                &mut found,
+                &root.join("laragon/bin").join(dir),
+                suffix,
+                "Laragon",
+            );
+        }
+        versions(
+            &mut found,
+            &root.join("Program Files/PostgreSQL"),
+            "bin",
+            "PostgreSQL (instalador)",
+        );
+        versions(
+            &mut found,
+            &root.join("Program Files/MySQL"),
+            "bin",
+            "MySQL (instalador)",
+        );
+        versions(
+            &mut found,
+            &root.join("Program Files/MongoDB/Server"),
+            "bin",
+            "MongoDB (instalador)",
+        );
+        add(
+            &mut found,
+            root.join("Program Files/nodejs"),
+            "Node.js (instalador)",
+        );
+        if let Some(home) = home {
+            versions(
+                &mut found,
+                &home.join("AppData/Local/Programs/Python"),
+                "",
+                "Python (instalador)",
+            );
+        }
+    }
     if let Some(path) = path {
         for directory in std::env::split_paths(path)
             .filter(|path| path.is_absolute())
@@ -84,6 +135,9 @@ pub fn directories(
             };
             add(&mut found, directory, source);
         }
+    }
+    if platform == "windows" {
+        return found;
     }
     if let Some(home) = home.filter(|path| path.is_absolute()) {
         versions(&mut found, &home.join(".nvm/versions/node"), "bin", "NVM");
@@ -163,6 +217,30 @@ pub fn directories(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn windows_discovers_existing_xampp_laragon_and_versioned_postgres() {
+        let fixture = Fixture::new();
+        let xampp = fixture.directory("xampp/php");
+        let apache = fixture.directory("laragon/bin/apache/httpd-2.4.65/bin");
+        let pg = fixture.directory("Program Files/PostgreSQL/18/bin");
+        fixture.directory("usr/bin");
+        let found = directories("windows", None, &fixture.0, None);
+        for (path, source) in [
+            (xampp, "XAMPP"),
+            (apache, "Laragon"),
+            (pg, "PostgreSQL (instalador)"),
+        ] {
+            assert!(
+                found
+                    .iter()
+                    .any(|item| item.path == path && item.source == source),
+                "Missing {source}"
+            );
+        }
+        assert!(!found
+            .iter()
+            .any(|item| item.path == fixture.0.join("usr/bin")));
+    }
     use std::sync::atomic::{AtomicUsize, Ordering};
     static NEXT: AtomicUsize = AtomicUsize::new(0);
     struct Fixture(PathBuf);

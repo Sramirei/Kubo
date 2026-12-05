@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+
+assert.equal(process.platform, 'win32', 'This smoke test requires native Windows');
+const binary = resolve('src-tauri/target/release/kubo.exe');
+const exec = promisify(execFile);
+const { stdout } = await exec(binary, ['--diagnostics'], { timeout: 30_000, maxBuffer: 1024 * 1024 });
+const report = JSON.parse(stdout);
+assert.equal(report.platform, 'windows');
+assert.equal(report.architecture, 'x86_64');
+assert.equal(report.services.length, 7);
+const node = report.services.find(item => item.id === 'node');
+assert.equal(node.binaryStatus, 'detected');
+assert.match(node.version, /^22\./);
+assert.ok(node.executable.toLowerCase().endsWith('.exe'));
+assert.ok(report.services.every(item => item.ownership === 'external' && item.processStatus === 'unknown'));
+await mkdir('test-results', { recursive: true });
+await writeFile('test-results/windows-diagnostics.json', JSON.stringify(report, null, 2) + '\n');
+console.log('Windows release binary: real diagnostics and Node version verified. GUI and Windows 11 installation remain separate checks.');

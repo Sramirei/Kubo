@@ -4,6 +4,28 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
+#[test]
+fn windows_finds_exe_in_unicode_paths_without_accepting_batch_scripts() {
+    let fixture = Fixture::new();
+    let bin = fixture.0.join("Herramientas de José");
+    std::fs::create_dir(&bin).unwrap();
+    std::fs::write(bin.join("node.cmd"), "must never run").unwrap();
+    std::fs::write(bin.join("node"), "not a Windows executable").unwrap();
+    assert_eq!(
+        find_binary_for(&["node"], std::slice::from_ref(&bin), "windows").0,
+        BinaryStatus::NotFound
+    );
+    let exe = bin.join("node.exe");
+    std::fs::copy(std::env::current_exe().unwrap(), &exe).unwrap();
+    assert_eq!(
+        find_binary_for(&["node"], &[bin], "windows"),
+        (
+            BinaryStatus::Detected,
+            Some(exe.to_string_lossy().into_owned())
+        )
+    );
+}
+
 struct Fixture(PathBuf);
 impl Fixture {
     fn new() -> Self {

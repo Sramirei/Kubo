@@ -124,11 +124,18 @@ const SERVICES: &[ServiceDefinition] = &[
 ];
 
 fn search_directories() -> Vec<discovery::SearchDirectory> {
-    let home = env::var_os("HOME").map(PathBuf::from);
+    let home = env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+    #[cfg(windows)]
+    let root = PathBuf::from(format!(
+        "{}\\",
+        env::var("SystemDrive").unwrap_or_else(|_| "C:".into())
+    ));
+    #[cfg(not(windows))]
+    let root = PathBuf::from("/");
     discovery::directories(
         env::consts::OS,
         home.as_deref(),
-        Path::new("/"),
+        &root,
         env::var_os("PATH").as_deref(),
     )
 }
@@ -147,10 +154,22 @@ fn executable(path: &Path) -> io::Result<bool> {
 }
 
 fn find_binary(names: &[&str], directories: &[PathBuf]) -> (BinaryStatus, Option<String>) {
+    find_binary_for(names, directories, env::consts::OS)
+}
+
+fn find_binary_for(
+    names: &[&str],
+    directories: &[PathBuf],
+    platform: &str,
+) -> (BinaryStatus, Option<String>) {
     let mut inaccessible = false;
     for directory in directories.iter().filter(|path| path.is_absolute()) {
         for name in names {
-            let path = directory.join(name);
+            let path = directory.join(if platform == "windows" {
+                format!("{name}.exe")
+            } else {
+                (*name).into()
+            });
             match executable(&path) {
                 Ok(true) => {
                     return (

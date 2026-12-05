@@ -374,6 +374,9 @@ impl DomainManager {
         Self::new_with_components(root, Some(components))
     }
     fn new_with_components(root: PathBuf, components: Option<PathBuf>) -> Result<Self, String> {
+        if cfg!(windows) {
+            return Err("Los dominios gestionados todavía no están disponibles en Windows.".into());
+        }
         private_dir(&root)?;
         let path = root.join("domains.json");
         reject_symlink(&path)?;
@@ -1022,9 +1025,10 @@ fn health_check(c: &DomainConfig, token: &str) -> bool {
             .is_some_and(|(_, body)| body == token)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests;
 
+#[cfg(unix)]
 fn fpm_socket(folder: &Path) -> Result<PathBuf, String> {
     let id = String::from_utf8(fs::read(folder.join("fpm-socket-id")).map_err(io_error)?)
         .map_err(io_error)?;
@@ -1040,6 +1044,15 @@ fn fpm_socket(folder: &Path) -> Result<PathBuf, String> {
     crate::services::storage::private_existing(&dir)?;
     Ok(dir.join("php.sock"))
 }
+#[cfg(windows)]
+fn fpm_socket(_folder: &Path) -> Result<PathBuf, String> {
+    Err("PHP-FPM no está disponible en Windows.".into())
+}
+#[cfg(windows)]
+fn write_fpm_config(_folder: &Path) -> Result<(), String> {
+    Err("PHP-FPM no está disponible en Windows.".into())
+}
+#[cfg(unix)]
 fn write_fpm_config(folder: &Path) -> Result<(), String> {
     let mut random = [0; 16];
     getrandom::fill(&mut random).map_err(io_error)?;
