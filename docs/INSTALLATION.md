@@ -1,3 +1,32 @@
+# Windows — preparación del instalador de prueba
+
+Se añade un flujo independiente **Windows installer preview** para NSIS `.exe`
+x64 por usuario. La plataforma objetivo es Windows 11; la aceptación automatizada
+se ejecuta en Windows Server 2022 y no certifica Windows 11. Hasta completar esa
+aceptación, las descargas públicas `0.2.0-alpha.1` siguen siendo DMG y DEB.
+
+El artefacto `installer-windows-x64-preview` del workflow contiene el instalador,
+SHA256 y `BUILD-windows.json` con commit y ejecución. Su identidad de prueba no
+autoriza modificar una release pública de la misma versión. WebView2 usa un
+bootstrapper incrustado; si falta el runtime se necesita conexión.
+
+Esta entrega porta la aplicación y el diagnóstico de ejecutables `.exe`. La
+preparación de servidores propios, dominios gestionados y puente MCP siguen
+indisponibles en Windows y se comunican explícitamente. No instala Apache/PHP,
+MySQL o PostgreSQL ni controla instalaciones XAMPP/Laragon existentes. El uso de
+bases de datos conserva sus adaptadores y necesita aceptación por motor.
+
+Desde un entorno de desarrollo Windows con los [prerrequisitos Tauri](https://v2.tauri.app/start/prerequisites/):
+
+```powershell
+npm ci
+npm run tauri -- build --bundles nsis --ci
+```
+
+La configuración específica se carga de `src-tauri/tauri.windows.conf.json`.
+No se necesitan Rust/Node/Build Tools para usar el instalador terminado.
+Consulta el estado realmente ejecutado en [VALIDATION.md](VALIDATION.md).
+
 # Instaladores de prueba 0.2.0-alpha.1
 
 La prerelease se prepara con `.deb` para Ubuntu22.04/24.04 x86_64 y `.dmg` para

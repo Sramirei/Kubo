@@ -184,7 +184,13 @@ fn find_binary_for(
 }
 
 fn probe_address(address: SocketAddr) -> PortStatus {
-    match TcpStream::connect_timeout(&address, Duration::from_millis(180)) {
+    // Winsock can delay a loopback refusal beyond the short Unix probe budget.
+    let timeout = if cfg!(windows) {
+        Duration::from_secs(2)
+    } else {
+        Duration::from_millis(180)
+    };
+    match TcpStream::connect_timeout(&address, timeout) {
         Ok(_) => PortStatus::Open,
         Err(error) if error.kind() == io::ErrorKind::ConnectionRefused => PortStatus::Closed,
         Err(_) => PortStatus::Unknown,

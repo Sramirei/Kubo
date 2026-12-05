@@ -268,6 +268,11 @@ fn validate_programs(
     }
     Ok(())
 }
+#[cfg(windows)]
+fn available_space(_root: &Path, _required: u64) -> Result<(), String> {
+    Err("La preparación de componentes propios todavía no está disponible en Windows.".into())
+}
+#[cfg(unix)]
 fn available_space(root: &Path, required: u64) -> Result<(), String> {
     #[cfg(unix)]
     {

@@ -366,7 +366,7 @@ pub struct DomainManager {
 }
 impl DomainManager {
     /// Caller supplies an exclusive directory within app.path().app_data_dir().
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn new(root: PathBuf) -> Result<Self, String> {
         Self::new_with_components(root, None)
     }

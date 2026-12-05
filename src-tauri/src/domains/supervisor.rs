@@ -1,7 +1,10 @@
 //! A private stdin pipe ties an owned Apache group to the lifetime of Kubo.
 use super::*;
-use std::io::{BufRead, BufReader};
-use std::sync::mpsc;
+#[cfg(unix)]
+use std::{
+    io::{BufRead, BufReader},
+    sync::mpsc,
+};
 
 pub(super) const MODE: &str = "--kubo-domain-supervisor";
 const HEADER_LIMIT: u64 = 8192;

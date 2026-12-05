@@ -30,7 +30,6 @@ sha2 = "=0.10.9"
 flate2 = "=1.1.11"
 tar = "=0.4.46"
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"] }
-rmcp = { version = "=3.12.0", default-features = false, features = ["server", "transport-io"] }
 getrandom = "=0.4.3"
 subtle = "=2.6.1"
 rusqlite = { version = "0.43.0", default-features = false, features = ["bundled", "backup", "hooks", "limits", "cache"] }
@@ -39,6 +38,7 @@ mongodb = { version = "3.10.2", features = ["redact-errors"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+rmcp = { version = "=3.12.0", default-features = false, features = ["server", "transport-io"] }
 
 [target.'cfg(windows)'.dependencies]
 keyring = { version = "=3.6.3", default-features = false, features = ["windows-native"] }

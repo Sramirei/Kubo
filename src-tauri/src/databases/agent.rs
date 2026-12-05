@@ -29,6 +29,7 @@ impl DatabaseState {
         .await
         .map_err(|_| "La lectura de metadatos no pudo completarse.".to_owned())?
     }
+    #[cfg_attr(windows, allow(dead_code))] // Called only by the pending Windows MCP transport.
     pub async fn agent_schema(
         &self,
         id: &str,

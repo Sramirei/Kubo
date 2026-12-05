@@ -511,7 +511,7 @@ fn platform_error() -> Option<String> {
     None
 }
 
-#[cfg(any(target_os = "macos", test))]
+#[cfg(any(target_os = "macos", all(test, unix)))]
 pub(super) fn supported_macos_version(version: &str) -> bool {
     version
         .trim()

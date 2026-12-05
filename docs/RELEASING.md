@@ -1,3 +1,22 @@
+# Matriz futura y preview Windows — 2026-12-05
+
+Se conservan los workflows existentes para macOS y Linux. Windows se añade en
+`.github/workflows/windows-installer.yml`, con permisos de lectura y artefactos
+de prueba: no publica releases ni se incorpora al job `draft` actual.
+
+El workflow Windows ejecuta los tests de scripts, fmt, tests Rust, clippy,
+Credential Manager con una entrada temporal, build NSIS y diagnóstico del binario
+real. Después instala en una ruta temporal con espacios/Unicode, abre/cierra la
+ventana y desinstala comprobando que un marcador de datos se conserva. El runner
+es desechable Windows Server 2022; aún se requiere aceptación en Windows 11.
+
+`collect-installers.mjs` admite `KUBO_RELEASE_FORMATS=nsis`, conserva los formatos
+anteriores y calcula el checksum del instalador. `verify-release.mjs` y el flujo
+de publicación siguen exigiendo exactamente DMG ARM y DEB x64. Para una futura
+release de las tres plataformas habrá que ampliar esa matriz y sus pruebas,
+crear una versión nueva y aceptar Windows antes de publicar. No mezclar un
+preview Windows de otro commit con los adjuntos públicos existentes.
+
 # Prerelease 0.2.0-alpha.1
 
 El propietario pidió expresamente publicar instaladores para testers. El workflow

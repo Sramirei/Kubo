@@ -1,3 +1,15 @@
+## Instalador Windows — 2026-12-05
+
+Alcance aprobado: añadir Windows conservando macOS y Linux. Primer incremento:
+aplicación nativa x64 y empaquetado NSIS por usuario, workflow de preview separado,
+diagnóstico `.exe`, Credential Manager y rechazo explícito de capacidades Unix
+pendientes. [ADR 0014](adr/0014-windows-installer.md) y
+[plan](superpowers/plans/2026-12-05-windows-installer.md).
+
+La aceptación Windows 11, el stack Apache/PHP/MySQL/PostgreSQL propio, dominios y
+MCP Windows siguen pendientes. La matriz de publicación actual conserva macOS
+ARM y Ubuntu x64; no se declara Windows soportado por generar una configuración.
+
 ## Prerelease Linux — 2026-12-04
 
 Portabilidad del stack Ubuntu22.04/24.04 x86_64 y publicación0.2.0-alpha.1 para

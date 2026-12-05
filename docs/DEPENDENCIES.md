@@ -43,11 +43,22 @@ para trabajar en esta entrega.
 ## Credenciales seguras
 - keyring 3.6.3 (MIT/Apache-2.0), dependencias por plataforma: apple-native para
   Keychain de macOS; async-secret-service, Tokio y crypto-rust para Secret Service
-  en Linux. Backends explícitos, sin fallback de producción en memoria. No se usa
+  en Linux; windows-native para el Administrador de credenciales de Windows.
+  Backends explícitos, sin fallback de producción en memoria. No se usa
   el kernel keyring efímero como sustituto del almacén persistente. Ver ADR 0006.
 - Se necesita un servicio de secretos desbloqueado en el escritorio Linux, como
   GNOME Keyring. No se instala en el equipo del usuario ni se guarda texto plano
   cuando falta. CI prepara un servicio aislado para probar la integración.
+
+## Preview Windows
+
+- `windows-sys =0.61.2` (MIT/Apache-2.0), dependencia exclusiva de Windows para
+  APIs Win32 de procesos, Job Objects y canales heredados explícitamente. Ya era
+  transitiva; declararla permite usar las APIs sin modificar macOS/Linux.
+- NSIS y el bootstrapper WebView2 se gestionan mediante el bundler existente de
+  Tauri en el runner Windows. No se añaden librerías frontend ni instaladores al Mac.
+- El lockfile conserva las versiones anteriores y añade únicamente dependencias
+  de la nueva selección `keyring/windows-native` y la dependencia Win32 directa.
 
 ## Adaptadores locales por motor
 - rusqlite 0.43.0, MIT; `bundled` incorpora SQLite (dominio público), sin servidor

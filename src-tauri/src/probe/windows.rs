@@ -353,6 +353,9 @@ mod tests {
             .unwrap();
         use std::io::Write;
         let _ = std::io::stdout().write_all(&vec![b'x'; 40000]);
+        // The bounded reader deliberately closes stdout early. Bypass libtest's
+        // final status print, which otherwise panics on that expected broken pipe.
+        std::process::exit(0);
     }
     #[test]
     #[ignore = "internal probe fixture"]

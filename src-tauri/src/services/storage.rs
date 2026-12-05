@@ -27,7 +27,9 @@ pub(crate) fn directory(path: &Path) -> Result<(), String> {
         if fs::symlink_metadata(path).is_ok() {
             return Err("No se permiten enlaces.".into());
         }
-        let mut builder = fs::DirBuilder::new();
+        let builder = fs::DirBuilder::new();
+        #[cfg(unix)]
+        let mut builder = builder;
         #[cfg(unix)]
         {
             use std::os::unix::fs::DirBuilderExt;
