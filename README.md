@@ -62,7 +62,7 @@ además de las rutas estándar. Consulta el [alcance probado](docs/FUNCTIONAL_AU
 | 6 · Distribución estable | Compatibilidad, accesibilidad, firma, instaladores y actualizaciones |
 
 Las pantallas futuras explican su alcance. Todavía no hay instalación ni gestión general
-de servicios externos, proyectos persistentes ni dominios .test aplicados automáticamente.
+de servicios externos ni proyectos persistentes. La resolución .test con autorización del sistema está en código fuente, pendiente de aceptación nativa.
 Los cuatro adaptadores y sus respaldos están en código fuente; no están incluidos
 en los instaladores alpha anteriores. Las conexiones remotas siguen fuera del administrador local.
 Dominios PHP en código fuente reutiliza Apache/mod_php existente con virtual hosts propios y puertos locales; consulta [uso y límites](docs/DOMAINS.md).

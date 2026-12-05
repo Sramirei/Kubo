@@ -1389,3 +1389,15 @@ frontend/release y 8 Rust, más 3 smoke web (19 automatizadas en total).
 `node scripts/collect-installers.mjs` conserva un único DMG válido para este host.
 Los hashes de descarga están en dist-release/, ignorado por Git. No se ha copiado
 Kubo a /Applications ni se ha publicado una release.
+
+## Dominios locales y auditoría — 2026-12-05
+Entorno: Ubuntu 24.04 x86_64 en la nube, rama `fixed/local-domains`.
+- `npm test`: 137 pruebas correctas en una corrida completa; en otra posterior, con
+  Playwright en paralelo, falló una de `DatabaseWorkspace.test.tsx`, que pasó (37/37) sola.
+- `npm run lint`, `npm run build`, `npm audit` (0 avisos): correctos.
+- Playwright con Chrome: 210 correctas, incluidas las brechas marcadas `test.fail`.
+- Rust 1.97 con `--ignore-rust-version`: 107 correctas, 38 ignoradas; dominios con
+  Apache/mod_php del sistema, incluidas ignoradas: 23 correctas. Clippy sin avisos.
+- `CGIPassAuth`: reproducción manual con Apache y PHP-FPM 8.3.
+- Sin probar: macOS, ventana nativa, diálogos `osascript`/`pkexec`, escritura real de
+  `/etc/hosts`, paquete FPM de Kubo y Rust 1.100.1.

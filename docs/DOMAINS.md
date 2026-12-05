@@ -37,15 +37,20 @@ TTF/OTF/WOFF, además de los formatos ya existentes.
 
 ## `.test` y consentimiento
 
-Una configuración `.test` puede arrancar Apache y pasar la sonda PHP mientras sigue pendiente de resolución. El botón **Resolución** muestra el cambio propuesto:
+Una configuración `.test` puede arrancar Apache y pasar la sonda PHP mientras sigue
+pendiente de resolución. **Resolución** muestra la línea propuesta y **Aplicar
+resolución** pide autorización al sistema (macOS: diálogo de administrador; Linux:
+`pkexec`). Cuando la línea marcada existe, el mismo diálogo ofrece **Quitar
+resolución**. Diseño, controles y límites en
+[ADR 0015](adr/0015-consented-hosts-resolution.md).
 
-```diff
-+127.0.0.1 mi-app.test # kubo-domain:mi-app.test
-```
+Las entradas ajenas no se modifican; una incompatible (incluida `::1`, porque este
+Apache escucha solo IPv4) se marca como conflicto. En AppImage u otros casos sin
+elevación, aplica a mano la línea mostrada. La URL conserva el puerto:
+`http://mi-app.test:8088/`.
 
-No se ha aplicado ningún cambio: `ResolutionPlan.applied` siempre es `false`. No hay elevación ni escritura en hosts. Para aplicarlo, el usuario debe revisar el archivo actual, confirmar que no hay otra entrada del dominio y consentir la adición exacta en un editor autorizado fuera de Kubo. No reemplazar el archivo completo. Para revertir, eliminar solo la línea idéntica y marcada; ante cambios posteriores, cancelar y revisar. Borrar el dominio de Kubo tampoco modifica hosts.
-
-Una entrada incompatible (incluida `::1`, porque este Apache escucha únicamente IPv4) se marca como conflicto. Una entrada IPv4 ya existente se informa sin atribuir su propiedad a Kubo y no genera un diff de adición. DNS externo, resolvers de sistema, entradas no visibles en hosts y cachés requieren comprobación adicional. La aplicación privilegiada automática queda pendiente de un helper con autorización real del SO, verificación de versión del plan, escritura atómica y reversión de cambios exclusivamente propios. Mientras tanto se recomienda `.localhost`.
+El diálogo nativo de autorización en macOS y Linux **todavía no se ha probado**;
+las pruebas cubren la transformación y escritura sobre archivos temporales.
 
 ## Archivos y procesos
 
@@ -81,6 +86,7 @@ Apache se ejecuta en primer plano, sin shell y con entorno limpio, dentro del gr
 | `domain_remove` `{ domain }` | `manager.remove(&domain)` | `Result<(), String>` |
 | `domain_logs` `{ domain }` | `manager.logs(&domain)` | `Result<String, String>` |
 | `domain_resolution_plan` `{ domain }` | `manager.resolution_plan(&domain)` | `Result<ResolutionPlan, String>` |
+| `domain_resolution_apply` `{ domain, action, revision }` | `manager.apply_resolution(…)` | `Result<ResolutionPlan, String>` |
 | `domain_pick_project` | diálogo nativo existente, selección de carpeta | `Result<Option<String>, String>` |
 
 `DomainInput` usa JSON camelCase: `{ domain, projectPath, port, providerId }`. `DomainStatus` contiene `{ config, state, url, resolution, error }`. `state`: `stopped`, `php_ready`, `error`. Fallos operativos de inicio retornan **Ok con state=error** para preservar evidencia visible en lista; errores de petición/registro retornan Err. `php_ready` refleja la prueba de arranque y la existencia del proceso; no se repite la petición PHP con cada actualización para no hacer tráfico a la aplicación. La lista detecta salida del Child.

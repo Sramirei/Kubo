@@ -1,5 +1,17 @@
 # Changelog
 
+## Sin publicar — dominios locales (2026-12-05)
+
+- `.test`: aplicar y quitar la línea de Kubo en `/etc/hosts` con autorización del
+  sistema (ADR 0015, pendiente de aceptación nativa).
+- Corrige: entradas hosts no detectadas en archivos mayores de 128 KiB.
+- Corrige: PHP-FPM instalado por Kubo descartaba el encabezado `Authorization`.
+- Corrige: al eliminar un dominio con PHP-FPM quedaban archivos propios, y cada
+  arranque creaba una carpeta nueva en `/tmp`.
+- Añade tipos MIME (PDF, TXT, XML, WASM, manifiesto web, audio/vídeo y otros).
+- El formulario sugiere un puerto libre entre los dominios guardados.
+- Actualiza dependencias de desarrollo con avisos de `npm audit`.
+
 ## 0.2.0-alpha.2 — 2026-12-05 · Windows preview
 
 - Primer instalador NSIS x64 por usuario, con WebView2 mediante bootstrapper.
