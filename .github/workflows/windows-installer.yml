@@ -44,6 +44,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          key: windows-preview-release-v1
           cache-on-failure: true
       - run: npm ci
       - run: node --test (Get-ChildItem scripts/tests/*.test.mjs).FullName

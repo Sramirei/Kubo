@@ -9,7 +9,7 @@ use std::time::Duration;
 use windows_sys::Win32::{
     Foundation::{
         SetHandleInformation, GENERIC_READ, HANDLE, HANDLE_FLAG_INHERIT, INVALID_HANDLE_VALUE,
-        WAIT_OBJECT_0,
+        WAIT_OBJECT_0, WAIT_TIMEOUT,
     },
     Security::SECURITY_ATTRIBUTES,
     Storage::FileSystem::{
@@ -247,7 +247,11 @@ pub fn run(path: &Path, args: &[&str], timeout: Duration) -> Result<Output, &'st
         let stdout = stdout.join().unwrap_or_default();
         let stderr = stderr.join().unwrap_or_default();
         if !success {
-            return Err("La sonda superó el tiempo permitido o no pudo completarse.");
+            return Err(if wait == WAIT_TIMEOUT {
+                "La sonda superó el tiempo permitido. Vuelve a revisar la instalación."
+            } else {
+                "Windows no pudo comprobar el resultado de la sonda."
+            });
         }
         Ok(Output {
             code: Some(code as i32),

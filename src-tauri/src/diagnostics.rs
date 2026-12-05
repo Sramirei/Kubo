@@ -254,7 +254,10 @@ fn version_args(service: &str) -> &'static [&'static str] {
 }
 
 fn version_timeout(source: &str, platform: &str) -> Duration {
-    if source == "XAMPP" && platform == "macos" {
+    if platform == "windows" {
+        // Cold PE/DLL startup and concurrent vendor probes need a Windows budget.
+        Duration::from_secs(8)
+    } else if source == "XAMPP" && platform == "macos" {
         Duration::from_secs(12)
     } else {
         Duration::from_millis(1500)
