@@ -1,6 +1,6 @@
 use super::{
     data::{self, column_list, insert_sql, row_cells, Cell, TableRef},
-    db_error, identifier, programs,
+    db_error, dump, identifier, programs,
     transfer_jobs::{Job, Phase, CANCELLED},
     writable_database, State, BUSY,
 };
@@ -25,6 +25,8 @@ enum Transfer {
     Import(TableRef),
     Backup(String),
     Restore(String),
+    ExportSql(String),
+    ImportSql(String),
 }
 
 impl Transfer {
@@ -34,6 +36,11 @@ impl Transfer {
             Self::Import(table) => import(conn, &table, path, job).await,
             Self::Backup(database) => backup(conn, &database, path, job).await,
             Self::Restore(database) => restore(conn, &database, path, job).await,
+            Self::ExportSql(database) => export_sql(conn, &database, path, job).await,
+            Self::ImportSql(database) => {
+                let mut input = BufReader::new(regular_input(path)?);
+                dump::import(conn, &database, &mut input, job).await
+            }
         }
     }
 }
@@ -89,6 +96,37 @@ impl State {
             );
         }
         self.transfer(id, operation_id, path, Transfer::Restore(database.into()))
+            .await
+    }
+
+    pub async fn export_sql(
+        &self,
+        id: &str,
+        operation_id: &str,
+        database: &str,
+        path: &Path,
+    ) -> Result<u64, String> {
+        writable_database(database)?;
+        self.transfer(id, operation_id, path, Transfer::ExportSql(database.into()))
+            .await
+    }
+
+    /// Runs every statement of a user-chosen file; the confirmation names the target.
+    pub async fn import_sql(
+        &self,
+        id: &str,
+        operation_id: &str,
+        database: &str,
+        confirmation: &str,
+        path: &Path,
+    ) -> Result<u64, String> {
+        writable_database(database)?;
+        if database != confirmation {
+            return Err(
+                "Escribe el nombre de la base de datos para confirmar la importación.".into(),
+            );
+        }
+        self.transfer(id, operation_id, path, Transfer::ImportSql(database.into()))
             .await
     }
 
@@ -181,7 +219,7 @@ async fn run_transfer(
     result
 }
 
-fn file_error(_: impl std::fmt::Display) -> String {
+pub(super) fn file_error(_: impl std::fmt::Display) -> String {
     "No se pudo leer o escribir el archivo seleccionado. Comprueba los permisos y el espacio."
         .into()
 }
@@ -226,6 +264,21 @@ fn finish_file(output: NamedTempFile, path: &Path) -> Result<(), String> {
     output.as_file().sync_all().map_err(file_error)?;
     output.persist_noclobber(path).map_err(file_error)?;
     Ok(())
+}
+
+async fn export_sql(
+    conn: &mut Conn,
+    database: &str,
+    path: &Path,
+    job: &Job,
+) -> Result<u64, String> {
+    let mut file = new_output(path)?;
+    let mut output = BufWriter::new(file.as_file_mut());
+    let rows = dump::export(conn, database, &mut output, job).await?;
+    output.flush().map_err(file_error)?;
+    drop(output);
+    finish_file(file, path)?;
+    Ok(rows)
 }
 
 async fn export(conn: &mut Conn, table: &TableRef, path: &Path, job: &Job) -> Result<u64, String> {

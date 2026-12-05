@@ -64,21 +64,41 @@ try {
   if (!ready) throw new Error('La instancia temporal de MariaDB no respondió en su socket privado.');
 
   const password = randomBytes(24).toString('hex');
+  const adminPassword = randomBytes(24).toString('hex');
   const setup = spawnSync(client, socketArgs, {
     input: `CREATE DATABASE kubo_qa CHARACTER SET utf8mb4;
       CREATE USER 'kuboqa'@'127.0.0.1' IDENTIFIED BY '${password}';
-      GRANT ALL ON \`kubo\\_%\`.* TO 'kuboqa'@'127.0.0.1';`,
+      GRANT ALL ON \`kubo\\_%\`.* TO 'kuboqa'@'127.0.0.1';
+      CREATE USER 'kuboadmin'@'127.0.0.1' IDENTIFIED BY '${adminPassword}';
+      GRANT ALL ON *.* TO 'kuboadmin'@'127.0.0.1' WITH GRANT OPTION;
+      CREATE DATABASE kubo_vendor_src CHARACTER SET utf8mb4;
+      USE kubo_vendor_src;
+      CREATE TABLE t (id INT PRIMARY KEY, note TEXT, data BLOB);
+      INSERT INTO t VALUES (1, 'it''s; ñ', 0x00ff275c0a3b);
+      CREATE VIEW v AS SELECT id FROM t;
+      DELIMITER $$
+      CREATE TRIGGER t_bi BEFORE INSERT ON t FOR EACH ROW BEGIN SET NEW.note = COALESCE(NEW.note, ';'); END$$
+      DELIMITER ;`,
     stdio: ['pipe', 'ignore', 'ignore'], timeout: 4000,
   });
   if (setup.status !== 0) throw new Error('No se pudo crear el usuario de QA en la instancia temporal.');
 
+  const vendorDump = join(directory, 'vendor.sql');
+  const dumper = pick('bin/mariadb-dump', 'bin/mysqldump');
+  if (dumper) {
+    const dumped = spawnSync(dumper, ['--no-defaults', '--protocol=SOCKET', `--socket=${socket}`,
+      `--user=${userInfo().username}`, '--routines', '--triggers', `--result-file=${vendorDump}`, 'kubo_vendor_src'], { timeout: 20000 });
+    if (dumped.status !== 0) throw new Error('No se pudo generar el volcado de referencia.');
+  }
+
   const cargo = join(homedir(), '.cargo', 'bin', 'cargo');
-  const args = ['test', '--locked', '--manifest-path', 'src-tauri/Cargo.toml', 'mysql_mariadb_roundtrip', '--', '--ignored', '--nocapture'];
+  const args = ['test', '--locked', '--manifest-path', 'src-tauri/Cargo.toml', 'mysql_mariadb', '--', '--ignored', '--nocapture', '--test-threads=1'];
   test = spawn(existsSync(cargo) ? cargo : 'cargo', args, {
     stdio: 'inherit',
     env: {
       ...process.env, KUBO_TEST_MARIADB_ISOLATED: '1', KUBO_TEST_MARIADB_PORT: String(port),
-      KUBO_TEST_MARIADB_SECRET: password,
+      KUBO_TEST_MARIADB_SECRET: password, KUBO_TEST_MARIADB_ADMIN_SECRET: adminPassword,
+      ...(dumper ? { KUBO_TEST_MARIADB_DUMP: vendorDump } : {}),
     },
   });
   process.exitCode = await new Promise((resolve, reject) => {

@@ -140,6 +140,79 @@ pub async fn mysql_restore(
         .map(Some)
 }
 #[tauri::command]
+pub async fn mysql_users(
+    state: State<'_, mysql::State>,
+    id: String,
+) -> Result<Vec<mysql::UserInfo>, String> {
+    state.users(&id).await
+}
+#[tauri::command]
+pub async fn mysql_grants(
+    state: State<'_, mysql::State>,
+    id: String,
+    account: mysql::Account,
+) -> Result<Vec<String>, String> {
+    state.grants(&id, account).await
+}
+#[tauri::command]
+pub async fn mysql_user_operation(
+    state: State<'_, mysql::State>,
+    input: mysql::UserInput,
+) -> Result<(), String> {
+    state.user_operation(input).await
+}
+#[tauri::command]
+pub async fn mysql_server(
+    state: State<'_, mysql::State>,
+    id: String,
+) -> Result<mysql::Server, String> {
+    state.server(&id).await
+}
+#[tauri::command]
+pub async fn mysql_kill(
+    state: State<'_, mysql::State>,
+    id: String,
+    process: String,
+    confirmation: String,
+) -> Result<(), String> {
+    state.kill(&id, &process, &confirmation).await
+}
+#[tauri::command]
+pub async fn mysql_export_sql(
+    app: tauri::AppHandle,
+    state: State<'_, mysql::State>,
+    id: String,
+    operation_id: String,
+    database: String,
+) -> Result<Option<u64>, String> {
+    let _reservation = state.reserve_transfer(&id, &operation_id).await?;
+    let Some(path) = file_dialogs::save(app, "SQL", &["sql"], "kubo-volcado.sql").await? else {
+        return Ok(None);
+    };
+    state
+        .export_sql(&id, &operation_id, &database, &path)
+        .await
+        .map(Some)
+}
+#[tauri::command]
+pub async fn mysql_import_sql(
+    app: tauri::AppHandle,
+    state: State<'_, mysql::State>,
+    id: String,
+    operation_id: String,
+    database: String,
+    confirmation: String,
+) -> Result<Option<u64>, String> {
+    let _reservation = state.reserve_transfer(&id, &operation_id).await?;
+    let Some(path) = file_dialogs::pick(app, "SQL", &["sql"]).await? else {
+        return Ok(None);
+    };
+    state
+        .import_sql(&id, &operation_id, &database, &confirmation, &path)
+        .await
+        .map(Some)
+}
+#[tauri::command]
 pub async fn mysql_profiles(app: tauri::AppHandle) -> Result<Vec<mysql::Profile>, String> {
     let path = file_dialogs::config_dir(&app)?.join("mysql-connections.json");
     tauri::async_runtime::spawn_blocking(move || mysql::profiles(&path))

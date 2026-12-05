@@ -1,4 +1,5 @@
 use super::*;
+use crate::mysql::admin;
 use crate::mysql::data::Cell;
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
@@ -393,4 +394,181 @@ async fn mysql_mariadb_roundtrip() {
     state.ddl(ddl("kubo_qa.new object")).await.unwrap();
     state.disconnect(id).await.unwrap();
     assert!(state.catalog(id).await.is_err());
+}
+
+#[tokio::test]
+#[ignore = "use node scripts/test-mysql.mjs for the disposable MariaDB instance"]
+async fn mysql_mariadb_sql_dump_and_accounts() {
+    assert_eq!(
+        std::env::var("KUBO_TEST_MARIADB_ISOLATED").as_deref(),
+        Ok("1")
+    );
+    let port = std::env::var("KUBO_TEST_MARIADB_PORT")
+        .unwrap()
+        .parse()
+        .unwrap();
+    let password = std::env::var("KUBO_TEST_MARIADB_SECRET").unwrap();
+    let state = State::default();
+    let connect = |user: &str, password: String| ConnectionInput {
+        name: "QA".into(),
+        host: "127.0.0.1".into(),
+        port,
+        user: user.into(),
+        password,
+        database: String::new(),
+    };
+    let id = state.connect(connect("kuboqa", password)).await.unwrap().id;
+    let run = |name: &'static str, sql: &'static str| {
+        let state = &state;
+        let id = &id;
+        async move {
+            let outcome = state
+                .execute(input(json!({"connectionId": id, "operationId": name, "sql": sql, "timeoutSeconds": 20})))
+                .await
+                .unwrap();
+            complete(outcome)
+        }
+    };
+    run("setup", r#"
+        CREATE DATABASE kubo_dump_src CHARACTER SET utf8mb4;
+        CREATE DATABASE kubo_dump_dst CHARACTER SET utf8mb4;
+        CREATE DATABASE kubo_dump_cli CHARACTER SET utf8mb4;
+        USE kubo_dump_src;
+        CREATE TABLE `items` (id INT AUTO_INCREMENT PRIMARY KEY, note TEXT, data BLOB, flag BIT(3), ratio FLOAT, big BIGINT UNSIGNED, price DECIMAL(30,10), at DATETIME(6), ts TIMESTAMP NULL, twice INT AS (id * 2) VIRTUAL) ENGINE=InnoDB;
+        INSERT INTO items (id,note,data,flag,ratio,big,price,at,ts) VALUES
+          (0, 'it''s; "a" \\ test\n-- not a comment $$ ñ 😀', 0x00ff275c0a, b'101', 1.1, 18446744073709551615, 12345678901234567890.0123456789, '2026-12-05 10:11:12.000001', '2026-12-05 10:11:12'),
+          (5, NULL, '', NULL, NULL, NULL, NULL, NULL, NULL);
+        CREATE TABLE audit (item INT);
+        CREATE VIEW b_base AS SELECT id FROM items;
+        CREATE VIEW a_top AS SELECT id FROM b_base;
+        CREATE TRIGGER items_audit AFTER INSERT ON items FOR EACH ROW BEGIN INSERT INTO audit VALUES (NEW.id); END;
+        CREATE FUNCTION plus_one(v INT) RETURNS INT DETERMINISTIC RETURN v + 1;
+    "#).await;
+
+    let directory = tempfile::tempdir().unwrap();
+    let file = directory.path().join("dump.sql");
+    let exported = state
+        .export_sql(&id, "export-1", "kubo_dump_src", &file)
+        .await
+        .unwrap();
+    assert_eq!(exported, 2);
+    assert!(state
+        .export_sql(&id, "export-2", "kubo_dump_src", &file)
+        .await
+        .is_err());
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert!(!text.contains("DEFINER=`"), "{text}");
+    assert!(state
+        .import_sql(&id, "import-0", "kubo_dump_dst", "other", &file)
+        .await
+        .is_err());
+    state
+        .import_sql(&id, "import-1", "kubo_dump_dst", "kubo_dump_dst", &file)
+        .await
+        .unwrap();
+    for table in ["items", "audit"] {
+        let sums = state
+            .execute(input(json!({"connectionId": &id, "operationId": format!("sum-{table}"), "timeoutSeconds": 20,
+                "sql": format!("CHECKSUM TABLE kubo_dump_src.{table}, kubo_dump_dst.{table}")})))
+            .await
+            .unwrap();
+        let rows = complete(sums).remove(0).rows;
+        assert_eq!(rows[0][1], rows[1][1], "{table}");
+    }
+    run("objects", "SELECT * FROM kubo_dump_dst.a_top; SELECT kubo_dump_dst.plus_one(1); INSERT INTO kubo_dump_dst.items (id) VALUES (9)").await;
+
+    let broken = directory.path().join("broken.sql");
+    std::fs::write(
+        &broken,
+        "CREATE TABLE ok_before (id INT);\nTHIS IS WRONG;\n",
+    )
+    .unwrap();
+    let error = state
+        .import_sql(&id, "import-2", "kubo_dump_dst", "kubo_dump_dst", &broken)
+        .await
+        .unwrap_err();
+    assert!(
+        error.contains("línea 2") && error.contains("1 sentencias"),
+        "{error}"
+    );
+
+    if let Ok(admin) = std::env::var("KUBO_TEST_MARIADB_ADMIN_SECRET") {
+        let root = state.connect(connect("kuboadmin", admin)).await.unwrap().id;
+        // A dump written by the vendor client keeps its DEFINER and loads with a privileged account.
+        if let Ok(vendor) = std::env::var("KUBO_TEST_MARIADB_DUMP") {
+            state
+                .import_sql(
+                    &root,
+                    "import-cli",
+                    "kubo_dump_cli",
+                    "kubo_dump_cli",
+                    std::path::Path::new(&vendor),
+                )
+                .await
+                .unwrap();
+        }
+        let account = json!({"user": "kubo'app", "host": "127.0.0.1"});
+        let apply = |action: Value| {
+            input::<admin::UserInput>(json!({"connectionId": &root, "account": &account,
+                "confirmation": "kubo'app@127.0.0.1", "action": action}))
+        };
+        state
+            .user_operation(apply(json!({"kind": "create", "password": "p'w\\d"})))
+            .await
+            .unwrap();
+        state
+            .user_operation(apply(
+                json!({"kind": "grant", "database": "kubo_dump_src", "privileges": ["select"]}),
+            ))
+            .await
+            .unwrap();
+        let grants = state.grants(&root, input(account.clone())).await.unwrap();
+        assert!(
+            grants
+                .iter()
+                .any(|g| g.contains("SELECT") && g.contains("dump")),
+            "{grants:?}"
+        );
+        assert!(
+            grants.iter().all(|g| !g.contains("IDENTIFIED")),
+            "{grants:?}"
+        );
+        let app = state
+            .connect(connect("kubo'app", "p'w\\d".into()))
+            .await
+            .unwrap();
+        let catalog = state.catalog(&app.id).await.unwrap();
+        assert!(catalog.iter().any(|db| db.name == "kubo_dump_src"));
+        assert!(!catalog.iter().any(|db| db.name == "kubo_dump_dst"));
+        assert!(state.users(&app.id).await.is_err());
+        let server = state.server(&root).await.unwrap();
+        assert!(server.variables.iter().any(|(name, _)| name == "version"));
+        let victim = server.processes.iter().find(|p| p.user == "kubo'app");
+        if let Some(victim) = victim {
+            state.kill(&root, &victim.id, &victim.id).await.unwrap();
+        }
+        state.disconnect(&app.id).await.unwrap();
+        state
+            .user_operation(apply(
+                json!({"kind": "revoke", "database": "kubo_dump_src"}),
+            ))
+            .await
+            .unwrap();
+        state
+            .user_operation(apply(json!({"kind": "setPassword", "password": "other"})))
+            .await
+            .unwrap();
+        state
+            .user_operation(apply(json!({"kind": "drop"})))
+            .await
+            .unwrap();
+        let users = state.users(&root).await.unwrap();
+        let own = users.iter().find(|u| u.current).unwrap();
+        let name = format!("{}@{}", own.user, own.host);
+        assert!(state
+            .user_operation(input(json!({"connectionId": &root, "confirmation": name,
+                "account": {"user": own.user, "host": own.host}, "action": {"kind": "drop"}})))
+            .await
+            .is_err());
+    }
 }

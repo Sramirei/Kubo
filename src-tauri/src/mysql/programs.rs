@@ -39,11 +39,21 @@ impl Kind {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Object {
     kind: Kind,
-    name: String,
-    ddl: String,
-    sql_mode: String,
+    pub(super) name: String,
+    pub(super) ddl: String,
+    pub(super) sql_mode: String,
     collation: String,
     time_zone: Option<String>,
+}
+
+impl Object {
+    pub(super) fn is_view(&self) -> bool {
+        self.kind == Kind::View
+    }
+
+    pub(super) fn is_routine(&self) -> bool {
+        matches!(self.kind, Kind::Function | Kind::Procedure)
+    }
 }
 
 pub(super) async fn collect(conn: &mut Conn, database: &str) -> Result<Vec<Object>, String> {

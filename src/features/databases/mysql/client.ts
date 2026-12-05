@@ -112,7 +112,31 @@ export interface MysqlTransferStatus {
   cancellable: boolean;
 }
 
+export interface MysqlAccount { user: string; host: string }
+export interface MysqlUser extends MysqlAccount { current: boolean; protected: boolean }
+export type MysqlPrivilege = 'select' | 'insert' | 'update' | 'delete' | 'create' | 'alter' | 'drop' | 'index' |
+  'references' | 'createView' | 'showView' | 'trigger' | 'execute' | 'createRoutine' | 'alterRoutine' | 'event' |
+  'createTemporaryTables' | 'lockTables';
+export type MysqlUserAction =
+  | { kind: 'create' | 'setPassword'; password: string }
+  | { kind: 'drop' }
+  | { kind: 'grant'; database: string; privileges: MysqlPrivilege[] }
+  | { kind: 'revoke'; database: string };
+export interface MysqlServer {
+  processes: Array<{ id: string; user: string; host: string; database: string | null; command: string; seconds: string;
+    state: string | null; query: string | null; own: boolean }>;
+  variables: Array<[string, string]>;
+  status: Array<[string, string]>;
+}
+
 export interface MysqlClient {
+  users(id: string): Promise<MysqlUser[]>;
+  grants(id: string, account: MysqlAccount): Promise<string[]>;
+  userOperation(connectionId: string, account: MysqlAccount, action: MysqlUserAction, confirmation: string): Promise<void>;
+  server(id: string): Promise<MysqlServer>;
+  kill(id: string, process: string, confirmation: string): Promise<void>;
+  exportSql(id: string, operationId: string, database: string): Promise<number | null>;
+  importSql(id: string, operationId: string, database: string, confirmation: string): Promise<number | null>;
   connect(input: MysqlConnectionInput): Promise<MysqlConnection>;
   disconnect(id: string): Promise<void>;
   profiles(): Promise<MysqlProfile[]>;
@@ -135,6 +159,14 @@ export interface MysqlClient {
 }
 
 export const mysqlClient: MysqlClient = {
+  users: (id) => invoke('mysql_users', { id }),
+  grants: (id, account) => invoke('mysql_grants', { id, account }),
+  userOperation: (connectionId, account, action, confirmation) =>
+    invoke('mysql_user_operation', { input: { connectionId, account, action, confirmation } }),
+  server: (id) => invoke('mysql_server', { id }),
+  kill: (id, process, confirmation) => invoke('mysql_kill', { id, process, confirmation }),
+  exportSql: (id, operationId, database) => invoke('mysql_export_sql', { id, operationId, database }),
+  importSql: (id, operationId, database, confirmation) => invoke('mysql_import_sql', { id, operationId, database, confirmation }),
   connect: (input) => invoke('mysql_connect', { input }),
   disconnect: (id) => invoke('mysql_disconnect', { id }),
   profiles: () => invoke('mysql_profiles'),

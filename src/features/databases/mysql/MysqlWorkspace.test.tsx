@@ -29,6 +29,19 @@ const complete: MysqlQueryOutcome = {
 
 function mockClient() {
   return {
+    users: vi.fn<MysqlClient['users']>().mockResolvedValue([
+      { user: 'tester', host: 'localhost', current: true, protected: false },
+      { user: 'app', host: 'localhost', current: false, protected: false },
+    ]),
+    grants: vi.fn<MysqlClient['grants']>().mockResolvedValue(['GRANT USAGE ON *.* TO `app`@`localhost`']),
+    userOperation: vi.fn<MysqlClient['userOperation']>().mockResolvedValue(undefined),
+    server: vi.fn<MysqlClient['server']>().mockResolvedValue({
+      processes: [{ id: '42', user: 'app', host: 'localhost', database: 'qa', command: 'Sleep', seconds: '3', state: null, query: null, own: false }],
+      variables: [['max_connections', '151'], ['version', '10.11']], status: [['Uptime', '10']],
+    }),
+    kill: vi.fn<MysqlClient['kill']>().mockResolvedValue(undefined),
+    exportSql: vi.fn<MysqlClient['exportSql']>().mockResolvedValue(12),
+    importSql: vi.fn<MysqlClient['importSql']>().mockResolvedValue(7),
     connect: vi.fn<MysqlClient['connect']>().mockResolvedValueOnce(connection).mockResolvedValueOnce(second),
     disconnect: vi.fn<MysqlClient['disconnect']>().mockResolvedValue(undefined),
     profiles: vi.fn<MysqlClient['profiles']>().mockResolvedValue([]),
@@ -146,4 +159,43 @@ it('shows native transfer progress and cancels only the active file operation', 
   expect(client.cancelTransfer).toHaveBeenCalledWith(session, operationId);
   await act(async () => finish(null));
   expect(screen.queryByRole('button', { name: 'Cancelar transferencia' })).not.toBeInTheDocument();
+});
+
+it('exports a .sql dump and imports one only after typing the destination', async () => {
+  const client = mockClient();
+  render(<MysqlWorkspace query="" client={client} />);
+  await connect();
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar .sql' }));
+  await screen.findByText('Volcado .sql de qa guardado. 12 filas.');
+  expect(client.exportSql).toHaveBeenCalledWith('mysql-1', expect.any(String), 'qa');
+  fireEvent.click(screen.getByRole('button', { name: 'Importar .sql' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Importar archivo .sql' }));
+  const run = dialog.getByRole('button', { name: 'Seleccionar archivo e importar' });
+  expect(run).toBeDisabled();
+  fireEvent.change(dialog.getByLabelText('Confirmación de importación'), { target: { value: 'qa' } });
+  fireEvent.click(run);
+  await screen.findByText('7 sentencias ejecutadas en qa.');
+  expect(client.importSql).toHaveBeenCalledWith('mysql-1', expect.any(String), 'qa', 'qa');
+});
+
+it('creates and grants accounts with typed confirmation and never offers to drop the current one', async () => {
+  const client = mockClient();
+  render(<MysqlWorkspace query="" client={client} />);
+  await connect();
+  fireEvent.click(screen.getByRole('button', { name: 'Usuarios y servidor' }));
+  await screen.findByRole('button', { name: 'Eliminar usuario de app@localhost' });
+  expect(screen.queryByRole('button', { name: 'Eliminar usuario de tester@localhost' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Conceder privilegios de app@localhost' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Conceder privilegios' }));
+  expect(dialog.getByRole('button', { name: 'Aplicar' })).toBeDisabled();
+  fireEvent.change(dialog.getByLabelText('Confirmación de cuenta'), { target: { value: 'app@localhost' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Aplicar' }));
+  await waitFor(() => expect(client.userOperation).toHaveBeenCalledWith('mysql-1', { user: 'app', host: 'localhost' },
+    { kind: 'grant', database: 'qa', privileges: ['select', 'showView'] }, 'app@localhost'));
+  fireEvent.click(screen.getByRole('button', { name: 'Procesos y variables' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Terminar proceso 42' }));
+  const kill = within(screen.getByRole('dialog', { name: 'Terminar proceso' }));
+  fireEvent.change(kill.getByLabelText('Confirmación de proceso'), { target: { value: '42' } });
+  fireEvent.click(kill.getByRole('button', { name: 'Terminar proceso' }));
+  await waitFor(() => expect(client.kill).toHaveBeenCalledWith('mysql-1', '42', '42'));
 });

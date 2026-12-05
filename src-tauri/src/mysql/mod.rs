@@ -1,4 +1,6 @@
+mod admin;
 mod data;
+mod dump;
 mod profiles;
 mod programs;
 mod query;
@@ -7,6 +9,7 @@ mod tests;
 mod transfer;
 mod transfer_jobs;
 
+pub use admin::{Account, Server, UserInfo, UserInput};
 pub use data::{DdlInput, MutationInput, Page, ReadInput, Structure, TableRef};
 pub use profiles::{forget_profile, profiles, Profile};
 pub use query::{QueryInput, QueryOutcome};

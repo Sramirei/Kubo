@@ -5,8 +5,8 @@ import type { MysqlClient, MysqlTransferStatus } from './client';
 const phases: Record<MysqlTransferStatus['phase'], string> = {
   selecting: 'Seleccionando archivo',
   preparing: 'Preparando transferencia',
-  exporting: 'Exportando CSV',
-  importing: 'Importando CSV',
+  exporting: 'Exportando datos',
+  importing: 'Importando datos',
   backingUp: 'Guardando respaldo',
   creatingTables: 'Creando tablas',
   restoringData: 'Restaurando registros',

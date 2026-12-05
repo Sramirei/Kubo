@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mysql-user-operation"
+description = "Enables the mysql_user_operation command without any pre-configured scope."
+commands.allow = ["mysql_user_operation"]
+
+[[permission]]
+identifier = "deny-mysql-user-operation"
+description = "Denies the mysql_user_operation command without any pre-configured scope."
+commands.deny = ["mysql_user_operation"]

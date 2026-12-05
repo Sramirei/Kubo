@@ -8,9 +8,10 @@ import { useDatabaseCloseGuard } from '../CloseCoordinator';
 import { errorMessage } from '../client';
 import { isSystemDatabase, mysqlClient } from './client';
 import type { MysqlClient, MysqlConnection, MysqlConnectionInput, MysqlDatabase, MysqlProfile, MysqlTable } from './client';
-import { MysqlDdlDialog, MysqlRestoreDialog } from './MysqlOperations';
+import { MysqlDdlDialog, MysqlRestoreDialog, MysqlImportSqlDialog } from './MysqlOperations';
 import { MysqlSql, type SqlActivity } from './MysqlSql';
 import { MysqlTablePanel, type TableActivity } from './MysqlTable';
+import { MysqlAdmin } from './MysqlAdmin';
 import { MysqlTransferProgress, useMysqlTransfer } from './MysqlTransfer';
 import '../databases.css';
 import './mysql.css';
@@ -134,8 +135,8 @@ function SessionWorkspace({ client, connection, query, connections, disconnect }
   const [catalog, setCatalog] = useState<{databases?: MysqlDatabase[]; error?: string}>();
   const [database, setDatabase] = useState<string | null>(connection.database || null);
   const [selected, setSelected] = useState<MysqlTable | null>(null);
-  const [tab, setTab] = useState<'explorer' | 'sql'>('explorer');
-  const [modal, setModal] = useState<'create' | 'database' | 'restore' | null>(null);
+  const [tab, setTab] = useState<'explorer' | 'sql' | 'admin'>('explorer');
+  const [modal, setModal] = useState<'create' | 'database' | 'restore' | 'import' | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>();
   const [sqlActivity, setSqlActivity] = useState<SqlActivity>({ operationId: null, dirty: false });
@@ -199,6 +200,20 @@ function SessionWorkspace({ client, connection, query, connections, disconnect }
     }
   }
 
+  async function exportSql() {
+    if (!target) return;
+    setBusy(true);
+    setNotice(undefined);
+    try {
+      const rows = await transfer.start((id) => client.exportSql(connection.id, id, target));
+      if (rows !== null) setNotice({ message: `Volcado .sql de ${target} guardado. ${rows} filas.` });
+    } catch (failure) {
+      setNotice({ error: errorMessage(failure) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const done = (message: string) => {
     setNotice({ message });
     setModal(null);
@@ -225,20 +240,25 @@ function SessionWorkspace({ client, connection, query, connections, disconnect }
       <div className="db-tabs mysql-tabs" aria-label="Herramientas MySQL y MariaDB">
         <button type="button" aria-pressed={tab === 'explorer'} onClick={() => setTab('explorer')}>Explorador</button>
         <button type="button" aria-pressed={tab === 'sql'} onClick={() => setTab('sql')}>SQL</button>
+        <button type="button" aria-pressed={tab === 'admin'} onClick={() => setTab('admin')}>Usuarios y servidor</button>
       </div>
       <div hidden={tab !== 'sql'}>
         <MysqlSql client={client} connection={connection} database={target} onChanged={refresh} onActivity={setSqlActivity} />
       </div>
+      {tab === 'admin' && <MysqlAdmin client={client} connection={connection}
+        databases={catalog?.databases?.map((item) => item.name) ?? []} />}
       <div hidden={tab !== 'explorer'}>
         <div className="db-operation-bar">
           <Action tip="Crear una base local vacía" disabled={busy} onClick={() => setModal('create')}>Crear base</Action>
           <Action tip="Restaurar un respaldo de Kubo a una base nueva" disabled={busy} onClick={() => setModal('restore')}>Restaurar respaldo</Action>
           {target && !isSystemDatabase(target) && <>
             <Action tip="Crear una tabla o eliminar la base seleccionada" disabled={busy} onClick={() => setModal('database')}>Operaciones de base</Action>
+            <Action tip={`Exportar ${target} como archivo .sql`} disabled={busy} onClick={() => void exportSql()}>Exportar .sql</Action>
+            <Action tip={`Ejecutar un archivo .sql en ${target}`} disabled={busy} onClick={() => setModal('import')}>Importar .sql</Action>
             <Action tip={`Guardar un respaldo de ${target}`} disabled={busy} onClick={() => void backup()}>Respaldar base</Action>
           </>}
         </div>
-        {modal !== 'restore' && <MysqlTransferProgress transfer={transfer} />}
+        {modal !== 'restore' && modal !== 'import' && <MysqlTransferProgress transfer={transfer} />}
         {notice?.error && <p role="alert" className="db-error">{notice.error}</p>}
         {notice?.message && <p role="status" className="db-notice">{notice.message}</p>}
         {object ? <MysqlTablePanel key={JSON.stringify(object)} client={client} connection={connection} table={object}
@@ -249,6 +269,8 @@ function SessionWorkspace({ client, connection, query, connections, disconnect }
         close={() => setModal(null)} done={done} />}
       {modal === 'database' && target && <MysqlDdlDialog client={client} connection={connection} database={target}
         operations={['createTable', 'dropDatabase']} close={() => setModal(null)} done={done} />}
+      {modal === 'import' && target && <MysqlImportSqlDialog client={client} connection={connection} database={target}
+        transfer={transfer} close={() => setModal(null)} done={done} />}
       {modal === 'restore' && <MysqlRestoreDialog client={client} connection={connection} transfer={transfer} close={() => setModal(null)} done={done} />}
       {closeSession && <ConfirmationDialog value={{
         message: `Cerrar ${connection.name}. Kubo descartará los borradores y solicitará cancelar la consulta activa.`,

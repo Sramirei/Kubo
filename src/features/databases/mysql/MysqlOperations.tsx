@@ -153,3 +153,42 @@ export function MysqlRestoreDialog({ client, connection, transfer, close, done }
     </form>
   </Modal>;
 }
+
+export function MysqlImportSqlDialog({ client, connection, database, transfer, close, done }: {
+  client: MysqlClient; connection: MysqlConnection; database: string; transfer: ReturnType<typeof useMysqlTransfer>;
+  close(): void; done(message: string): void;
+}) {
+  const [confirmation, setConfirmation] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const valid = confirmation === database;
+  return <Modal title="Importar archivo .sql" onClose={close} busy={busy}>
+    <form onSubmit={async (event) => {
+      event.preventDefault();
+      if (!valid || busy) return;
+      setBusy(true);
+      setError('');
+      try {
+        const count = await transfer.start((id) => client.importSql(connection.id, id, database, confirmation));
+        if (count === null) close();
+        else done(`${count} sentencias ejecutadas en ${database}.`);
+      } catch (failure) {
+        setError(errorMessage(failure));
+      } finally {
+        setBusy(false);
+      }
+    }}>
+      <p className="db-help">Destino {connection.name} · {database}. Kubo ejecuta todas las sentencias del archivo, una a una, con los permisos de esta cuenta: un archivo puede borrar datos o usar otras bases. Importa solo archivos en los que confíes.</p>
+      <p className="db-help">Se detiene en el primer error. Lo ya ejecutado permanece.</p>
+      <label className="db-confirm-input">Escribe {database} para confirmar
+        <input aria-label="Confirmación de importación" value={confirmation} required autoComplete="off" disabled={busy}
+          onChange={(event) => setConfirmation(event.target.value)} /></label>
+      <MysqlTransferProgress transfer={transfer} />
+      {error && <p role="alert" className="db-error">{error}</p>}
+      <div className="db-form-actions">
+        <button type="button" disabled={busy} onClick={close}>Cancelar</button>
+        <button className="db-primary" disabled={!valid || busy}>Seleccionar archivo e importar</button>
+      </div>
+    </form>
+  </Modal>;
+}
