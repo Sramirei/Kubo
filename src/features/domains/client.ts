@@ -13,6 +13,7 @@ export const domainsClient: DomainsClient = {
   remove: domain => call('domain_remove', { domain }),
   logs: domain => call('domain_logs', { domain }),
   resolutionPlan: domain => call('domain_resolution_plan', { domain }),
+  applyResolution: (domain, action, revision) => call('domain_resolution_apply', { domain, action, revision }),
   open: domain=>call('domain_open',{domain}),
   pickProject: () => call('domain_pick_project'),
 };

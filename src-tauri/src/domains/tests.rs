@@ -533,3 +533,159 @@ fn real_domains_forced_parent_exit_stops_apache() {
     assert!(TcpStream::connect(("127.0.0.1", foreign_port)).is_ok());
     assert!(Path::new(&path).join("public/index.php").is_file());
 }
+
+#[test]
+fn hosts_transform_touches_only_the_owned_line() {
+    let original = "127.0.0.1 localhost\n10.0.0.2 nas # mine";
+    let added = hosts::transform(original, HostsAction::Add, "app.test").unwrap();
+    assert_eq!(
+        added,
+        "127.0.0.1 localhost\n10.0.0.2 nas # mine\n127.0.0.1 app.test # kubo-domain:app.test\n"
+    );
+    assert_eq!(
+        hosts::transform(&added, HostsAction::Remove, "app.test").unwrap(),
+        format!("{original}\n")
+    );
+    let windows = "127.0.0.1 localhost\r\n";
+    let added = hosts::transform(windows, HostsAction::Add, "app.test").unwrap();
+    assert!(added.ends_with("kubo-domain:app.test\r\n"));
+    assert_eq!(
+        hosts::transform(&added, HostsAction::Remove, "app.test").unwrap(),
+        windows
+    );
+    for (hosts_file, action, domain) in [
+        ("127.0.0.1 app.test\n", HostsAction::Add, "app.test"),
+        ("10.0.0.1 app.test\n", HostsAction::Add, "app.test"),
+        ("127.0.0.1 app.test\n", HostsAction::Remove, "app.test"),
+        ("", HostsAction::Add, "app.localhost"),
+        ("", HostsAction::Add, "bank.example.com"),
+        ("", HostsAction::Add, "APP.test"),
+        ("", HostsAction::Add, "a.test\n1.2.3.4 bank.test"),
+    ] {
+        assert!(
+            hosts::transform(hosts_file, action, domain).is_err(),
+            "{domain}"
+        );
+    }
+}
+
+#[test]
+fn hosts_entries_are_found_beyond_128_kib() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("hosts");
+    let mut content = "0.0.0.0 ads.example\n".repeat(20_000);
+    content.push_str("127.0.0.1 app.test\n");
+    fs::write(&path, &content).unwrap();
+    let text = String::from_utf8(hosts::read(&path).unwrap()).unwrap();
+    assert_eq!(
+        resolution_from_hosts("app.test", &text),
+        "hosts_entry_present"
+    );
+}
+
+#[test]
+fn hosts_edit_requires_the_reviewed_revision_and_keeps_a_backup() {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("hosts");
+    fs::write(&path, "127.0.0.1 localhost\n").unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+    let reviewed = hosts::revision(&fs::read(&path).unwrap());
+    assert!(hosts::edit_file(&path, HostsAction::Add, "app.test", "stale").is_err());
+    assert_eq!(fs::read_to_string(&path).unwrap(), "127.0.0.1 localhost\n");
+    hosts::edit_file(&path, HostsAction::Add, "app.test", &reviewed).unwrap();
+    assert!(fs::read_to_string(&path)
+        .unwrap()
+        .contains("kubo-domain:app.test"));
+    assert_eq!(
+        fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+        0o644
+    );
+    assert_eq!(
+        fs::read_to_string(temp.path().join("hosts.kubo-backup")).unwrap(),
+        "127.0.0.1 localhost\n"
+    );
+    let link = temp.path().join("link");
+    std::os::unix::fs::symlink(&path, &link).unwrap();
+    let reviewed = hosts::revision(&fs::read(&path).unwrap());
+    assert!(hosts::edit_file(&link, HostsAction::Remove, "app.test", &reviewed).is_err());
+}
+
+#[test]
+fn resolution_apply_checks_consent_state_and_confirms_the_result() {
+    let temp = tempfile::tempdir().unwrap();
+    let manager = DomainManager::new(temp.path().canonicalize().unwrap().join("kubo")).unwrap();
+    manager.inner.lock().unwrap().configs.push(DomainConfig {
+        domain: "app.test".into(),
+        project_path: "/tmp/app".into(),
+        document_root: "/tmp/app".into(),
+        port: 8088,
+        provider_id: "system-linux".into(),
+    });
+    let path = temp.path().join("hosts");
+    fs::write(&path, "127.0.0.1 localhost\n").unwrap();
+    let revision = hosts::revision(&fs::read(&path).unwrap());
+    let never =
+        |_: HostsAction, _: &str, _: &str| -> Result<(), String> { panic!("not consented") };
+    assert!(manager
+        .apply_resolution_with("app.test", HostsAction::Add, "stale", &path, never)
+        .is_err());
+    assert!(manager
+        .apply_resolution_with("app.test", HostsAction::Remove, &revision, &path, never)
+        .is_err());
+    assert!(manager
+        .apply_resolution_with("other.test", HostsAction::Add, &revision, &path, never)
+        .is_err());
+    // A dialog that reports success without writing must not be shown as applied.
+    assert!(manager
+        .apply_resolution_with(
+            "app.test",
+            HostsAction::Add,
+            &revision,
+            &path,
+            |_, _, _| Ok(())
+        )
+        .is_err());
+    let plan = manager
+        .apply_resolution_with("app.test", HostsAction::Add, &revision, &path, |a, d, r| {
+            hosts::edit_file(&path, a, d, r)
+        })
+        .unwrap();
+    assert!(plan.applied);
+    assert_eq!(plan.action.as_deref(), Some("remove"));
+}
+
+#[test]
+fn fpm_provider_forwards_authorization_and_reuses_its_socket_folder() {
+    let temp = tempfile::tempdir().unwrap();
+    let folder = temp.path().canonicalize().unwrap();
+    write_fpm_config(&folder).unwrap();
+    let first = fpm_socket(&folder).unwrap();
+    write_fpm_config(&folder).unwrap();
+    assert_eq!(fpm_socket(&folder).unwrap(), first);
+    let config = apache_config(
+        &DomainConfig {
+            domain: "app.localhost".into(),
+            project_path: "/tmp/app".into(),
+            document_root: "/tmp/app".into(),
+            port: 8088,
+            provider_id: "kubo-test".into(),
+        },
+        &Provider {
+            id: "kubo-test".into(),
+            label: "test".into(),
+            apache: "/unused".into(),
+            modules: "/unused".into(),
+            php: "/unused".into(),
+            ini: None,
+            fpm: Some("/unused".into()),
+        },
+        &folder,
+        &folder,
+        "prefork.c\nunixd.c\nmod_authz_core.c\nmod_authz_host.c\nmod_dir.c\nmod_mime.c\nmod_rewrite.c\nmod_alias.c\nmod_proxy.c\nmod_proxy_fcgi.c\n",
+    )
+    .unwrap();
+    assert!(config.contains("CGIPassAuth On"));
+    assert!(config.contains("application/pdf .pdf"));
+    let _ = fs::remove_dir(first.parent().unwrap());
+}

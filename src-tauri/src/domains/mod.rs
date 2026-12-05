@@ -1,7 +1,15 @@
 //! Local Apache/PHP virtual hosts. No system configuration or external process ownership.
+mod hosts;
 mod supervisor;
+pub use hosts::HostsAction;
 pub(crate) fn run_supervisor_mode() -> Option<i32> {
-    (std::env::args().nth(1).as_deref() == Some(supervisor::MODE)).then(supervisor::run)
+    match std::env::args().nth(1).as_deref() {
+        Some(supervisor::MODE) => Some(supervisor::run()),
+        Some(hosts::MODE) => Some(hosts::run_helper(
+            &std::env::args().skip(2).collect::<Vec<_>>(),
+        )),
+        _ => None,
+    }
 }
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
@@ -15,6 +23,15 @@ use std::time::{Duration, Instant};
 
 const LOG_LIMIT: usize = 16384;
 const MAX_DOMAINS: usize = 32;
+/// Everything Kubo writes per domain, apart from the health and temp folders.
+const OWNED_FILES: [&str; 6] = [
+    "httpd.conf",
+    "httpd.pid",
+    "health/index.php",
+    "php-fpm.conf",
+    "php-fpm.pid",
+    "fpm-socket-id",
+];
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DomainInput {
@@ -60,6 +77,10 @@ pub struct ResolutionPlan {
     pub requires_privilege: bool,
     pub applied: bool,
     pub instructions: String,
+    /// "add" or "remove" when Kubo can apply the reviewed change with OS consent.
+    pub action: Option<String>,
+    /// SHA-256 of the reviewed hosts file; the helper refuses any other content.
+    pub revision: String,
 }
 #[derive(Clone)]
 struct Provider {
@@ -688,21 +709,21 @@ impl DomainManager {
         // Do not recursively delete: project folders and unexpected files are never touched.
         let folder = self.root.join(&domain);
         reject_symlink(&folder)?;
-        for path in [
-            folder.join("httpd.conf"),
-            folder.join("httpd.pid"),
-            folder.join("health/index.php"),
-        ] {
-            reject_symlink(&path)?;
+        let owned = OWNED_FILES.map(|name| folder.join(name));
+        for path in &owned {
+            reject_symlink(path)?;
         }
         reject_symlink(&folder.join("health"))?;
         self.persist(&next)?;
         inner.configs = next;
-        for path in [
-            folder.join("httpd.conf"),
-            folder.join("httpd.pid"),
-            folder.join("health/index.php"),
-        ] {
+        // Empty PHP-FPM socket folders are removed; anything unexpected stays.
+        #[cfg(unix)]
+        if let Ok(socket) = fpm_socket(&folder) {
+            if let Some(parent) = socket.parent() {
+                let _ = fs::remove_dir(parent);
+            }
+        }
+        for path in owned {
             if path.exists() {
                 fs::remove_file(path).map_err(io_error)?;
             }
@@ -745,57 +766,119 @@ impl DomainManager {
         }
     }
     pub fn resolution_plan(&self, domain: &str) -> Result<ResolutionPlan, String> {
+        let domain = self.registered(domain)?;
+        plan_for(&domain, &hosts::read(Path::new(hosts::HOSTS))?)
+    }
+    fn registered(&self, domain: &str) -> Result<String, String> {
         let domain = validate_domain(domain)?;
         let inner = self.inner.lock().map_err(io_error)?;
         if !inner.configs.iter().any(|c| c.domain == domain) {
             return Err("Dominio no registrado.".into());
         }
-        let current_resolution = resolution(&domain);
-        if current_resolution == "hosts_conflict" {
-            return Err("El dominio ya tiene una entrada hosts que no apunta a 127.0.0.1. Revisa el conflicto antes de proponer cambios; Kubo no reemplaza entradas ajenas.".into());
+        Ok(domain)
+    }
+    /// Applies or reverts Kubo's own hosts line after the OS authorizes it.
+    pub fn apply_resolution(
+        &self,
+        domain: &str,
+        action: HostsAction,
+        revision: &str,
+    ) -> Result<ResolutionPlan, String> {
+        self.apply_resolution_with(
+            domain,
+            action,
+            revision,
+            Path::new(hosts::HOSTS),
+            hosts::elevate,
+        )
+    }
+    fn apply_resolution_with(
+        &self,
+        domain: &str,
+        action: HostsAction,
+        revision: &str,
+        path: &Path,
+        elevate: impl FnOnce(HostsAction, &str, &str) -> Result<(), String>,
+    ) -> Result<ResolutionPlan, String> {
+        // The registry lock is released before waiting on the authorization dialog.
+        let domain = self.registered(domain)?;
+        let reviewed = plan_for(&domain, &hosts::read(path)?)?;
+        if reviewed.revision != revision {
+            return Err("El archivo hosts cambió desde la revisión. Revisa de nuevo.".into());
         }
-        let local = domain.ends_with(".localhost");
-        let already_present = current_resolution == "hosts_entry_present";
-        let line = format!("127.0.0.1 {domain} # kubo-domain:{domain}");
-        Ok(ResolutionPlan {
-            domain: domain.clone(),
-            target: if local {
-                "Navegador (.localhost)".into()
-            } else {
-                "/etc/hosts".into()
-            },
-            diff: if local || already_present {
-                String::new()
-            } else {
-                format!("--- /etc/hosts\n+++ /etc/hosts (propuesta; no aplicada)\n@@ añadir sin reemplazar entradas existentes @@\n+{line}\n")
-            },
-            rollback: if local {
-                "No hay cambios del sistema que revertir.".into()
-            } else {
-                format!("Eliminar únicamente la línea exacta:\n{line}\nConservar cualquier entrada ajena; si cambió desde la revisión, cancelar.")
-            },
-            requires_privilege: !local && !already_present,
-            applied: false,
-            instructions: if already_present {
-                "Ya existe una entrada para este dominio en /etc/hosts. No se propone ningún cambio ni se atribuye su propiedad a Kubo.".into()
-            } else if local {
-                "Los navegadores compatibles resuelven .localhost a loopback. La prueba PHP usa Host directamente; no certifica el DNS del sistema.".into()
-            } else {
-                "Propuesta pendiente. Revisa conflictos y el archivo actual antes de consentir la adición en un editor con permisos. Kubo no aplica cambios privilegiados en esta entrega; puedes recrearlo como .localhost para usarlo sin editar el sistema.".into()
-            },
-        })
+        if reviewed.action.as_deref() != Some(action.name()) {
+            return Err("Ese cambio ya no corresponde al estado actual del dominio.".into());
+        }
+        elevate(action, &domain, revision)?;
+        let result = plan_for(&domain, &hosts::read(path)?)?;
+        if result.applied != (action == HostsAction::Add) {
+            return Err("El sistema no confirmó el cambio en /etc/hosts.".into());
+        }
+        Ok(result)
     }
 }
+fn plan_for(domain: &str, bytes: &[u8]) -> Result<ResolutionPlan, String> {
+    let text = String::from_utf8_lossy(bytes);
+    let current = resolution_from_hosts(domain, &text);
+    if current == "hosts_conflict" {
+        return Err("El dominio ya tiene una entrada hosts que no apunta a 127.0.0.1. Revisa el conflicto antes de proponer cambios; Kubo no reemplaza entradas ajenas.".into());
+    }
+    let local = domain.ends_with(".localhost");
+    let present = current == "hosts_entry_present";
+    let owned = !local && hosts::has_owned_line(domain, &text);
+    let line = hosts::owned_line(domain);
+    let action = if local || !hosts::supported() {
+        None
+    } else if owned {
+        Some(HostsAction::Remove)
+    } else if present {
+        None
+    } else {
+        Some(HostsAction::Add)
+    };
+    let diff = if local || (present && !owned) {
+        String::new()
+    } else if owned {
+        format!("--- /etc/hosts\n+++ /etc/hosts\n@@ quitar solo la línea de Kubo @@\n-{line}\n")
+    } else {
+        format!("--- /etc/hosts\n+++ /etc/hosts\n@@ añadir sin reemplazar entradas existentes @@\n+{line}\n")
+    };
+    let instructions = if local {
+        "Los navegadores compatibles resuelven .localhost a loopback. La prueba PHP usa Host directamente; no certifica el DNS del sistema."
+    } else if owned {
+        "La línea marcada por Kubo está aplicada. Puedes quitarla; el resto del archivo se conserva."
+    } else if present {
+        "Ya existe una entrada para este dominio en /etc/hosts. No se propone ningún cambio ni se atribuye su propiedad a Kubo."
+    } else if action.is_some() {
+        "Revisa la línea propuesta. Al aplicar, el sistema pedirá autorización de administrador; Kubo guarda una copia en /etc/hosts.kubo-backup."
+    } else {
+        "Añade la línea propuesta con un editor con permisos; en este sistema Kubo no la aplica."
+    };
+    Ok(ResolutionPlan {
+        domain: domain.into(),
+        target: if local {
+            "Navegador (.localhost)".into()
+        } else {
+            hosts::HOSTS.into()
+        },
+        diff,
+        rollback: if local {
+            "No hay cambios del sistema que revertir.".into()
+        } else {
+            format!(
+                "Eliminar únicamente la línea exacta:\n{line}\nConservar cualquier entrada ajena."
+            )
+        },
+        requires_privilege: action.is_some(),
+        applied: owned,
+        instructions: instructions.into(),
+        action: action.map(|a| a.name().into()),
+        revision: hosts::revision(bytes),
+    })
+}
 fn resolution(domain: &str) -> &'static str {
-    let hosts = fs::File::open("/etc/hosts")
-        .ok()
-        .map(|f| {
-            let mut s = String::new();
-            let _ = f.take(131072).read_to_string(&mut s);
-            s
-        })
-        .unwrap_or_default();
-    resolution_from_hosts(domain, &hosts)
+    let bytes = hosts::read(Path::new(hosts::HOSTS)).unwrap_or_default();
+    resolution_from_hosts(domain, &String::from_utf8_lossy(&bytes))
 }
 fn resolution_from_hosts(domain: &str, hosts: &str) -> &'static str {
     let mut matched = false;
@@ -889,6 +972,12 @@ fn apache_config(
             ));
         }
     }
+    // mod_proxy_fcgi drops Authorization unless asked; Bearer/Basic APIs need it.
+    let pass_auth = if p.fpm.is_some() {
+        "CGIPassAuth On"
+    } else {
+        ""
+    };
     let (php_admin, php_handler) = if p.fpm.is_some() {
         for module in ["proxy", "proxy_fcgi"] {
             if !compiled
@@ -953,8 +1042,19 @@ AddType font/otf .otf
 AddType font/woff2 .woff2
 AddType text/css .css
 AddType application/javascript .js .mjs
-AddType application/json .json
+AddType application/json .json .map
 AddType image/svg+xml .svg
+AddType text/plain .txt
+AddType text/csv .csv
+AddType application/xml .xml
+AddType application/pdf .pdf
+AddType application/zip .zip
+AddType application/wasm .wasm
+AddType application/manifest+json .webmanifest
+AddType image/avif .avif
+AddType video/mp4 .mp4
+AddType video/webm .webm
+AddType audio/mpeg .mp3
 DirectoryIndex index.php index.html index.htm
 <Directory />
   AllowOverride None
@@ -968,6 +1068,7 @@ DirectoryIndex index.php index.html index.htm
     Options -Indexes +FollowSymLinks
     AllowOverride FileInfo Limit Options=All,MultiViews AuthConfig Indexes
     Require local
+    {pass_auth}
   </Directory>
   <FilesMatch "(?i)\.(php[0-9]*|phtml|phar)$">
     {php_handler}
@@ -995,6 +1096,7 @@ DirectoryIndex index.php index.html index.htm
         health = safe_path(health)?,
         php_admin=php_admin,
         php_handler=php_handler,
+        pass_auth=pass_auth,
         escaped = c.domain.replace('.', "\\.")
     ));
     Ok(config)
@@ -1029,12 +1131,13 @@ fn health_check(c: &DomainConfig, token: &str) -> bool {
 mod tests;
 
 #[cfg(unix)]
+fn stored_socket_id(folder: &Path) -> Option<String> {
+    let id = fs::read_to_string(folder.join("fpm-socket-id")).ok()?;
+    (id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit())).then_some(id)
+}
+#[cfg(unix)]
 fn fpm_socket(folder: &Path) -> Result<PathBuf, String> {
-    let id = String::from_utf8(fs::read(folder.join("fpm-socket-id")).map_err(io_error)?)
-        .map_err(io_error)?;
-    if id.len() != 32 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err("Identificador PHP-FPM inválido.".into());
-    }
+    let id = stored_socket_id(folder).ok_or("Identificador PHP-FPM inválido.")?;
     let base = Path::new("/tmp")
         .canonicalize()
         .map_err(io_error)?
@@ -1054,12 +1157,16 @@ fn write_fpm_config(_folder: &Path) -> Result<(), String> {
 }
 #[cfg(unix)]
 fn write_fpm_config(folder: &Path) -> Result<(), String> {
-    let mut random = [0; 16];
-    getrandom::fill(&mut random).map_err(io_error)?;
-    let id = random
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect::<String>();
+    // Reuse this domain's identifier so restarts don't accumulate folders in /tmp.
+    reject_symlink(&folder.join("fpm-socket-id"))?;
+    let id = match stored_socket_id(folder) {
+        Some(id) => id,
+        None => {
+            let mut random = [0; 16];
+            getrandom::fill(&mut random).map_err(io_error)?;
+            random.iter().map(|b| format!("{b:02x}")).collect()
+        }
+    };
     let base = Path::new("/tmp")
         .canonicalize()
         .map_err(io_error)?

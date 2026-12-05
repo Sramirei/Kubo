@@ -90,9 +90,9 @@ test.describe('R06 Dominios', () => {
   });
   // La validación de dominios vive en Rust (cargo test domains); el puente simulado no puede probarla, así que no se finge aquí.
   test.describe('resolución .test', () => {
-    test.fail(true, 'Brecha: Kubo solo muestra el cambio de hosts; no existe ninguna acción que lo aplique con consentimiento ni que lo revierta.');
-    test('ofrece aplicar y revertir la resolución de un dominio .test', async ({ page }) => {
+    test('ofrece aplicar la resolución de un dominio .test tras revisarla', async ({ page }) => {
       await section(page, 'Dominios locales');
+      await page.getByRole('button', { name: 'Resolución', exact: true }).first().click();
       await expect(page.getByRole('button', { name: /Aplicar resolución|Aplicar cambio/ })).toBeVisible({ timeout: 1500 });
     });
   });

@@ -50,6 +50,7 @@
     "allow-domain-remove",
     "allow-domain-logs",
     "allow-domain-resolution-plan",
+    "allow-domain-resolution-apply",
     "allow-domain-pick-project",
     "allow-domain-open",
     "allow-db-backup-start",

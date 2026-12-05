@@ -16,6 +16,11 @@ function Dialog({ title, children, close, busy = false }: { title: string; child
   </dialog>;
 }
 const errorText = (e: unknown) => e instanceof Error ? e.message : String(e);
+function freePort(domains: DomainStatus[]) {
+  let port = 8088;
+  while (domains.some(d => d.config.port === port)) port += 1;
+  return String(port);
+}
 export function DomainWorkspace({ client = domainsClient, query = '' }: { client?: DomainsClient; query?: string }) {
   const [domains, setDomains] = useState<DomainStatus[]>([]);
   const [providers, setProviders] = useState<DomainProvider[]>([]);
@@ -58,7 +63,7 @@ export function DomainWorkspace({ client = domainsClient, query = '' }: { client
     <section className="panel" aria-label="Dominios PHP">
       <div className="panel-heading"><div className="panel-title"><Globe size={19} aria-hidden="true" /><h2>Dominios PHP</h2><span className="count">{domains.length}</span></div><div className="group-actions">
         <Action tip="Actualizar dominios e instalaciones Apache/PHP" disabled={busy || loading} onClick={() => void run(async () => { setProviders(await client.providers()); })}><RefreshCw size={14} aria-hidden="true" />Actualizar</Action>
-        <Action tip={usable.length ? 'Crear un dominio para una carpeta PHP existente' : 'Se necesita Apache y mod_php compatibles; revisa las instalaciones detectadas'} disabled={busy || loading || !usable.length} onClick={() => { setDraft({ domain: '', projectPath: '', port: '8088', providerId: usable[0].id }); setCreating(true); }}><Plus size={15} aria-hidden="true" />Nuevo dominio</Action>
+        <Action tip={usable.length ? 'Crear un dominio para una carpeta PHP existente' : 'Se necesita Apache y mod_php compatibles; revisa las instalaciones detectadas'} disabled={busy || loading || !usable.length} onClick={() => { setDraft({ domain: '', projectPath: '', port: freePort(domains), providerId: usable[0].id }); setCreating(true); }}><Plus size={15} aria-hidden="true" />Nuevo dominio</Action>
       </div></div>
       {error && <div className="domain-error" role="alert">{error}</div>}
       {busy && <p role="status">Procesando la acción…</p>}
@@ -77,12 +82,12 @@ export function DomainWorkspace({ client = domainsClient, query = '' }: { client
       <label>Dominio<input autoFocus required placeholder="mi-app.localhost" value={draft.domain} onChange={e => setDraft({ ...draft, domain: e.target.value })} pattern="[A-Za-z0-9.-]+\.(localhost|test)" maxLength={253} /></label>
       <label>Carpeta del proyecto<div className="domain-path-field"><input required placeholder="/ruta/al/proyecto" value={draft.projectPath} onChange={e => setDraft({ ...draft, projectPath: e.target.value })} /><Action tip="Seleccionar una carpeta del equipo" disabled={busy} onClick={() => void run(async () => { const path = await client.pickProject(); if (path) setDraft(previous => ({ ...previous, projectPath: path })); })}><FolderOpen size={16} aria-hidden="true" />Elegir</Action></div></label>
       <div className="domain-fields"><label>Puerto<input type="number" required min={1024} max={65535} value={draft.port} onChange={e => setDraft({ ...draft, port: e.target.value })} /></label><label>Apache/PHP<select value={draft.providerId} onChange={e => setDraft({ ...draft, providerId: e.target.value })}>{usable.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label></div>
-      <p>.localhost funciona en navegadores compatibles sin editar el sistema. .test necesita resolución local; podrás revisar la propuesta antes de aplicarla fuera de Kubo.</p>
+      <p>.localhost funciona en navegadores compatibles sin editar el sistema. .test necesita una línea en /etc/hosts; podrás revisarla y aplicarla desde Resolución con autorización del sistema.</p>
       {error && <p className="domain-error" role="alert">{error}</p>}
       <div className="domain-form-actions"><button type="button" disabled={busy} onClick={() => setCreating(false)}>Cancelar</button><button disabled={busy}>Guardar dominio</button></div>
     </form></Dialog>}
-    {remove && <Dialog title="Eliminar configuración" close={() => setRemove(null)} busy={busy}><p>Se eliminará la configuración de {remove} de Kubo. Los archivos del proyecto se conservan. Si añadiste una entrada del sistema manualmente, revierte solo su línea marcada.</p><div className="domain-form-actions"><button disabled={busy} onClick={() => setRemove(null)}>Cancelar</button><button disabled={busy} onClick={() => void run(async () => { await client.remove(remove); setRemove(null); })}>Eliminar configuración</button></div>{error && <p role="alert">{error}</p>}</Dialog>}
-    {plan && <Dialog title={`Resolución de ${plan.domain}`} close={() => setPlan(null)}><p>{plan.instructions}</p>{plan.diff && <><h3>Cambio propuesto · no aplicado</h3><pre>{plan.diff}</pre><h3>Reversión</h3><pre>{plan.rollback}</pre></>}</Dialog>}
+    {remove && <Dialog title="Eliminar configuración" close={() => setRemove(null)} busy={busy}><p>Se eliminará la configuración de {remove} de Kubo. Los archivos del proyecto se conservan. Si añadiste una entrada del sistema manualmente, revierte solo su línea marcada.</p>{domains.some(d => d.config.domain === remove && d.resolution === 'hosts_entry_present') && <p className="domain-note">Este dominio todavía tiene una entrada en /etc/hosts. Para quitar la que aplicó Kubo, cancela y usa Resolución antes de eliminar.</p>}<div className="domain-form-actions"><button disabled={busy} onClick={() => setRemove(null)}>Cancelar</button><button disabled={busy} onClick={() => void run(async () => { await client.remove(remove); setRemove(null); })}>Eliminar configuración</button></div>{error && <p role="alert">{error}</p>}</Dialog>}
+    {plan && <Dialog title={`Resolución de ${plan.domain}`} close={() => setPlan(null)} busy={busy}><p>{plan.instructions}</p>{plan.diff && <><h3>{plan.applied ? 'Aplicado por Kubo · cambio para revertir' : 'Cambio propuesto · no aplicado'}</h3><pre>{plan.diff}</pre><h3>Reversión</h3><pre>{plan.rollback}</pre></>}{error && <p className="domain-error" role="alert">{error}</p>}{busy && <p role="status">Esperando la autorización del sistema…</p>}{plan.action && <div className="domain-form-actions"><button type="button" disabled={busy} onClick={() => { const { domain, action, revision } = plan; if (action) void run(async () => { setPlan(await client.applyResolution(domain, action, revision)); }); }}>{plan.action === 'add' ? 'Aplicar resolución' : 'Quitar resolución'}</button></div>}</Dialog>}
     {logs && <Dialog title={`Logs de ${logs.domain}`} close={() => setLogs(null)}><pre>{logs.text || 'No hay salida reciente. Inicia el dominio para obtener logs.'}</pre></Dialog>}
   </div>;
 }

@@ -8,7 +8,7 @@ export interface DomainStatus {
   error: string | null;
 }
 export interface DomainProvider { id: string; label: string; apachePath: string; available: boolean; reason: string | null }
-export interface ResolutionPlan { domain: string; target: string; diff: string; rollback: string; requiresPrivilege: boolean; applied: boolean; instructions: string }
+export interface ResolutionPlan { domain: string; target: string; diff: string; rollback: string; requiresPrivilege: boolean; applied: boolean; instructions: string; action: 'add' | 'remove' | null; revision: string }
 export interface DomainsClient {
   providers(): Promise<DomainProvider[]>;
   list(): Promise<DomainStatus[]>;
@@ -18,6 +18,7 @@ export interface DomainsClient {
   remove(domain: string): Promise<void>;
   logs(domain: string): Promise<string>;
   resolutionPlan(domain: string): Promise<ResolutionPlan>;
+  applyResolution(domain: string, action: 'add' | 'remove', revision: string): Promise<ResolutionPlan>;
   open(domain:string):Promise<void>;
   pickProject(): Promise<string | null>;
 }

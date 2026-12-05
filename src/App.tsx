@@ -21,7 +21,7 @@ const sections = [
   { name: 'Bases de datos', icon: Database, description: 'Administra PostgreSQL, SQLite, MySQL/MariaDB y MongoDB locales: datos, estructura, consultas y respaldos.' },
   { name: 'Catálogo', icon: Box, description: 'Instala componentes verificados y prepara instancias propias con el asistente.' },
   { name: 'Lenguajes', icon: Code2, description: 'Consulta los lenguajes y runtimes instalados y sus versiones.' },
-  { name: 'Dominios locales', icon: Globe, description: 'Publica proyectos PHP o HTML en dominios locales. Para .test, revisa el plan de resolución pendiente.' },
+  { name: 'Dominios locales', icon: Globe, description: 'Publica proyectos PHP o HTML en dominios locales. Para .test, revisa y aplica la resolución con autorización del sistema.' },
   { name: 'Herramientas', icon: Wrench, description: 'Revisa las instalaciones, puertos y el alcance del diagnóstico.' },
   { name: 'Configuración', icon: Settings2, description: 'Consulta la versión, las plataformas compatibles y la licencia de Kubo.' },
 ] as const;

@@ -147,6 +147,7 @@ fn main() {
             "domain_remove",
             "domain_logs",
             "domain_resolution_plan",
+            "domain_resolution_apply",
             "domain_pick_project",
             "domain_open",
         ]),

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-domain-resolution-apply"
+description = "Enables the domain_resolution_apply command without any pre-configured scope."
+commands.allow = ["domain_resolution_apply"]
+
+[[permission]]
+identifier = "deny-domain-resolution-apply"
+description = "Denies the domain_resolution_apply command without any pre-configured scope."
+commands.deny = ["domain_resolution_apply"]

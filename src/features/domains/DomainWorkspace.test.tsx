@@ -14,7 +14,8 @@ function fixture(): DomainsClient {
     stop: vi.fn(async () => { domains = domains.map(d => ({ ...d, state: 'stopped' })); return domains[0]; }),
     remove: vi.fn(async () => { domains = []; }),
     logs: vi.fn(async () => 'PHP check passed'),
-    resolutionPlan: vi.fn(async domain => ({ domain, target: '/etc/hosts', diff: '+127.0.0.1 app.test', rollback: 'Eliminar únicamente la línea marcada', requiresPrivilege: true, applied: false, instructions: 'Propuesta pendiente; Kubo no aplica cambios privilegiados.' })),
+    resolutionPlan: vi.fn(async domain => ({ domain, target: '/etc/hosts', diff: '+127.0.0.1 app.test', rollback: 'Eliminar únicamente la línea marcada', requiresPrivilege: true, applied: false, instructions: 'Revisa la línea propuesta.', action: 'add' as const, revision: 'abc' })),
+    applyResolution: vi.fn(async domain => ({ domain, target: '/etc/hosts', diff: '-127.0.0.1 app.test', rollback: 'Eliminar únicamente la línea marcada', requiresPrivilege: true, applied: true, instructions: 'Línea aplicada.', action: 'remove' as const, revision: 'def' })),
     open:vi.fn().mockResolvedValue(undefined),
     pickProject: vi.fn(async () => '/tmp/app'),
   };
@@ -47,13 +48,30 @@ describe('domain workspace', () => {
     await screen.findByText('No hay dominios guardados');
     expect(client.remove).toHaveBeenCalledWith('app.localhost');
   });
+  it('applies a .test line only after the reviewed plan is accepted', async () => {
+    const client = fixture(); vi.mocked(client.list).mockResolvedValue([{ ...item, config: { ...item.config, domain: 'app.test' }, resolution: 'hosts_entry_required' }]);
+    render(<DomainWorkspace client={client} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Resolución' }));
+    await screen.findByText('Cambio propuesto · no aplicado');
+    expect(client.applyResolution).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar resolución' }));
+    await screen.findByRole('button', { name: 'Quitar resolución' });
+    expect(client.applyResolution).toHaveBeenCalledWith('app.test', 'add', 'abc');
+  });
+  it('suggests a port that no saved domain uses', async () => {
+    const client = fixture(); vi.mocked(client.list).mockResolvedValue([item]);
+    render(<DomainWorkspace client={client} />);
+    await screen.findByText('app.localhost');
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo dominio' }));
+    expect(screen.getByLabelText('Puerto')).toHaveValue(8089);
+  });
   it('shows backend errors and keeps privileged changes as unapplied plans', async () => {
     const client = fixture(); vi.mocked(client.list).mockResolvedValue([{ ...item, state: 'error', error: 'Puerto ocupado' }]);
     render(<DomainWorkspace client={client} />);
     await screen.findByText('Puerto ocupado');
     fireEvent.click(screen.getByRole('button', { name: 'Resolución' }));
     await screen.findByText('Cambio propuesto · no aplicado');
-    expect(screen.getByText(/Kubo no aplica cambios privilegiados/)).toBeVisible();
-    expect(screen.queryByRole('button', { name: /Aplicar/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Revisa la línea propuesta.')).toBeVisible();
+    expect(client.applyResolution).not.toHaveBeenCalled();
   });
 });

@@ -434,6 +434,18 @@ async fn domain_resolution_plan(
     domain_job(state, move |manager| manager.resolution_plan(&domain)).await
 }
 #[tauri::command]
+async fn domain_resolution_apply(
+    state: tauri::State<'_, DomainState>,
+    domain: String,
+    action: String,
+    revision: String,
+) -> Result<domains::ResolutionPlan, String> {
+    domain_job(state, move |manager| {
+        manager.apply_resolution(&domain, domains::HostsAction::parse(&action)?, &revision)
+    })
+    .await
+}
+#[tauri::command]
 async fn domain_open(state: tauri::State<'_, DomainState>, domain: String) -> Result<(), String> {
     domain_job(state, move |manager| {
         let current = manager
@@ -696,6 +708,7 @@ pub fn run() {
             domain_remove,
             domain_logs,
             domain_resolution_plan,
+            domain_resolution_apply,
             domain_pick_project,
             domain_open
         ])
