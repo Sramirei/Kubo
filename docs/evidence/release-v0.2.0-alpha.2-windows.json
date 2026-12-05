@@ -1,0 +1,60 @@
+{
+  "version": "0.2.0-alpha.2",
+  "release": "https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.2",
+  "publishedAt": "2026-12-05T17:53:54Z",
+  "sourceCommit": "56a13ce7d3c246ca2933252a5b38e7fe8f86d3bd",
+  "run": "https://github.com/Sramirei/Kubo/actions/runs/47549406438",
+  "installer": {
+    "name": "Kubo_0.2.0-alpha.2_x64-setup.exe",
+    "size": 11042954,
+    "sha256": "99ef6c13c6276ca62e2c1caf7b23c798fae6bfd692221e916ac47c52e97d7da9"
+  },
+  "acceptance": {
+    "hostOS": "GitHub Actions Windows Server 2022; Windows 11 acceptance remains pending",
+    "windowTitle": "Kubo",
+    "unicodePath": "passed",
+    "uninstall": "passed",
+    "preservedData": "passed",
+    "normalClose": "passed",
+    "installedDiagnostics": "passed",
+    "commit": "56a13ce7d3c246ca2933252a5b38e7fe8f86d3bd",
+    "install": "passed"
+  },
+  "anonymousPublicDownload": "SHA256 verified",
+  "previousMacLinuxRelease": {
+    "tag": "v0.2.0-alpha.1",
+    "unchanged": true,
+    "commit": "3ff35c8c9392e0ddc7ec6e9ba42e29e828123405",
+    "assets": [
+      {
+        "name": "BUILD.json",
+        "size": 266,
+        "digest": "sha256:ea7243e07891a45178b637f53e7ae82ec155284afe5e431cfcdbff42f1c21d76",
+        "updatedAt": "2026-12-04T22:10:24Z"
+      },
+      {
+        "name": "Kubo_0.2.0-alpha.1_aarch64.dmg",
+        "size": 47897001,
+        "digest": "sha256:7ac8238ede580831b04859f66cf4e9cc37a4a1039abcc61b6a3d93373b8e796d",
+        "updatedAt": "2026-12-04T22:10:25Z"
+      },
+      {
+        "name": "Kubo_0.2.0-alpha.1_amd64.deb",
+        "size": 239055364,
+        "digest": "sha256:783a5cf0b52d6b24e687f90c9cb5cd1eb8934cb8afc90313a38af90a046f8834",
+        "updatedAt": "2026-12-04T22:10:29Z"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "size": 192,
+        "digest": "sha256:da84bccba4ed24a864f1724a7549bc15aa3fb3d6d029eb41ac9d1f1ba4fed9a3",
+        "updatedAt": "2026-12-04T22:10:24Z"
+      }
+    ]
+  },
+  "limits": [
+    "Unsigned Windows preview",
+    "Windows Server 2022 verified; Windows 11 and non-admin acceptance pending",
+    "Owned servers, managed domains and MCP unavailable on Windows"
+  ]
+}

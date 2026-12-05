@@ -1,3 +1,32 @@
+# Windows publicado — 2026-12-05
+
+**[v0.2.0-alpha.2 — Windows preview](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.2)**
+publicada por solicitud del propietario para ofrecer el instalador como los demás.
+Distribuye Windows únicamente; conserva las descargas macOS/Linux 0.2.0-alpha.1.
+
+- [CI Windows de esta versión](https://github.com/Sramirei/Kubo/actions/runs/47549406438):
+  correcta, con tests, clippy, credenciales, NSIS e instalación/diagnóstico/ventana/
+  cierre/desinstalación preservando datos en Windows Server 2022.
+- Tag y `BUILD.json`: `56a13ce7d3c246ca2933252a5b38e7fe8f86d3bd`.
+- `Kubo_0.2.0-alpha.2_x64-setup.exe`: 11,042,954 bytes,
+  SHA256 `99ef6c13c6276ca62e2c1caf7b23c798fae6bfd692221e916ac47c52e97d7da9`.
+- Cuatro adjuntos: EXE, `SHA256SUMS.txt`, `BUILD.json` y `ACCEPTANCE-windows.json`.
+  Verificados tamaño/digest de cada adjunto antes de publicar y descarga anónima
+  del EXE después de publicar; su SHA256 vuelve a coincidir.
+- Se compararon commit, nombres, tamaños, digests y fechas de actualización de
+  todos los adjuntos de 0.2.0-alpha.1 antes/después: idénticos.
+- Verificación local de versión: 102 tests Rust/38 ignorados, fmt, clippy estricto,
+  135 tests web, lint/build y nueve tests de scripts. La primera pasada web falló
+  en `returns to data if a new connection is cancelled after leaving insert`;
+  al repetir su suite completa (37 tests) y luego los 135 tests, ambas pasaron
+  sin cambiar el formulario. Se conserva como resultado intermitente observado,
+  no como un defecto que esta entrega haya corregido.
+
+[Registro de publicación](evidence/release-v0.2.0-alpha.2-windows.json).
+Los registros siguientes son la preparación y aceptación previa del mismo port.
+Se mantienen los límites: preview sin firma, Windows 11 real/usuario no administrador,
+seguridad NTFS, servidores propios, dominios y MCP Windows pendientes.
+
 # Instalador Windows — 2026-12-05
 
 Alcance aprobado: añadir Windows sin sustituir macOS/Linux. Rama

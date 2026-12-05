@@ -1,14 +1,22 @@
-# Windows — preparación del instalador de prueba
+# Windows — preview publicado 0.2.0-alpha.2
+
+[Descargar instalador Windows x64](https://github.com/Sramirei/Kubo/releases/download/v0.2.0-alpha.2/Kubo_0.2.0-alpha.2_x64-setup.exe)
+· [Notas, checksum y procedencia](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.2).
+Descarga el EXE y ábrelo desde Windows. Es un preview sin firma, aceptado en
+Windows Server 2022; Windows 11 real sigue pendiente. macOS/Linux conservan
+sus instaladores 0.2.0-alpha.1. [Pruebas de publicación](VALIDATION.md).
+
+Preparación y alcance del paquete de prueba:
 
 Se añade un flujo independiente **Windows installer preview** para NSIS `.exe`
 x64 por usuario. La plataforma objetivo es Windows 11; la aceptación automatizada
-se ejecuta en Windows Server 2022 y no certifica Windows 11. Hasta completar esa
-aceptación, las descargas públicas `0.2.0-alpha.1` siguen siendo DMG y DEB.
+se ejecuta en Windows Server 2022 y no certifica Windows 11. Las descargas de
+macOS/Linux `0.2.0-alpha.1` siguen disponibles como DMG y DEB.
 
-El [preview verificado de Windows](https://github.com/Sramirei/Kubo/actions/runs/47546698140)
+El [preview verificado de Windows](https://github.com/Sramirei/Kubo/actions/runs/47549406438)
 pasó instalación, diagnóstico, apertura/cierre y desinstalación conservando datos
 en el runner. Descarga y descomprime su artefacto `installer-windows-x64-preview`
-y abre `Kubo_0.2.0-alpha.1_x64-setup.exe` desde Windows. Es una compilación sin
+y abre `Kubo_0.2.0-alpha.2_x64-setup.exe` desde Windows. Es una compilación sin
 firma para pruebas; no implica aceptación de Windows 11 ni del stack propio.
 
 El artefacto `installer-windows-x64-preview` del workflow contiene el instalador,

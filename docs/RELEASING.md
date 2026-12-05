@@ -1,3 +1,17 @@
+# Windows publicado y matriz conservada — 2026-12-05
+
+El propietario solicitó dejar el instalador Windows descargable como los demás.
+Se publicó [v0.2.0-alpha.2](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.2)
+como prerelease exclusiva Windows, con EXE, SHA256, BUILD y aceptación nativa.
+Se reconstruyó esa versión en Windows y se comprobó la descarga pública real.
+La versión 0.2.0-alpha.1 y todos sus adjuntos DMG/DEB permanecieron idénticos.
+El tag alpha.2 apunta al código de build; el registro documental posterior no lo mueve.
+
+El pipeline de borrador DMG/DEB se conserva y no se usa para modificar la prerelease
+Windows ya pública. Una próxima publicación conjunta debe usar otra versión,
+ampliar expresamente su matriz aceptada y verificar sus tres plataformas.
+[Evidencia de publicación](evidence/release-v0.2.0-alpha.2-windows.json).
+
 # Matriz futura y preview Windows — 2026-12-05
 
 Se conservan los workflows existentes para macOS y Linux. Windows se añade en
