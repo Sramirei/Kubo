@@ -5,6 +5,12 @@ x64 por usuario. La plataforma objetivo es Windows 11; la aceptación automatiza
 se ejecuta en Windows Server 2022 y no certifica Windows 11. Hasta completar esa
 aceptación, las descargas públicas `0.2.0-alpha.1` siguen siendo DMG y DEB.
 
+El [preview verificado de Windows](https://github.com/Sramirei/Kubo/actions/runs/47546698140)
+pasó instalación, diagnóstico, apertura/cierre y desinstalación conservando datos
+en el runner. Descarga y descomprime su artefacto `installer-windows-x64-preview`
+y abre `Kubo_0.2.0-alpha.1_x64-setup.exe` desde Windows. Es una compilación sin
+firma para pruebas; no implica aceptación de Windows 11 ni del stack propio.
+
 El artefacto `installer-windows-x64-preview` del workflow contiene el instalador,
 SHA256 y `BUILD-windows.json` con commit y ejecución. Su identidad de prueba no
 autoriza modificar una release pública de la misma versión. WebView2 usa un

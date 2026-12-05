@@ -1,0 +1,49 @@
+{
+  "build": {
+    "platform": "Windows x64 (runner Windows Server 2022; Windows 11 acceptance pending)",
+    "commit": "0259df204d8e809032ec10a7fe1b89c9a20b5eb8",
+    "previewOnly": true,
+    "signed": false,
+    "bundledServers": false,
+    "version": "0.2.0-alpha.1",
+    "run": "https://github.com/Sramirei/Kubo/actions/runs/47546698140"
+  },
+  "acceptance": {
+    "unicodePath": "passed",
+    "normalClose": "passed",
+    "uninstall": "passed",
+    "hostOS": "GitHub Actions Windows Server 2022; Windows 11 acceptance remains pending",
+    "commit": "0259df204d8e809032ec10a7fe1b89c9a20b5eb8",
+    "windowTitle": "Kubo",
+    "preservedData": "passed",
+    "install": "passed",
+    "installedDiagnostics": "passed"
+  },
+  "installer": {
+    "file": "Kubo_0.2.0-alpha.1_x64-setup.exe",
+    "size": 11046425,
+    "sha256": "a6b4f6b406f231c46d2820840d59b413b41a7f08777d335610e94b38791a4785"
+  },
+  "checks": {
+    "nativePassed": 74,
+    "nativeIgnored": 24,
+    "scriptsPassed": 9,
+    "credentialStore": "passed",
+    "clippy": "passed",
+    "localChecksum": "passed"
+  },
+  "regression": {
+    "commit": "d3df3db",
+    "run": "https://github.com/Sramirei/Kubo/actions/runs/47543641233",
+    "macosArm": "passed",
+    "macosIntel": "passed",
+    "linuxX64": "passed",
+    "webUnitPassed": 135,
+    "webE2ePassed": 210
+  },
+  "limitations": [
+    "Windows 11 and non-admin user acceptance pending",
+    "Unsigned preview; owned servers, managed domains and MCP unavailable on Windows",
+    "NTFS file safety and live Windows database server/backup acceptance pending"
+  ]
+}

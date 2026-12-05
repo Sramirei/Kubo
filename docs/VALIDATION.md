@@ -1,3 +1,83 @@
+# Instalador Windows — 2026-12-05
+
+Alcance aprobado: añadir Windows sin sustituir macOS/Linux. Rama
+`fixed/windows-installer`, [ADR 0014](adr/0014-windows-installer.md).
+
+## Regresiones verificadas
+
+[CI general sobre d3df3db](https://github.com/Sramirei/Kubo/actions/runs/47543641233):
+**correcta** en Linux x64, macOS ARM, macOS Intel y web.
+
+- Web: 135 tests unitarios, lint, build y 210 tests e2e correctos en Chrome.
+- Ambos macOS: 101 tests nativos correctos/38 ignorados, fmt, clippy estricto y
+  build de escritorio. ARM también empaquetó la app y pasó el roundtrip real del
+  asistente inicial contra instancias desechables.
+- Linux: tests nativos, integraciones PostgreSQL, estructura, permisos MCP,
+  ciclo de vida Apache/PHP, Secret Service/reconexión, build, aceptación del stack
+  instalado, instancias propias, cliente MCP independiente y smoke WebKit nativo.
+- Local macOS: además, nueve tests de scripts correctos y build de escritorio debug.
+
+Los workflows y configuraciones macOS/Linux y el verificador de releases públicas
+no cambiaron. `relativeRpath` ahora usa semántica POSIX de forma explícita incluso
+al ejecutar sus tests desde Windows; sus resultados Linux/macOS se conservan.
+
+## Windows: instalador de preview aceptado en runner nativo
+
+[Ejecución 0259df2](https://github.com/Sramirei/Kubo/actions/runs/47546698140):
+**correcta**. Evidencia persistida en
+[windows-preview-0259df2.json](evidence/windows-preview-0259df2.json).
+
+- 74 tests Rust correctos/24 ignorados, nueve tests de scripts, fmt, clippy
+  estricto y una credencial temporal real guardada/leída/eliminada.
+- NSIS generado, binario de release y binario instalado diagnosticados realmente.
+  Node 22.23.5, PHP 8.5.13, MySQL 8.4.13, PostgreSQL 14.25, MongoDB 7.0.48 y
+  Python 3.12.10 detectados con versión. Apache no estaba instalado en el runner.
+- Instalación silenciosa por usuario en ruta temporal con espacios y `José`;
+  ventana nativa con título Kubo, cierre normal, desinstalación y conservación del
+  marcador de datos de prueba: correctos. No se certifica interacción completa
+  con el renderer ni un equipo Windows 11 por comprobar una ventana en Server 2022.
+- Archivo `Kubo_0.2.0-alpha.1_x64-setup.exe`, 11,046,425 bytes.
+  SHA256 `a6b4f6b406f231c46d2820840d59b413b41a7f08777d335610e94b38791a4785`.
+  Descargado y verificado de nuevo localmente contra el manifiesto de Actions.
+- Preview sin firma y sin servidores incluidos; `BUILD-windows.json` identifica
+  commit, ejecución y alcance. No se adjuntó a ninguna release pública.
+
+La sonda de versiones Windows permite 8s para el arranque de binarios y DLLs;
+el plazo 1.5s inicial fallaba con varios proveedores reales. El nuevo test
+rojo/verde conserva 1500ms en macOS/Linux y 12s para XAMPP/macOS. El código posterior
+a la matriz de regresión solo añade ese presupuesto Windows y sus diagnósticos;
+la suite local final tiene 102 tests correctos/38 ignorados y clippy/lint correctos.
+
+## Investigación previa conservada
+
+[Ejecución d3df3db](https://github.com/Sramirei/Kubo/actions/runs/47543641284):
+73 tests nativos correctos/24 ignorados, fmt, clippy sin advertencias y roundtrip
+real de una credencial temporal en Credential Manager. Build MSVC optimizado y
+NSIS x64 generados (10.57 MiB). La prueba del ejecutable de release detectó Node
+pero no pudo verificar su versión. El informe posterior de `47545045223` mostró
+también PHP/MySQL/MongoDB afectados por el plazo de versión inicial. Se corrigió
+el presupuesto Windows y se volvió a probar el instalador completo; el resultado
+final correcto es `47546698140`, descrito arriba.
+
+La prueba Unix de puerto cerrado se conserva. Windows admite Unknown cuando la
+sonda de 180ms no confirma rechazo; nunca convierte timeout en Closed ni lo usa
+para afirmar que un servicio está detenido. Los tests Windows también comprueban
+puertos abiertos reales, timeout de procesos, herencia de canales, rutas Unicode,
+comillas, SQLite real y rechazo de gestores pendientes sin crear directorios.
+
+## Pendientes y alcance
+
+Windows 11 real (incluido usuario sin privilegios), validación visual/interacción,
+actualizaciones, firma y pruebas completas de seguridad de archivos NTFS siguen
+pendientes. SQLite tiene pruebas funcionales con archivos temporales; no se infiere
+paridad de permisos, enlaces o identidad de archivos con Unix. No se probaron
+servidores PostgreSQL/MySQL/MongoDB reales ni sus respaldos desde Windows.
+
+Servicios propios, preparación de Apache/PHP/MySQL/PostgreSQL, dominios y puente
+MCP Windows se rechazan explícitamente. La publicación 0.2.0-alpha.1 y sus adjuntos
+DMG/DEB siguen intactos. No se instalaron toolchains del sistema ni se tocaron
+bases personales en el Mac del propietario.
+
 # Publicación verificada — 2026-12-04
 
 **[v0.2.0-alpha.1 publicada para testers](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.1)**,

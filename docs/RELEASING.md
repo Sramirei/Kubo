@@ -17,6 +17,19 @@ release de las tres plataformas habrá que ampliar esa matriz y sus pruebas,
 crear una versión nueva y aceptar Windows antes de publicar. No mezclar un
 preview Windows de otro commit con los adjuntos públicos existentes.
 
+Comandos de empaquetado para contribuidores, desde el SO correspondiente y con
+sus dependencias ya preparadas:
+
+| Plataforma | Configuración específica automática | Comando |
+|---|---|---|
+| macOS | `src-tauri/tauri.macos.conf.json` | `npm run tauri -- build --bundles app,dmg --ci` |
+| Linux | `src-tauri/tauri.linux.conf.json` | `npm run tauri -- build --bundles deb --ci` |
+| Windows | `src-tauri/tauri.windows.conf.json` | `npm run tauri -- build --bundles nsis --ci` |
+
+Los workflows siguen siendo la fuente de la matriz aceptada: macOS ARM15+,
+Ubuntu22.04/24.04 x64 y preview Windows x64. Compilar macOS Intel en CI no equivale
+a publicar su instalador ni un stack Intel; tampoco habilita RPM/AppImage.
+
 # Prerelease 0.2.0-alpha.1
 
 El propietario pidió expresamente publicar instaladores para testers. El workflow

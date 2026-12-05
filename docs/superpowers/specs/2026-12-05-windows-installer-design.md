@@ -4,6 +4,12 @@ Fecha: 2026-12-05. Estado: alcance aprobado por el propietario.
 Condición explícita: conservar la creación futura de instaladores macOS, Linux y
 Windows. Windows se añade de forma independiente; no sustituye la matriz actual.
 
+Primer incremento implementado y aceptado en runner Windows Server 2022: build,
+tests, NSIS, instalación Unicode, diagnóstico, apertura/cierre y desinstalación
+conservando datos. Evidencia en [VALIDATION](../../VALIDATION.md) y
+[registro](../../evidence/windows-preview-0259df2.json). Windows 11 real y el
+stack propio siguen como aceptación y entregas posteriores.
+
 ## Objetivo y primer incremento
 
 Llevar Kubo a Windows manteniendo Tauri 2, React y Rust, con instalación gráfica
@@ -20,7 +26,8 @@ aceptación posterior: un ejecutable de Kubo no prueba que el stack funcione.
 - Compilación cruzada desde macOS: Tauri la admite con limitaciones; se prefiere
   un runner Windows para compilar, ejecutar tests y generar evidencia nativa.
 
-Estas son decisiones propuestas por el agente, no acuerdos previos del usuario.
+El agente propuso este enfoque tras inspeccionar el repositorio y el propietario
+lo aprobó antes de implementar, con la condición de conservar macOS y Linux.
 Windows 10, ARM64 y soporte empresarial quedan fuera de esta primera matriz.
 
 ## Bloqueos confirmados por inspección
@@ -68,9 +75,11 @@ Windows 10, ARM64 y soporte empresarial quedan fuera de esta primera matriz.
 - No hay certificado Windows configurado: declarar estado de firma en el artefacto.
   No publicar un instalador ni anunciar soporte completo antes de la aceptación.
 
-Esta sesión solo inspeccionó código y documentación; no compiló ni ejecutó Kubo
-en Windows. El entorno de trabajo actual es macOS. No se instalaron herramientas
-del sistema ni se modificaron workflows, binarios, servicios o archivos de usuario.
+La revisión inicial anterior a la aprobación solo inspeccionó código y
+documentación. La implementación posterior usa runners Windows para compilar y
+probar; sus resultados se registran en `docs/VALIDATION.md`. El entorno local es
+macOS: no se instalan herramientas del sistema ni se modifican servicios o
+archivos personales para esta entrega.
 
 ## Referencias oficiales consultadas
 

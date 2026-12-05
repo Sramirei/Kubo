@@ -6,6 +6,11 @@ diagnóstico `.exe`, Credential Manager y rechazo explícito de capacidades Unix
 pendientes. [ADR 0014](adr/0014-windows-installer.md) y
 [plan](superpowers/plans/2026-12-05-windows-installer.md).
 
+Este incremento pasó build/tests, empaquetado NSIS e instalación/ventana/cierre/
+desinstalación conservando datos en Windows Server 2022. El artefacto se descargó
+y verificó por SHA256. Mac ARM/Intel, Linux y web pasaron sus regresiones;
+[evidencia y límites](VALIDATION.md).
+
 La aceptación Windows 11, el stack Apache/PHP/MySQL/PostgreSQL propio, dominios y
 MCP Windows siguen pendientes. La matriz de publicación actual conserva macOS
 ARM y Ubuntu x64; no se declara Windows soportado por generar una configuración.
