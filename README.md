@@ -7,6 +7,15 @@ para preparar y gestionar herramientas de desarrollo con una experiencia visual
 simple, inspirada en macOS e iOS. Gratuita, local-first y sin cuentas obligatorias.
 macOS y Linux son las primeras plataformas; Docker no es un requisito.
 
+## Windows — preview 0.2.0-alpha.2
+
+[Descargar instalador Windows x64](https://github.com/Sramirei/Kubo/releases/download/v0.2.0-alpha.2/Kubo_0.2.0-alpha.2_x64-setup.exe)
+· [Notas y checksums](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.2).
+Es un preview sin firma, probado en runner Windows Server 2022; Windows 11 real
+y los servidores propios, dominios y MCP Windows siguen pendientes. No requiere
+terminal para instalar o usar la aplicación. macOS y Linux conservan los
+instaladores 0.2.0-alpha.1 descritos a continuación.
+
 Kubo busca combinar la facilidad de XAMPP con gestión de runtimes, proyectos,
 dominios locales y bases de datos. La alpha inicial es una vertical funcional
 de diagnóstico; el código fuente incorpora ahora el administrador local de bases de datos con cuatro motores.

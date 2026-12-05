@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0-alpha.2 — 2026-12-05 · Windows preview
+
+- Primer instalador NSIS x64 por usuario, con WebView2 mediante bootstrapper.
+- Detección real de ejecutables Windows, sondas acotadas con Job Objects y
+  credenciales en Windows Credential Manager.
+- Pruebas nativas de instalación en ruta Unicode, apertura/cierre y
+  desinstalación conservando datos en Windows Server 2022.
+- Preview sin firma: Windows 11 real, servidores propios, dominios y MCP Windows
+  siguen pendientes. No se promete paridad con macOS/Linux.
+- Publicación exclusiva Windows; los instaladores macOS/Linux 0.2.0-alpha.1
+  permanecen disponibles sin sustituir sus archivos.
+
 ## 0.2.0-alpha.1 — 2026-12-04
 
 - Asistente inicial y catálogo con Apache/PHP, MySQL y PostgreSQL opcional;
