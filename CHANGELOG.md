@@ -1,11 +1,21 @@
 # Changelog
 
+## Sin publicar
+
+### Nuevo
+- Dominios: la sección «Detectados en tu equipo» muestra los sitios locales que ya
+  existen (hosts, virtual hosts de Apache y Nginx, Valet/Herd) sin modificarlos, con
+  origen y opción de importarlos a Kubo (ADR 0017).
+- Dominios: **Editar** cambia carpeta, puerto y proveedor Apache/PHP de un dominio
+  detenido.
+
 ## 0.3.0-alpha.2 — candidata, 2026-12-07
 
 - Corrección del cierre y limpieza del smoke nativo Linux, con pruebas de proceso real.
 - Funciones Unix de hosts/PHP-FPM excluidas de la compilación Windows.
 - Recuperación de la publicación conjunta sin cambiar el tag del intento 0.3.0-alpha.1.
 - Conserva el alcance funcional de 0.3.0-alpha.1; no añade HTTPS ni MCP operativo.
+
 
 ## 0.3.0-alpha.1 — 2026-12-05
 

@@ -163,6 +163,8 @@ fn main() {
             "domain_resolution_apply",
             "domain_pick_project",
             "domain_open",
+            "domain_detect",
+            "domain_update",
         ]),
     ))
     .expect("No se pudo generar la configuración de Kubo");

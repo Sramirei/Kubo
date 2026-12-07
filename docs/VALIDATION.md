@@ -1454,3 +1454,15 @@ Entorno: Ubuntu 24.04 x86_64 en la nube, rama `fixed/local-domains`.
 - `CGIPassAuth`: reproducción manual con Apache y PHP-FPM 8.3.
 - Sin probar: macOS, ventana nativa, diálogos `osascript`/`pkexec`, escritura real de
   `/etc/hosts`, paquete FPM de Kubo y Rust 1.100.1.
+
+## Dominios detectados y edición — 2026-12-06
+Entorno: contenedor Linux aarch64 sin toolchain de Rust, rama `feat/detect-local-domains`.
+- Interfaz: `tsc --noEmit` y `eslint --max-warnings 0` sin avisos; `vitest run`: 145
+  pruebas correctas en 23 archivos, incluidas las nuevas de importar, ver origen y editar.
+- **Rust sin compilar ni ejecutar**: `detect.rs`, `DomainManager::update`, los comandos
+  `domain_detect`/`domain_update` y sus pruebas se escribieron sin `cargo`, `rustfmt` ni
+  `clippy`. Los comprueba la CI (`cargo fmt --check`, `clippy -D warnings`, `cargo test`);
+  antes de integrar hay que ver `Kubo checks` en verde o ejecutar `cargo fmt` y
+  `npm run test:native` en un equipo con Rust 1.100.
+- Sin probar: lectura de ubicaciones reales de MAMP, Herd y Laragon; detección en Windows;
+  ventana nativa en macOS y Linux.

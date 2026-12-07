@@ -53,6 +53,8 @@
     "allow-domain-resolution-apply",
     "allow-domain-pick-project",
     "allow-domain-open",
+    "allow-domain-detect",
+    "allow-domain-update",
     "allow-db-backup-start",
     "allow-db-restore-start",
     "allow-db-backup-status",
