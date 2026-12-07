@@ -55,6 +55,8 @@ desde ellas. Kubo no ejecuta el comando ni modifica la carpeta.
 Un Apache propio por dominio en `127.0.0.1`, con `*.localhost` o `*.test`. Para
 `.test` Kubo muestra la línea de `hosts` y solo la aplica con la autorización del
 sistema. La URL conserva el puerto. [Guía de dominios](docs/DOMAINS.md).
+Kubo también detecta, sin modificarlos, los sitios locales que ya tienes (hosts, Apache,
+Nginx, Valet/Herd), permite importarlos y editar carpeta, puerto y proveedor de los suyos.
 
 ![Dominio PHP en ejecución](docs/img/dominios.png)
 

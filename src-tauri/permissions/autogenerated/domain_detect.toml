@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-domain-detect"
+description = "Enables the domain_detect command without any pre-configured scope."
+commands.allow = ["domain_detect"]
+
+[[permission]]
+identifier = "deny-domain-detect"
+description = "Denies the domain_detect command without any pre-configured scope."
+commands.deny = ["domain_detect"]

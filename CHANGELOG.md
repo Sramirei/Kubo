@@ -1,5 +1,14 @@
 # Changelog
 
+## Sin publicar
+
+### Nuevo
+- Dominios: la sección «Detectados en tu equipo» muestra los sitios locales que ya
+  existen (hosts, virtual hosts de Apache y Nginx, Valet/Herd) sin modificarlos, con
+  origen y opción de importarlos a Kubo (ADR 0017).
+- Dominios: **Editar** cambia carpeta, puerto y proveedor Apache/PHP de un dominio
+  detenido.
+
 ## 0.3.0-alpha.1 — 2026-12-05
 
 ### Nuevo
