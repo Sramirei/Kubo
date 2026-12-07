@@ -6,6 +6,10 @@ Recupera `feat/detect-local-domains` sin sustituir los instaladores públicos.
 - Rust 1.100.1: se corrige el formato pendiente y el reexport sin uso; tests y
   Clippy estricto ejecutados realmente en macOS ARM64. El registro del 6 de
   diciembre al final de este archivo corresponde al entorno anterior sin Rust.
+  Resultado final: `cargo test --locked --lib`: 126 correctas y 40 ignoradas;
+  `cargo test domains:: -- --include-ignored`: 36 correctas en este Mac,
+  incluidas integraciones Apache/PHP con proyectos temporales, rutas, protecciones
+  de acceso y cierre forzado. No equivale al detector en ventana nativa.
 - La detección de lectura se inicia y puede repetirse aunque falle el registro de
   dominios propios. Regresión frontend observada fallar y pasar tras la corrección.
 - Configuración Valet/Herd limitada a 1 MiB; si excede el límite o es inválida,
