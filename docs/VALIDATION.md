@@ -23,6 +23,9 @@ Verificación local macOS ARM64:
 
 El workflow permite comprobar una candidata en rama sin crear una release ni
 reservar su tag. Solo `main` y tags alcanzan el job de publicación.
+La primera ejecución detectó una colisión de concurrencia: el preview Windows
+del PR cancelaba el job Windows reutilizado por Prepare installers sobre la misma
+rama. Se incluye el workflow llamador en el grupo para aislar ambas ejecuciones.
 
 Las pruebas Rust usan el toolchain 1.100.1 y el target local existente; no ejecutan
 los casos ignorados ni operan las bases personales. La compilación Windows y el
