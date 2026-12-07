@@ -17,6 +17,12 @@ Verificación local macOS ARM64:
 - `npm test`: 143 correctas; `node --test scripts/tests/*.test.mjs`: 20 correctas.
 - `npm run lint`, `npm run build`, `cargo fmt --check`: correctos.
 - `cargo test --locked --lib`: 115 correctas, 40 ignoradas.
+- `cargo clippy --locked --all-targets -- -D warnings`: correcto.
+- Revisión independiente del diff: sin hallazgos; confirma que la aceptación de
+  descendientes WebKit e instaladores debe realizarse en los runners nativos.
+
+El workflow permite comprobar una candidata en rama sin crear una release ni
+reservar su tag. Solo `main` y tags alcanzan el job de publicación.
 
 Las pruebas Rust usan el toolchain 1.100.1 y el target local existente; no ejecutan
 los casos ignorados ni operan las bases personales. La compilación Windows y el
