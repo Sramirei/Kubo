@@ -1,3 +1,35 @@
+# Integración de dominios detectados — 2026-12-07
+
+Rama `fixed/detected-domains-integration`, basada en la candidata de publicación.
+Recupera `feat/detect-local-domains` sin sustituir los instaladores públicos.
+
+- Rust 1.100.1: se corrige el formato pendiente y el reexport sin uso; tests y
+  Clippy estricto ejecutados realmente en macOS ARM64. El registro del 6 de
+  diciembre al final de este archivo corresponde al entorno anterior sin Rust.
+- La detección de lectura se inicia y puede repetirse aunque falle el registro de
+  dominios propios. Regresión frontend observada fallar y pasar tras la corrección.
+- Configuración Valet/Herd limitada a 1 MiB; si excede el límite o es inválida,
+  se omite con aviso en lugar de asumir valores. Regresión observada fallar/pasar.
+- Los directorios se enumeran con presupuesto antes de ordenar y el mapa retiene
+  como máximo 500 dominios. `hosts` se procesa incrementalmente, omitiendo ruido
+  antes de gastar ese presupuesto. Los límites generan avisos. Las regresiones
+  verifican el tamaño intermedio, el consumo del iterador y el aviso de truncado,
+  no solo la longitud de la respuesta final.
+- Frontend: 146 correctas. En una ejecución completa falló la prueba de resolución
+  al buscar el botón antes de abrirse el diálogo; se espera el control accesible
+  y habilitado. La suite completa posterior pasó.
+- Chrome: tres casos correctos: origen/importación/edición y anchos de 720/1280px.
+  Son fixtures IPC del renderer, sin Apache ni escritura real en hosts. La captura
+  se inspeccionó; se completó el fixture del asistente para no mostrar un error
+  ajeno al flujo. Lint y build correctos.
+- Revisión independiente: se corrigió el hallazgo de presupuestos intermedios.
+  Pendientes menores: avisar discrepancias de carpeta/puerto entre fuentes y
+  ampliar pruebas nativas de actualización sin depender de proveedor disponible.
+
+Falta aceptación de ubicaciones reales MAMP/Herd/Laragon y ventana nativa del
+detector. Los tests de parser usan archivos temporales. No se modificaron hosts,
+configuraciones ajenas ni proyectos del usuario.
+
 # Cierre de fallos de publicación — 2026-12-07
 
 Rama `fixed/release-readiness`, candidata 0.3.0-alpha.2. Se conserva el tag del

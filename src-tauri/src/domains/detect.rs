@@ -70,8 +70,8 @@ pub(super) struct Vhost {
 }
 
 pub(super) fn system_locations() -> Locations {
-    let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
-        .map(PathBuf::from);
+    let home =
+        std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
     let mut found = Locations::default();
     if cfg!(windows) {
         let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
@@ -130,24 +130,37 @@ fn read_text(path: &Path, limit: u64) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 /// Files named directly plus the regular files directly inside named folders.
-fn expand(paths: &[PathBuf]) -> Vec<PathBuf> {
+fn limited_entries(entries: impl Iterator<Item = PathBuf>, limit: usize) -> (Vec<PathBuf>, bool) {
+    let mut paths: Vec<_> = entries.take(limit + 1).collect();
+    let truncated = paths.len() > limit;
+    paths.truncate(limit);
+    paths.sort();
+    (paths, truncated)
+}
+fn expand(paths: &[PathBuf]) -> (Vec<PathBuf>, bool) {
     let mut files = Vec::new();
+    let mut truncated = false;
     for path in paths {
         if path.is_dir() {
-            let mut inside: Vec<PathBuf> = fs::read_dir(path)
-                .map(|entries| entries.flatten().map(|entry| entry.path()).collect())
+            let (inside, more) = fs::read_dir(path)
+                .map(|entries| {
+                    limited_entries(
+                        entries.flatten().map(|entry| entry.path()),
+                        MAX_FILES - files.len(),
+                    )
+                })
                 .unwrap_or_default();
-            inside.sort();
+            truncated |= more;
             files.extend(inside.into_iter().filter(|file| file.is_file()));
         } else if path.is_file() {
+            if files.len() == MAX_FILES {
+                truncated = true;
+                break;
+            }
             files.push(path.clone());
         }
-        if files.len() >= MAX_FILES {
-            files.truncate(MAX_FILES);
-            break;
-        }
     }
-    files
+    (files, truncated)
 }
 
 pub(super) fn clean_host(raw: &str) -> Option<String> {
@@ -183,29 +196,32 @@ fn is_placeholder(name: &str) -> bool {
         .any(|suffix| name == *suffix || name.ends_with(&format!(".{suffix}")))
 }
 
-pub(super) fn parse_hosts(text: &str) -> Vec<HostEntry> {
-    let mut entries = Vec::new();
-    for line in text.lines() {
+pub(super) fn parse_hosts(text: &str) -> impl Iterator<Item = HostEntry> + '_ {
+    text.lines().filter_map(|line| {
         let owned = line.contains("# kubo-domain:");
         let body = line.split('#').next().unwrap_or("");
         let mut fields = body.split_whitespace();
         let Some(address) = fields.next() else {
-            continue;
+            return None;
         };
         match address.parse::<IpAddr>() {
             Ok(ip) if ip.is_loopback() => {}
-            _ => continue,
+            _ => return None,
         }
-        let names: Vec<String> = fields.filter_map(clean_host).collect();
+        let names: Vec<String> = fields
+            .filter_map(clean_host)
+            .take(MAX_RESULTS + 1)
+            .collect();
         if !names.is_empty() {
-            entries.push(HostEntry {
+            Some(HostEntry {
                 address: address.to_owned(),
                 names,
                 owned,
-            });
+            })
+        } else {
+            None
         }
-    }
-    entries
+    })
 }
 
 fn strip_port(value: &str) -> &str {
@@ -265,7 +281,7 @@ pub(super) fn parse_apache(text: &str) -> Vec<Vhost> {
             ),
             "documentroot" if vhost.root.is_none() => {
                 let value = unquote(rest);
-                if !value.is_empty() {
+                if !value.is_empty() && value.len() <= 4096 {
                     vhost.root = Some(value.to_owned());
                 }
             }
@@ -375,7 +391,7 @@ pub(super) fn parse_nginx(text: &str) -> Vec<Vhost> {
                     Some("root") if current.root.is_none() => {
                         let value = words.collect::<Vec<_>>().join(" ");
                         let value = unquote(&value);
-                        if !value.is_empty() {
+                        if !value.is_empty() && value.len() <= 4096 {
                             current.root = Some(value.to_owned());
                         }
                     }
@@ -389,11 +405,21 @@ pub(super) fn parse_nginx(text: &str) -> Vec<Vhost> {
 }
 
 /// Laravel Valet and Herd: linked sites plus parked folders, named `<folder>.<tld>`.
-pub(super) fn valet_sites(config: &Path) -> Vec<(String, String)> {
-    let settings: serde_json::Value = fs::read(config.join("config.json"))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or(serde_json::Value::Null);
+pub(super) fn valet_sites(
+    config: &Path,
+    warnings: &mut Vec<String>,
+) -> Result<Vec<(String, String)>, String> {
+    let file = config.join("config.json");
+    let settings: serde_json::Value = match read_text(&file, CONFIG_LIMIT) {
+        Ok(text) => serde_json::from_str(&text).map_err(|_| {
+            format!(
+                "{} no contiene una configuración JSON válida.",
+                file.display()
+            )
+        })?,
+        Err(message) if file.exists() => return Err(message),
+        Err(_) => serde_json::Value::Null,
+    };
     let tld = settings["tld"]
         .as_str()
         .filter(|tld| {
@@ -413,11 +439,16 @@ pub(super) fn valet_sites(config: &Path) -> Vec<(String, String)> {
     }
     let mut sites = Vec::new();
     for folder in folders {
-        let mut entries: Vec<PathBuf> = fs::read_dir(&folder)
-            .map(|items| items.flatten().map(|item| item.path()).collect())
+        let (entries, truncated) = fs::read_dir(&folder)
+            .map(|items| limited_entries(items.flatten().map(|item| item.path()), MAX_FILES))
             .unwrap_or_default();
-        entries.sort();
-        for entry in entries.into_iter().take(MAX_FILES) {
+        if truncated {
+            warnings.push(format!(
+                "{} supera el límite de {MAX_FILES} entradas revisadas.",
+                folder.display()
+            ));
+        }
+        for entry in entries {
             let Some(label) = entry.file_name().and_then(|name| name.to_str()) else {
                 continue;
             };
@@ -431,7 +462,7 @@ pub(super) fn valet_sites(config: &Path) -> Vec<(String, String)> {
             sites.push((name, root.to_string_lossy().into_owned()));
         }
     }
-    sites
+    Ok(sites)
 }
 
 fn fresh(domain: String) -> DetectedDomain {
@@ -458,7 +489,10 @@ struct Found<'a> {
     address: Option<String>,
     owned: bool,
 }
-fn record(map: &mut BTreeMap<String, DetectedDomain>, found: Found<'_>) {
+fn record(map: &mut BTreeMap<String, DetectedDomain>, found: Found<'_>) -> bool {
+    if map.len() >= MAX_RESULTS && !map.contains_key(&found.name) {
+        return false;
+    }
     let entry = map
         .entry(found.name.clone())
         .or_insert_with(|| fresh(found.name));
@@ -479,45 +513,32 @@ fn record(map: &mut BTreeMap<String, DetectedDomain>, found: Found<'_>) {
         entry.address = found.address;
     }
     entry.kubo_hosts_line |= found.owned;
+    true
 }
 
 pub(super) fn scan(locations: &Locations, managed: &[DomainConfig]) -> DetectionReport {
     let mut map: BTreeMap<String, DetectedDomain> = BTreeMap::new();
     let mut report = DetectionReport::default();
-    if let Some(path) = &locations.hosts {
-        match read_text(path, HOSTS_LIMIT) {
-            Ok(text) => {
-                let file = path.to_string_lossy().into_owned();
-                report.scanned.push(file.clone());
-                for entry in parse_hosts(&text) {
-                    for name in entry.names {
-                        record(
-                            &mut map,
-                            Found {
-                                name,
-                                source: HOSTS,
-                                file: &file,
-                                root: None,
-                                port: None,
-                                address: Some(entry.address.clone()),
-                                owned: entry.owned,
-                            },
-                        );
-                    }
-                }
-            }
-            Err(message) => {
-                if path.exists() {
-                    report.warnings.push(message);
-                }
-            }
-        }
-    }
+    let mut truncated = false;
     for (source, paths, parse) in [
-        (APACHE, &locations.apache, parse_apache as fn(&str) -> Vec<Vhost>),
-        (NGINX, &locations.nginx, parse_nginx as fn(&str) -> Vec<Vhost>),
+        (
+            APACHE,
+            &locations.apache,
+            parse_apache as fn(&str) -> Vec<Vhost>,
+        ),
+        (
+            NGINX,
+            &locations.nginx,
+            parse_nginx as fn(&str) -> Vec<Vhost>,
+        ),
     ] {
-        for path in expand(paths) {
+        let (files, more) = expand(paths);
+        if more {
+            report.warnings.push(format!(
+                "{source}: se alcanzó el límite de {MAX_FILES} archivos revisados."
+            ));
+        }
+        for path in files {
             let file = path.to_string_lossy().into_owned();
             match read_text(&path, CONFIG_LIMIT) {
                 Ok(text) => {
@@ -527,7 +548,7 @@ pub(super) fn scan(locations: &Locations, managed: &[DomainConfig]) -> Detection
                             if is_placeholder(name) {
                                 continue;
                             }
-                            record(
+                            truncated |= !record(
                                 &mut map,
                                 Found {
                                     name: name.clone(),
@@ -552,8 +573,15 @@ pub(super) fn scan(locations: &Locations, managed: &[DomainConfig]) -> Detection
         }
         let file = config.to_string_lossy().into_owned();
         report.scanned.push(file.clone());
-        for (name, root) in valet_sites(config) {
-            record(
+        let sites = match valet_sites(config, &mut report.warnings) {
+            Ok(sites) => sites,
+            Err(message) => {
+                report.warnings.push(message);
+                continue;
+            }
+        };
+        for (name, root) in sites {
+            truncated |= !record(
                 &mut map,
                 Found {
                     name,
@@ -567,15 +595,52 @@ pub(super) fn scan(locations: &Locations, managed: &[DomainConfig]) -> Detection
             );
         }
     }
+    if let Some(path) = &locations.hosts {
+        match read_text(path, HOSTS_LIMIT) {
+            Ok(text) => {
+                let file = path.to_string_lossy().into_owned();
+                report.scanned.push(file.clone());
+                for entry in parse_hosts(&text) {
+                    truncated |= entry.names.len() > MAX_RESULTS;
+                    for name in entry.names.into_iter().take(MAX_RESULTS) {
+                        if !dev_like(&name) && !map.contains_key(&name) {
+                            continue;
+                        }
+                        truncated |= !record(
+                            &mut map,
+                            Found {
+                                name,
+                                source: HOSTS,
+                                file: &file,
+                                root: None,
+                                port: None,
+                                address: Some(entry.address.clone()),
+                                owned: entry.owned,
+                            },
+                        );
+                    }
+                }
+            }
+            Err(message) => {
+                if path.exists() {
+                    report.warnings.push(message);
+                }
+            }
+        }
+    }
     let registered: BTreeSet<&str> = managed.iter().map(|c| c.domain.as_str()).collect();
     for domain in map.values_mut() {
         domain.managed = registered.contains(domain.domain.as_str());
+        domain.sources.sort_by_key(|source| match source.as_str() {
+            HOSTS => 0,
+            APACHE => 1,
+            NGINX => 2,
+            _ => 3,
+        });
     }
     // A bare loopback entry only counts when it looks like a development name.
     map.retain(|name, domain| {
-        domain.managed
-            || domain.sources.iter().any(|source| source != HOSTS)
-            || dev_like(name)
+        domain.managed || domain.sources.iter().any(|source| source != HOSTS) || dev_like(name)
     });
     for domain in map.values_mut() {
         let valid = validate_domain(&domain.domain).is_ok();
@@ -601,11 +666,10 @@ pub(super) fn scan(locations: &Locations, managed: &[DomainConfig]) -> Detection
         };
     }
     report.domains = map.into_values().collect();
-    if report.domains.len() > MAX_RESULTS {
-        report.domains.truncate(MAX_RESULTS);
+    if truncated {
         report
             .warnings
-            .push(format!("Se muestran los primeros {MAX_RESULTS} dominios."));
+            .push(format!("Se alcanzó el límite de {MAX_RESULTS} dominios; revisa también las configuraciones de origen."));
     }
     report
 }
@@ -646,11 +710,11 @@ http {
 
     #[test]
     fn hosts_keep_only_loopback_names_and_flag_kubo_lines() {
-        let entries = parse_hosts(
+        let entries: Vec<_> = parse_hosts(
             "127.0.0.1 localhost\n::1 localhost ip6-localhost\n127.0.0.1 App.TEST www.app.test # nota\n\
              0.0.0.0 ads.example\n192.168.1.5 nas.local\n127.0.0.1 kubernetes.docker.internal\n\
              127.0.0.1 mi.test # kubo-domain:mi.test\n# 127.0.0.1 comentado.test\n",
-        );
+        ).collect();
         assert_eq!(entries.len(), 2);
         assert_eq!(entries[0].names, ["app.test", "www.app.test"]);
         assert!(!entries[0].owned);
@@ -722,7 +786,10 @@ http {
         let shop = find("tienda.test").unwrap();
         assert_eq!(shop.sources, ["hosts", "apache"]);
         assert_eq!(shop.port, Some(8080));
-        assert_eq!(shop.document_root.as_deref(), Some("/Users/dev/tienda/public"));
+        assert_eq!(
+            shop.document_root.as_deref(),
+            Some("/Users/dev/tienda/public")
+        );
         assert!(shop.importable && shop.note.is_none());
         let owned = find("gestionado.test").unwrap();
         assert!(owned.managed && owned.kubo_hosts_line && !owned.importable);
@@ -736,9 +803,135 @@ http {
         {
             let laravel = find("laravel-app.test").unwrap();
             assert_eq!(laravel.sources, ["valet"]);
-            assert!(laravel.document_root.as_deref().unwrap().ends_with("laravel-app"));
+            assert!(laravel
+                .document_root
+                .as_deref()
+                .unwrap()
+                .ends_with("laravel-app"));
         }
     }
+    #[test]
+    fn hosts_noise_does_not_exhaust_the_budget_for_real_sites() {
+        let temp = tempfile::tempdir().unwrap();
+        let hosts = temp.path().join("hosts");
+        let apache = temp.path().join("vhosts.conf");
+        let mut text: String = (0..MAX_RESULTS * 2)
+            .map(|index| format!("127.0.0.1 tracker-{index}.com\n"))
+            .collect();
+        text.push_str("127.0.0.1 real.test company.com\n");
+        fs::write(&hosts, text).unwrap();
+        fs::write(
+            &apache,
+            "<VirtualHost *:8080>\nServerName company.com\nDocumentRoot /fixture\n</VirtualHost>",
+        )
+        .unwrap();
+        let report = scan(
+            &Locations {
+                hosts: Some(hosts),
+                apache: vec![apache],
+                ..Locations::default()
+            },
+            &[],
+        );
+        assert_eq!(report.domains.len(), 2);
+        assert!(report.warnings.is_empty());
+        let company = report
+            .domains
+            .iter()
+            .find(|d| d.domain == "company.com")
+            .unwrap();
+        assert_eq!(company.sources, [HOSTS, APACHE]);
+        assert_eq!(company.address.as_deref(), Some("127.0.0.1"));
+    }
+
+    #[test]
+    fn directory_enumeration_consumes_only_the_budget_plus_one() {
+        let consumed = std::cell::Cell::new(0);
+        let entries = (0..MAX_FILES * 10).map(|index| {
+            consumed.set(consumed.get() + 1);
+            PathBuf::from(index.to_string())
+        });
+        let (files, truncated) = limited_entries(entries, MAX_FILES);
+        assert_eq!(files.len(), MAX_FILES);
+        assert!(truncated);
+        assert_eq!(consumed.get(), MAX_FILES + 1);
+    }
+
+    #[test]
+    fn record_never_retains_more_than_the_domain_budget() {
+        let mut map = BTreeMap::new();
+        for index in 0..MAX_RESULTS + 100 {
+            record(
+                &mut map,
+                Found {
+                    name: format!("site-{index}.test"),
+                    source: APACHE,
+                    file: "fixture.conf",
+                    root: None,
+                    port: None,
+                    address: None,
+                    owned: false,
+                },
+            );
+            assert!(map.len() <= MAX_RESULTS);
+        }
+        record(
+            &mut map,
+            Found {
+                name: "site-0.test".into(),
+                source: NGINX,
+                file: "other.conf",
+                root: Some("/fixture".into()),
+                port: None,
+                address: None,
+                owned: false,
+            },
+        );
+        assert_eq!(map["site-0.test"].sources.len(), 2);
+    }
+
+    #[test]
+    fn config_directory_budget_is_reported() {
+        let temp = tempfile::tempdir().unwrap();
+        for index in 0..MAX_FILES + 1 {
+            fs::write(temp.path().join(format!("{index}.conf")), "# fixture").unwrap();
+        }
+        let report = scan(
+            &Locations {
+                apache: vec![temp.path().into()],
+                ..Locations::default()
+            },
+            &[],
+        );
+        assert_eq!(report.scanned.len(), MAX_FILES);
+        assert!(report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("límite")));
+    }
+
+    #[test]
+    fn oversized_valet_config_is_reported_without_scanning_its_sites() {
+        let temp = tempfile::tempdir().unwrap();
+        let config = temp.path().join("valet");
+        fs::create_dir_all(config.join("Sites/app")).unwrap();
+        fs::write(
+            config.join("config.json"),
+            vec![b' '; (CONFIG_LIMIT + 1) as usize],
+        )
+        .unwrap();
+        let report = scan(
+            &Locations {
+                valet: vec![config],
+                ..Locations::default()
+            },
+            &[],
+        );
+        assert!(report.domains.is_empty());
+        assert_eq!(report.warnings.len(), 1);
+        assert!(report.warnings[0].contains("límite"));
+    }
+
     #[test]
     fn missing_and_oversized_files_are_reported_without_failing() {
         let temp = tempfile::tempdir().unwrap();

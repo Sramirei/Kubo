@@ -1,5 +1,20 @@
 # Dominios locales PHP
 
+## Integración de detección (candidata, 2026-12-07)
+
+La detección es independiente del registro de dominios propios: un error del
+registro no impide consultar ni repetir la búsqueda. Lee `hosts` de forma
+incremental (máximo 8 MiB), configuraciones de hasta 1 MiB y como máximo 256
+entradas por carpeta/proveedor de configuración. Retiene hasta 500 dominios y
+avisa cuando alcanza un presupuesto. Las carpetas públicas detectadas de más
+de 4096 bytes se omiten; la incorporación requiere elegir una carpeta válida.
+Valet/Herd con configuración demasiado grande o JSON inválido se omite con aviso.
+
+La importación crea una configuración separada de Kubo en otro puerto; conserva
+las configuraciones y los procesos de la herramienta de origen. No equivale a
+adoptar su servicio. Los formatos avanzados (`Include`, variables y configuraciones
+dinámicas) requieren revisión manual. Ver resultados actuales en VALIDATION.md.
+
 El módulo `src-tauri/src/domains` permite registrar una carpeta PHP, generar un virtual host Apache propio de Kubo y ejecutar una instancia separada en `127.0.0.1` con puerto no privilegiado. La vista React está en `src/features/domains/DomainWorkspace.tsx`. Está integrado con App, comandos IPC tipados y permisos exclusivos de la ventana local; el cierre normal de Tauri llama shutdown para parar únicamente sus procesos.
 
 ## Uso

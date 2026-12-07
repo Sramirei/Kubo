@@ -25,6 +25,20 @@ function fixture(): DomainsClient {
   };
 }
 describe('domain workspace', () => {
+  it('detects existing sites even when managed domains cannot load', async () => {
+    const client = fixture();
+    vi.mocked(client.list).mockRejectedValue(new Error('Dominios gestionados no disponibles.'));
+    vi.mocked(client.detect).mockResolvedValue({ warnings: [], scanned: ['/etc/hosts'], domains: [
+      { domain: 'existente.test', sources: ['hosts'], originFiles: ['/etc/hosts'], documentRoot: null, port: null, address: '127.0.0.1', managed: false, kuboHostsLine: false, importable: true, importName: 'existente.test', note: null },
+    ] });
+    render(<DomainWorkspace client={client} />);
+    expect(await screen.findByText('existente.test')).toBeVisible();
+    expect(screen.getByText('Dominios gestionados no disponibles.')).toBeVisible();
+    vi.mocked(client.detect).mockResolvedValue({ domains: [], scanned: [], warnings: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar de nuevo' }));
+    await screen.findByText('No se detectaron otros dominios locales fuera de Kubo.');
+    expect(screen.queryByText('existente.test')).not.toBeInTheDocument();
+  });
   it('rejects browser calls without inventing domains', async () => {
     await expect(domainsClient.list()).rejects.toThrow('Abre Kubo como aplicación de escritorio');
   });
@@ -58,7 +72,9 @@ describe('domain workspace', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Resolución' }));
     await screen.findByText('Cambio propuesto · no aplicado');
     expect(client.applyResolution).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Aplicar resolución' }));
+    const apply = await screen.findByRole('button', { name: 'Aplicar resolución' });
+    await waitFor(() => expect(apply).toBeEnabled());
+    fireEvent.click(apply);
     await screen.findByRole('button', { name: 'Quitar resolución' });
     expect(client.applyResolution).toHaveBeenCalledWith('app.test', 'add', 'abc');
   });

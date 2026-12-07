@@ -4,7 +4,7 @@ mod hosts;
 mod php;
 pub use php::PhpSettings;
 mod supervisor;
-pub use detect::{DetectedDomain, DetectionReport};
+pub use detect::DetectionReport;
 pub use hosts::HostsAction;
 pub(crate) fn run_supervisor_mode() -> Option<i32> {
     match std::env::args().nth(1).as_deref() {

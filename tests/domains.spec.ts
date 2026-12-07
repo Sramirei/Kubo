@@ -2,16 +2,41 @@ import {expect,test} from '@playwright/test';
 // Renderer fixtures only; Apache execution is verified with disposable native projects.
 test.beforeEach(async({page})=>{
  await page.addInitScript(()=>{
-  Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{metadata:{currentWindow:{label:'main'}},transformCallback:()=>1,unregisterCallback:()=>{},invoke:async(command:string)=>{
+  let domains=[{config:{domain:'fixture.localhost',projectPath:'/fixture/php-app',documentRoot:'/fixture/php-app/public',port:8088,providerId:'fixture'},state:'php_ready',url:'http://fixture.localhost:8088/',resolution:'browser_localhost',error:null}];
+  Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{metadata:{currentWindow:{label:'main'}},transformCallback:()=>1,unregisterCallback:()=>{},invoke:async(command:string,args:{domain?:string;input?:{domain:string;projectPath:string;port:number;providerId:string}}={})=>{
    if(command.startsWith('plugin:event|'))return 1;
    if(command==='inspect_environment')return {platform:'fixture',architecture:'test',inspectedAt:Date.now(),services:[]};
    if(command==='db_profiles')return [];
-   if(command==='domain_list')return [{config:{domain:'fixture.localhost',projectPath:'/fixture/php-app',documentRoot:'/fixture/php-app/public',port:8088,providerId:'fixture'},state:'php_ready',url:'http://fixture.localhost:8088/',resolution:'browser_localhost',error:null}];
+   if(command==='installer_snapshot')return {needsSetup:false,destination:'/fixture',packages:[],job:null,unavailable:null};
+   if(command==='domain_list')return domains;
    if(command==='domain_providers')return [{id:'fixture',label:'Apache/PHP de prueba',apachePath:'/fixture/httpd',available:true,reason:null}];
+   if(command==='domain_detect')return {domains:location.search.includes('discovery')?[{domain:'externa.test',sources:['apache'],originFiles:['/fixture/apache/sites.conf'],documentRoot:'/fixture/external/public',port:80,address:null,managed:domains.some(d=>d.config.domain==='externa.test'),kuboHostsLine:false,importable:true,importName:'externa.test',note:null}]:[],scanned:[],warnings:[]};
+   if(command==='domain_create'&&args.input){const config={...args.input,documentRoot:args.input.projectPath};const created={config,state:'stopped',url:`http://${config.domain}:${config.port}/`,resolution:'hosts_entry_present',error:null};domains.push(created);return created;}
+   if(command==='domain_update'&&args.input){const input=args.input;domains=domains.map(d=>d.config.domain===args.domain?{...d,config:{...input,documentRoot:input.projectPath},url:`http://${input.domain}:${input.port}/`}:d);return domains.find(d=>d.config.domain===args.domain);}
    if(command==='domain_open')return;
    throw new Error(`Unsupported test operation: ${command}`);
   }}});
  });
+});
+test('detected site can be reviewed, imported and edited without changing its source',async({page})=>{
+ await page.goto('/?discovery=1');
+ await page.getByRole('navigation').getByRole('button',{name:'Dominios locales',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'externa.test',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Ver origen de externa.test'}).click();
+ await expect(page.getByText('/fixture/apache/sites.conf',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Cerrar',exact:true}).click();
+ await page.getByRole('button',{name:'Importar externa.test a Kubo'}).click();
+ await expect(page.getByLabel('Dominio',{exact:true})).toHaveValue('externa.test');
+ await expect(page.getByPlaceholder('/ruta/al/proyecto')).toHaveValue('/fixture/external/public');
+ await expect(page.getByLabel('Puerto',{exact:true})).toHaveValue('8089');
+ await page.getByRole('button',{name:'Guardar dominio',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Importar externa.test a Kubo'})).toHaveCount(0);
+ await page.getByRole('button',{name:'Editar externa.test',exact:true}).click();
+ await page.getByLabel('Puerto',{exact:true}).fill('8099');
+ await page.getByRole('button',{name:'Guardar cambios',exact:true}).click();
+ await expect(page.getByRole('dialog')).toHaveCount(0);
+ await expect(page.getByText('HTTP · 8099',{exact:true})).toBeVisible();
+ await expect(page.getByRole('alert')).toHaveCount(0);
 });
 for(const width of [720,1280]){
  test(`domains remain searchable and fit at ${width}px`,async({page})=>{

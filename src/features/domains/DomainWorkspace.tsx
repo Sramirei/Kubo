@@ -37,6 +37,8 @@ export function DomainWorkspace({ client = domainsClient, query = '' }: { client
   const [php, setPhp] = useState<{ domain: string; saved: PhpSettings | null } | null>(null);
   const [logs, setLogs] = useState<{ domain: string; text: string } | null>(null);
   const [found, setFound] = useState<DetectionReport | null>(null);
+  const [detecting, setDetecting] = useState(true);
+  const [detectionError, setDetectionError] = useState('');
   const [editing, setEditing] = useState<{ domain: string; projectPath: string; port: string; providerId: string } | null>(null);
   const [origin, setOrigin] = useState<DetectedDomain | null>(null);
   useEffect(() => {
@@ -46,7 +48,6 @@ export function DomainWorkspace({ client = domainsClient, query = '' }: { client
         const [items, detected] = await Promise.all([client.list(), client.providers()]);
         if (disposed) return;
         setDomains(items); setProviders(detected); setError('');
-        void client.detect().then(report => { if (!disposed) setFound(report); }).catch(e => { if (!disposed) setError(errorText(e)); });
         const folder = takeDomainDraft();
         const provider = detected.find(p => p.available);
         if (folder && provider) { setDraft({ domain: '', projectPath: folder, port: freePort(items), providerId: provider.id }); setCreating(true); }
@@ -54,6 +55,9 @@ export function DomainWorkspace({ client = domainsClient, query = '' }: { client
       } catch (e) { if (!disposed) setError(errorText(e)); }
       finally { if (!disposed) setLoading(false); }
     }
+    void client.detect().then(report => { if (!disposed) setFound(report); })
+      .catch(e => { if (!disposed) setDetectionError(errorText(e)); })
+      .finally(() => { if (!disposed) setDetecting(false); });
     void load();
     return () => { disposed = true; };
   }, [client]);
@@ -68,6 +72,12 @@ export function DomainWorkspace({ client = domainsClient, query = '' }: { client
     try { await action(); setDomains(await client.list()); await client.detect().then(setFound, () => undefined); }
     catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
+  }
+  async function refreshDetection() {
+    setDetecting(true); setDetectionError('');
+    try { setFound(await client.detect()); }
+    catch (e) { setDetectionError(errorText(e)); }
+    finally { setDetecting(false); }
   }
   const visible = domains.filter(d => `${d.config.domain} ${d.config.projectPath} ${d.config.port}`.toLowerCase().includes(query.toLowerCase().trim()));
   const usable = providers.filter(p => p.available);
@@ -102,9 +112,11 @@ export function DomainWorkspace({ client = domainsClient, query = '' }: { client
     </section>
     <section className="panel" aria-label="Dominios detectados en el equipo">
       <div className="panel-heading"><div className="panel-title"><Search size={19} aria-hidden="true" /><h2>Detectados en tu equipo</h2><span className="count">{pending.length}</span></div><div className="group-actions">
-        <Action tip="Volver a leer hosts, Apache, Nginx y Valet/Herd; no modifica nada" disabled={busy || loading} onClick={() => void run(async () => undefined)}><RefreshCw size={14} aria-hidden="true" />Buscar de nuevo</Action>
+        <Action tip="Volver a leer hosts, Apache, Nginx y Valet/Herd; no modifica nada" disabled={busy || detecting} onClick={() => void refreshDetection()}><RefreshCw size={14} aria-hidden="true" />Buscar de nuevo</Action>
       </div></div>
-      {!found ? <p role="status">{loading ? 'Buscando dominios en el equipo…' : 'No se pudo completar la detección.'}</p> : !pending.length ? <p>No se detectaron otros dominios locales fuera de Kubo.</p> : <div className="domain-list">{pending.map(d => <article className="domain-row" key={d.domain}>
+      {detectionError && <p className="domain-error" role="alert">{detectionError}</p>}
+      {detecting && <p role="status">Buscando dominios en el equipo…</p>}
+      {!found ? (!detecting && <p>No se pudo completar la detección.</p>) : !pending.length ? <p>No se detectaron otros dominios locales fuera de Kubo.</p> : <div className="domain-list">{pending.map(d => <article className="domain-row" key={d.domain}>
         <div className="domain-info"><h3>{d.domain}</h3>{d.documentRoot && <p className="domain-path">{d.documentRoot}</p>}<div className="domain-meta">{d.sources.map(s => <span className="badge" key={s}>{sourceLabel[s]}</span>)}<span>{d.port ? `HTTP · ${d.port}` : 'Puerto no indicado'}</span>{d.address && <span>Apunta a {d.address}</span>}{d.kuboHostsLine && <span>Línea hosts de Kubo</span>}</div>{d.note && <p className="domain-note">{d.note}</p>}</div>
         <div className="domain-actions"><Action tip={d.importable ? (usable.length ? 'Registrar este sitio en Kubo para editarlo, iniciarlo, detenerlo y ver sus logs' : 'Se necesita Apache y mod_php compatibles') : 'Este nombre no se puede importar'} aria-label={`Importar ${d.domain} a Kubo`} disabled={busy || !d.importable || !usable.length} onClick={() => importDomain(d)}><Plus size={14} aria-hidden="true" />Importar</Action>
         <Action tip="Ver los archivos donde se encontró; Kubo no los modifica" aria-label={`Ver origen de ${d.domain}`} onClick={() => setOrigin(d)}>Origen</Action></div>
