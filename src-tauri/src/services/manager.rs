@@ -345,6 +345,7 @@ impl Manager {
                     project_path: www.to_string_lossy().into_owned(),
                     port: c.port,
                     provider_id: c.provider_id.clone(),
+                    target: crate::domains::DomainTarget::Php,
                 })?;
                 self.apache.lock().unwrap().insert(id.clone(), dm);
                 write(&f.join("ready"), b"initialized-v1")?;

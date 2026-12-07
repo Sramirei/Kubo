@@ -770,6 +770,7 @@ http {
             document_root: "/p/public".into(),
             port: 8088,
             provider_id: "x".into(),
+            target: super::super::DomainTarget::Php,
         };
         let report = scan(
             &Locations {

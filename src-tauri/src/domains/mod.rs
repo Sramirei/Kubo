@@ -4,8 +4,13 @@ mod hosts;
 mod php;
 pub use php::PhpSettings;
 mod supervisor;
+mod target;
 pub use detect::DetectionReport;
 pub use hosts::HostsAction;
+#[cfg(all(test, unix))]
+use target::static_root;
+use target::Lease;
+pub use target::{DomainTarget, ProxyBinding, ProxyRuntimes};
 pub(crate) fn run_supervisor_mode() -> Option<i32> {
     match std::env::args().nth(1).as_deref() {
         Some(supervisor::MODE) => Some(supervisor::run()),
@@ -26,12 +31,15 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const LOG_LIMIT: usize = 16384;
+const MIME_TYPES: &str = "AddType text/html .html .htm\nAddType image/gif .gif\nAddType image/png .png\nAddType image/jpeg .jpg .jpeg\nAddType image/webp .webp\nAddType image/x-icon .ico\nAddType font/woff .woff\nAddType font/ttf .ttf\nAddType font/otf .otf\nAddType font/woff2 .woff2\nAddType text/css .css\nAddType application/javascript .js .mjs\nAddType application/json .json .map\nAddType image/svg+xml .svg\nAddType text/plain .txt\nAddType text/csv .csv\nAddType application/xml .xml\nAddType application/pdf .pdf\nAddType application/zip .zip\nAddType application/wasm .wasm\nAddType application/manifest+json .webmanifest\nAddType image/avif .avif\nAddType video/mp4 .mp4\nAddType video/webm .webm\nAddType audio/mpeg .mp3\n";
+const PRIVATE_FILES: &str = r#"(?i)(^(\.|composer\.(json|lock)$|package(-lock)?\.json$)|(~|\.(sql(\.(gz|bz2|xz|zip))?|sqlite[0-9]*|db|bak|backup|old|orig|save|sw[op]|pem|key|p12|pfx))$)"#;
 const MAX_DOMAINS: usize = 32;
 /// Everything Kubo writes per domain, apart from the health and temp folders.
-const OWNED_FILES: [&str; 7] = [
+const OWNED_FILES: [&str; 8] = [
     "httpd.conf",
     "httpd.pid",
     "health/index.php",
+    "health/kubo.txt",
     "php-fpm.conf",
     "php-fpm.pid",
     "fpm-socket-id",
@@ -44,6 +52,8 @@ pub struct DomainInput {
     pub project_path: String,
     pub port: u16,
     pub provider_id: String,
+    #[serde(default)]
+    pub target: DomainTarget,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -53,6 +63,8 @@ pub struct DomainConfig {
     pub document_root: String,
     pub port: u16,
     pub provider_id: String,
+    #[serde(default, skip_serializing_if = "DomainTarget::is_php")]
+    pub target: DomainTarget,
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -332,6 +344,8 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
 struct Running {
     child: Child,
     logs: Arc<Mutex<VecDeque<u8>>>,
+    /// Se libera después de detener Apache (Drop de `Running` y luego sus campos).
+    lease: Option<Lease>,
 }
 impl Running {
     fn stop(&mut self) {
@@ -393,8 +407,18 @@ pub struct DomainManager {
     root: PathBuf,
     components: Option<PathBuf>,
     inner: Mutex<Inner>,
+    runtimes: std::sync::OnceLock<Arc<dyn ProxyRuntimes>>,
 }
 impl DomainManager {
+    pub fn set_runtimes(&self, runtimes: Arc<dyn ProxyRuntimes>) {
+        let _ = self.runtimes.set(runtimes);
+    }
+    /// Detiene los proxies cuyo proyecto dejó de ser la instancia propia entregada.
+    pub fn reconcile_proxies(&self) {
+        if let Ok(mut inner) = self.inner.lock() {
+            reconcile(&mut inner);
+        }
+    }
     /// Caller supplies an exclusive directory within app.path().app_data_dir().
     #[cfg(all(test, unix))]
     pub fn new(root: PathBuf) -> Result<Self, String> {
@@ -436,6 +460,7 @@ impl DomainManager {
             }
         }
         Ok(Self {
+            runtimes: Default::default(),
             root,
             components,
             inner: Mutex::new(Inner {
@@ -453,6 +478,16 @@ impl DomainManager {
     pub fn provider_list(&self) -> Vec<DomainProvider> {
         providers_with_components(self.components.as_deref())
     }
+    fn check_provider(&self, input: &DomainInput) -> Result<(), String> {
+        let p = provider_with_components(&input.provider_id, self.components.as_deref())?;
+        if input.target.is_php() && (!p.apache.is_file() || !p.php.is_file()) {
+            return Err("No hay Apache/mod_php disponible para ese proveedor.".into());
+        }
+        if !p.apache.is_file() {
+            return Err("No hay Apache disponible para ese proveedor.".into());
+        }
+        Ok(())
+    }
     fn persist(&self, configs: &[DomainConfig]) -> Result<(), String> {
         atomic_write(
             &self.root.join("domains.json"),
@@ -464,11 +499,8 @@ impl DomainManager {
         if input.port < 1024 {
             return Err("Usa un puerto entre 1024 y 65535; Kubo no solicita privilegios.".into());
         }
-        let p = provider_with_components(&input.provider_id, self.components.as_deref())?;
-        if !p.apache.is_file() || !p.php.is_file() {
-            return Err("No hay Apache/mod_php disponible para ese proveedor.".into());
-        }
-        let (project_path, document_root) = document_root(&input.project_path)?;
+        self.check_provider(&input)?;
+        let (project_path, document_root) = target::folders(&input.target, &input.project_path)?;
         let mut inner = self.inner.lock().map_err(io_error)?;
         if inner.configs.len() >= MAX_DOMAINS {
             return Err("Se permiten hasta 32 dominios locales.".into());
@@ -486,6 +518,7 @@ impl DomainManager {
             document_root,
             port: input.port,
             provider_id: input.provider_id,
+            target: input.target,
         };
         let mut next = inner.configs.clone();
         next.push(c.clone());
@@ -511,11 +544,8 @@ impl DomainManager {
         if input.port < 1024 {
             return Err("Usa un puerto entre 1024 y 65535; Kubo no solicita privilegios.".into());
         }
-        let p = provider_with_components(&input.provider_id, self.components.as_deref())?;
-        if !p.apache.is_file() || !p.php.is_file() {
-            return Err("No hay Apache/mod_php disponible para ese proveedor.".into());
-        }
-        let (project_path, document_root) = document_root(&input.project_path)?;
+        self.check_provider(&input)?;
+        let (project_path, document_root) = target::folders(&input.target, &input.project_path)?;
         let mut inner = self.inner.lock().map_err(io_error)?;
         if inner.running.contains_key(&domain) {
             return Err("Detén el dominio antes de editarlo.".into());
@@ -538,6 +568,7 @@ impl DomainManager {
             document_root,
             port: input.port,
             provider_id: input.provider_id,
+            target: input.target,
         };
         let mut next = inner.configs.clone();
         next[index] = updated.clone();
@@ -551,6 +582,7 @@ impl DomainManager {
     }
     pub fn list(&self) -> Result<Vec<DomainStatus>, String> {
         let mut inner = self.inner.lock().map_err(io_error)?;
+        reconcile(&mut inner);
         let configs = inner.configs.clone();
         let mut result = Vec::new();
         for c in configs {
@@ -570,7 +602,7 @@ impl DomainManager {
             }
             let error = inner.errors.get(&c.domain).cloned();
             let state = if inner.running.contains_key(&c.domain) {
-                "php_ready"
+                c.target.running_state()
             } else if error.is_some() {
                 "error"
             } else {
@@ -594,7 +626,7 @@ impl DomainManager {
             .get(domain)
             .ok_or("El dominio ya no está disponible.")?;
         let state = if inner.running.contains_key(domain) {
-            "php_ready"
+            c.target.running_state()
         } else if inner.errors.contains_key(domain) {
             "error"
         } else {
@@ -616,7 +648,7 @@ impl DomainManager {
             .ok_or("Dominio no registrado.")?;
         if let Some(r) = inner.running.get_mut(&domain) {
             if r.child.try_wait().map_err(io_error)?.is_none() {
-                return Ok(status(&c, "php_ready", None));
+                return Ok(status(&c, c.target.running_state(), None));
             }
         }
         inner.running.remove(&domain);
@@ -624,7 +656,7 @@ impl DomainManager {
         match self.launch(&c) {
             Ok(r) => {
                 inner.running.insert(domain, r);
-                Ok(status(&c, "php_ready", None))
+                Ok(status(&c, c.target.running_state(), None))
             }
             Err(e) => {
                 inner.errors.insert(domain.clone(), e.clone());
@@ -637,7 +669,7 @@ impl DomainManager {
         if unsafe { libc::geteuid() } == 0 {
             return Err("Kubo no inicia Apache con privilegios de administrador.".into());
         }
-        let (project, root) = document_root(&c.project_path)?;
+        let (project, root) = target::folders(&c.target, &c.project_path)?;
         if root != c.document_root || project != c.project_path {
             return Err(
                 "La carpeta pública cambió. Elimina la configuración y créala de nuevo.".into(),
@@ -648,10 +680,30 @@ impl DomainManager {
                 "Puerto ocupado. Elige otro puerto o detén su propietario desde su aplicación."
             })?;
         let p = provider_with_components(&c.provider_id, self.components.as_deref())?;
+        // Cualquier error posterior libera la concesión al salir.
+        let proxy = match &c.target {
+            DomainTarget::Proxy { project_id } => {
+                let runtimes = self
+                    .runtimes
+                    .get()
+                    .ok_or("La ejecución de proyectos no está disponible.")?;
+                let binding = runtimes.acquire(project_id, &c.domain, c.port)?;
+                let lease = Lease {
+                    runtimes: runtimes.clone(),
+                    project_id: project_id.clone(),
+                    domain: c.domain.clone(),
+                    secret: binding.secret.clone(),
+                };
+                Some((binding, lease))
+            }
+            _ => None,
+        };
         let folder = self.root.join(&c.domain);
         private_dir(&folder)?;
         reject_symlink(&folder.join("httpd.pid"))?;
-        private_dir(&folder.join("php-temp"))?;
+        if c.target.is_php() {
+            private_dir(&folder.join("php-temp"))?;
+        }
         let health = folder.join("health");
         private_dir(&health)?;
         let token = format!(
@@ -662,11 +714,17 @@ impl DomainManager {
                 .map_err(io_error)?
                 .as_nanos()
         );
-        atomic_write(
-            &health.join("index.php"),
-            format!("<?php header('Content-Type: text/plain'); echo '{token}';").as_bytes(),
-        )?;
-        if p.fpm.is_some() {
+        let health_route = if c.target.is_php() {
+            atomic_write(
+                &health.join("index.php"),
+                format!("<?php header('Content-Type: text/plain'); echo '{token}';").as_bytes(),
+            )?;
+            "/__kubo_health/index.php"
+        } else {
+            atomic_write(&health.join("kubo.txt"), token.as_bytes())?;
+            "/__kubo_health/kubo.txt"
+        };
+        if c.target.is_php() && p.fpm.is_some() {
             write_fpm_config(&folder, &read_php_settings(&folder)?)?;
         }
         let conf = folder.join("httpd.conf");
@@ -682,7 +740,12 @@ impl DomainManager {
         if compiled.code != Some(0) {
             return Err(format!("Apache no se puede ejecutar: {}", compiled.stderr));
         }
-        let config = apache_config(c, &p, &folder, &health, &compiled.stdout)?;
+        let config = if c.target.is_php() {
+            apache_config(c, &p, &folder, &health, &compiled.stdout)?
+        } else {
+            let upstream = proxy.as_ref().map(|(binding, _)| binding.port);
+            target::web_config(c, &p, &folder, &health, &compiled.stdout, upstream)?
+        };
         // Roll back only Kubo's previous config if syntax checking rejects the candidate.
         reject_symlink(&conf)?;
         let previous = fs::read(&conf).ok();
@@ -709,11 +772,17 @@ impl DomainManager {
             }
         }
         drop(_port);
-        let child =
-            supervisor::spawn_with_components(&c.provider_id, &folder, self.components.as_deref())?;
+        let child = supervisor::spawn_with_components(
+            &c.provider_id,
+            &folder,
+            self.components.as_deref(),
+            c.target.is_php(),
+        )?;
+        let (binding, lease) = proxy.unzip();
         let mut running = Running {
             child,
             logs: Arc::new(Mutex::new(VecDeque::new())),
+            lease,
         };
         if let Some(stdout) = running.child.stdout.take() {
             drain(stdout, running.logs.clone());
@@ -726,14 +795,23 @@ impl DomainManager {
             if running.child.try_wait().map_err(io_error)?.is_some() {
                 return Err(format!("Apache se cerró al iniciar: {}", running.text()));
             }
-            if health_check(c, &token) {
+            let healthy = match &binding {
+                Some(binding) => target::proxy_health(c, binding),
+                None => health_check(c, health_route, &token),
+            };
+            if healthy {
                 return Ok(running);
             }
             std::thread::sleep(Duration::from_millis(80));
         }
         running.stop();
         Err(format!(
-            "Apache no confirmó la ejecución PHP con el Host del dominio. {}",
+            "Apache no confirmó {} con el Host del dominio. {}",
+            match c.target {
+                DomainTarget::Php => "la ejecución PHP",
+                DomainTarget::Static { .. } => "la carpeta estática",
+                DomainTarget::Proxy { .. } => "la respuesta del proyecto",
+            },
             running.text()
         ))
     }
@@ -827,8 +905,13 @@ impl DomainManager {
             settings.validate()?;
         }
         let inner = self.inner.lock().map_err(io_error)?;
-        if !inner.configs.iter().any(|c| c.domain == domain) {
-            return Err("Dominio no registrado.".into());
+        let registered = inner
+            .configs
+            .iter()
+            .find(|c| c.domain == domain)
+            .ok_or("Dominio no registrado.")?;
+        if !registered.target.is_php() {
+            return Err("Este dominio no ejecuta PHP.".into());
         }
         if inner.running.contains_key(&domain) {
             return Err("Detén el dominio antes de cambiar su configuración PHP.".into());
@@ -1139,32 +1222,7 @@ MinSpareServers 1
 MaxSpareServers 2
 MaxRequestWorkers 4
 TypesConfig /dev/null
-AddType text/html .html .htm
-AddType image/gif .gif
-AddType image/png .png
-AddType image/jpeg .jpg .jpeg
-AddType image/webp .webp
-AddType image/x-icon .ico
-AddType font/woff .woff
-AddType font/ttf .ttf
-AddType font/otf .otf
-AddType font/woff2 .woff2
-AddType text/css .css
-AddType application/javascript .js .mjs
-AddType application/json .json .map
-AddType image/svg+xml .svg
-AddType text/plain .txt
-AddType text/csv .csv
-AddType application/xml .xml
-AddType application/pdf .pdf
-AddType application/zip .zip
-AddType application/wasm .wasm
-AddType application/manifest+json .webmanifest
-AddType image/avif .avif
-AddType video/mp4 .mp4
-AddType video/webm .webm
-AddType audio/mpeg .mp3
-DirectoryIndex index.php index.html index.htm
+{MIME_TYPES}DirectoryIndex index.php index.html index.htm
 <Directory />
   AllowOverride None
   Require all denied
@@ -1182,7 +1240,7 @@ DirectoryIndex index.php index.html index.htm
   <FilesMatch "(?i)\.(php[0-9]*|phtml|phar)$">
     {php_handler}
   </FilesMatch>
-  <FilesMatch "(?i)(^(\.|composer\.(json|lock)$|package(-lock)?\.json$)|(~|\.(sql(\.(gz|bz2|xz|zip))?|sqlite[0-9]*|db|bak|backup|old|orig|save|sw[op]|pem|key|p12|pfx))$)">
+  <FilesMatch "{PRIVATE_FILES}">
     Require all denied
   </FilesMatch>
   <DirectoryMatch "(?i)/(vendor|node_modules|\.git)(/|$)">
@@ -1203,38 +1261,57 @@ DirectoryIndex index.php index.html index.htm
         domain = c.domain,
         root = c.document_root,
         health = safe_path(health)?,
-        php_admin=php_admin,
-        php_handler=php_handler,
-        pass_auth=pass_auth,
+        php_admin = php_admin,
+        php_handler = php_handler,
+        pass_auth = pass_auth,
         timeout = timeout,
         escaped = c.domain.replace('.', "\\.")
     ));
     Ok(config)
 }
-fn health_check(c: &DomainConfig, token: &str) -> bool {
-    let Ok(mut stream) = TcpStream::connect_timeout(
+fn fetch(c: &DomainConfig, route: &str) -> Option<String> {
+    let mut stream = TcpStream::connect_timeout(
         &SocketAddrV4::new(Ipv4Addr::LOCALHOST, c.port).into(),
         Duration::from_millis(200),
-    ) else {
-        return false;
-    };
+    )
+    .ok()?;
     let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
     let _ = stream.set_write_timeout(Some(Duration::from_millis(500)));
-    if write!(
+    write!(
         stream,
-        "GET /__kubo_health/index.php HTTP/1.0\r\nHost: {}:{}\r\nConnection: close\r\n\r\n",
+        "GET {route} HTTP/1.0\r\nHost: {}:{}\r\nConnection: close\r\n\r\n",
         c.domain, c.port
     )
-    .is_err()
-    {
-        return false;
-    }
+    .ok()?;
     let mut response = String::new();
     let _ = stream.take(8192).read_to_string(&mut response);
-    (response.starts_with("HTTP/1.1 200 ") || response.starts_with("HTTP/1.0 200 "))
-        && response
-            .split_once("\r\n\r\n")
-            .is_some_and(|(_, body)| body == token)
+    Some(response)
+}
+fn health_check(c: &DomainConfig, route: &str, token: &str) -> bool {
+    fetch(c, route).is_some_and(|response| {
+        (response.starts_with("HTTP/1.1 200 ") || response.starts_with("HTTP/1.0 200 "))
+            && response
+                .split_once("\r\n\r\n")
+                .is_some_and(|(_, body)| body == token)
+    })
+}
+fn reconcile(inner: &mut Inner) {
+    let lost: Vec<String> = inner
+        .running
+        .iter()
+        .filter(|(_, r)| r.lease.as_ref().is_some_and(|lease| !lease.alive()))
+        .map(|(domain, _)| domain.clone())
+        .collect();
+    for domain in lost {
+        if let Some(mut running) = inner.running.remove(&domain) {
+            running.stop();
+            inner.logs.insert(domain.clone(), running.text());
+        }
+        inner.errors.insert(
+            domain,
+            "El proyecto asociado dejó de estar disponible; se detuvo el proxy.".into(),
+        );
+    }
 }
 
 fn read_php_settings(folder: &Path) -> Result<Option<PhpSettings>, String> {

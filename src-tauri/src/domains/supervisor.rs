@@ -16,17 +16,21 @@ struct Launch {
     folder: PathBuf,
     #[serde(default)]
     components: Option<PathBuf>,
+    /// Estáticos y proxy no arrancan PHP-FPM aunque el paquete lo incluya.
+    php: bool,
 }
 
 pub(super) fn spawn_with_components(
     provider_id: &str,
     folder: &Path,
     components: Option<&Path>,
+    php: bool,
 ) -> Result<Child, String> {
     let launch = Launch {
         provider_id: provider_id.into(),
         folder: fs::canonicalize(folder).map_err(io_error)?,
         components: components.map(Path::to_path_buf),
+        php,
     };
     let mut header = serde_json::to_vec(&launch).map_err(io_error)?;
     header.push(b'\n');
@@ -174,7 +178,8 @@ fn supervise() -> Result<(), String> {
     }
     let p = provider_with_components(&launch.provider_id, launch.components.as_deref())?;
     let apache_config = safe_path(&config)?;
-    let mut fpm = if let Some(binary) = &p.fpm {
+    let fpm_binary = p.fpm.as_ref().filter(|_| launch.php);
+    let mut fpm = if let Some(binary) = fpm_binary {
         let config = folder.join("php-fpm.conf");
         reject_symlink(&config)?;
         fpm_socket(&folder)?;
@@ -276,7 +281,7 @@ fn supervise() -> Result<(), String> {
     if let Err(error) = result {
         let _ = writeln!(std::io::stderr(), "{error}");
     }
-    if p.fpm.is_some() {
+    if fpm_binary.is_some() {
         if let Ok(socket) = fpm_socket(&folder) {
             let _ = fs::remove_file(&socket);
             if let Some(parent) = socket.parent() {

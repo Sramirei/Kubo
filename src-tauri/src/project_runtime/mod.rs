@@ -3,7 +3,7 @@ use crate::projects::Project;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{BTreeSet, HashMap, VecDeque},
     fs,
     io::{Read, Write},
     net::{TcpListener, TcpStream},
@@ -16,6 +16,7 @@ use std::{
     time::{Duration, Instant},
 };
 mod manifest;
+mod proxy;
 mod supervisor;
 pub use supervisor::run_mode;
 #[cfg(all(test, unix))]
@@ -125,6 +126,8 @@ struct Entry {
     run: Option<Running>,
     logs: Logs,
     dir: PathBuf,
+    /// Dominios que están usando esta instancia como destino.
+    consumers: BTreeSet<String>,
 }
 impl Entry {
     fn load(root: &Path, id: &str) -> Result<Self, String> {
@@ -149,6 +152,7 @@ impl Entry {
             run: None,
             logs: Logs::default(),
             dir,
+            consumers: BTreeSet::new(),
         })
     }
     fn state(&mut self, state: &str, error: Option<&str>) -> Status {
@@ -289,7 +293,20 @@ impl Manager {
     }
     pub fn stop(&self, id: &str) -> Result<Status, String> {
         let entry = self.entry(id)?;
-        entry.lock().map_err(err)?.request_stop();
+        {
+            let mut e = entry.lock().map_err(err)?;
+            if e.run.is_some() && !e.consumers.is_empty() {
+                let domains: Vec<_> = e.consumers.iter().cloned().collect();
+                return Err(format!(
+                    "Detén primero el dominio que usa este proyecto: {}.",
+                    domains.join(", ")
+                ));
+            }
+            e.request_stop();
+        }
+        self.wait_stopped(&entry)
+    }
+    fn wait_stopped(&self, entry: &Mutex<Entry>) -> Result<Status, String> {
         loop {
             let status = entry.lock().map_err(err)?.refresh()?;
             if status.state != "stopping" {
@@ -334,8 +351,9 @@ impl Manager {
                 e.request_stop()
             }
         }
-        for id in entries.keys() {
-            let _ = self.stop(id);
+        // Al cerrar Kubo se detiene todo, haya o no dominios consumiendo.
+        for e in entries.values() {
+            let _ = self.wait_stopped(e);
         }
     }
 }

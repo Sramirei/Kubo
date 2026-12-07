@@ -1505,3 +1505,19 @@ Entorno: contenedor Linux aarch64 sin toolchain de Rust, rama `feat/detect-local
   `npm run test:native` en un equipo con Rust 1.100.
 - Sin probar: lectura de ubicaciones reales de MAMP, Herd y Laragon; detección en Windows;
   ventana nativa en macOS y Linux.
+
+## Dominios estáticos y proxy — núcleo (tarea 3, 7 de diciembre de 2026)
+
+Verificado en Linux (entorno en la nube, Rust 1.97 con `--ignore-rust-version`; CI usa 1.100.1), con Apache 2.4.58 y PHP 8.3 del sistema y usuario sin privilegios:
+
+- `cargo fmt --check` y `cargo clippy --all-targets -- -D warnings`: sin avisos.
+- `cargo test --lib`: 138 correctas, 0 fallidas, 47 ignoradas.
+- Pruebas reales ignoradas ejecutadas aparte: 12 de 12 (7 regresiones de dominios PHP, 1 estático, 1 proxy con Vite y 3 de entorno de proyecto). El proxy cubre HTTP, rechazo de `Host` ajeno (421), SSE, WebSocket de HMR y recarga.
+- `npm run lint`, Vitest (152 de 152) y `node scripts/check-pr-tests.mjs`: correctos.
+
+Limitaciones:
+
+- El Apache propio de Kubo (`build-stack.mjs`, `build-linux-stack.mjs`) se compila sin `mod_proxy_http`: el proxy falla con un mensaje claro con ese proveedor hasta publicar un componente nuevo.
+- La interfaz de dominios aún no envía `target` ni reconoce el estado `ready` (tarea 4).
+- Puede pasar hasta 1 s entre la caída del proyecto y la detención del proxy.
+- Sin probar: macOS, y el dominio estático con el Apache propio de Kubo.

@@ -43,7 +43,7 @@ export default async env=>{
 }
 "#;
 
-fn health_path(secret: &str) -> String {
+pub(super) fn health_path(secret: &str) -> String {
     format!("/__kubo/{}", digest(secret))
 }
 pub(super) fn healthy(port: u16, secret: &str) -> bool {

@@ -24,6 +24,7 @@ fn input(path: String, id: String, port: u16) -> DomainInput {
         project_path: path,
         provider_id: id,
         port,
+        target: DomainTarget::Php,
     }
 }
 #[test]
@@ -141,8 +142,12 @@ fn health_requires_status_and_executed_php_body() {
             document_root: "/tmp".into(),
             port,
             provider_id: "unused".into(),
+            target: DomainTarget::Php,
         };
-        assert_eq!(health_check(&c, "TOKEN"), expected);
+        assert_eq!(
+            health_check(&c, "/__kubo_health/index.php", "TOKEN"),
+            expected
+        );
         worker.join().unwrap();
     }
 }
@@ -625,6 +630,7 @@ fn resolution_apply_checks_consent_state_and_confirms_the_result() {
         document_root: "/tmp/app".into(),
         port: 8088,
         provider_id: "system-linux".into(),
+        target: DomainTarget::Php,
     });
     let path = temp.path().join("hosts");
     fs::write(&path, "127.0.0.1 localhost\n").unwrap();
@@ -674,6 +680,7 @@ fn fpm_provider_forwards_authorization_and_reuses_its_socket_folder() {
             document_root: "/tmp/app".into(),
             port: 8088,
             provider_id: "kubo-test".into(),
+            target: DomainTarget::Php,
         },
         &Provider {
             id: "kubo-test".into(),
@@ -791,3 +798,5 @@ fn update_changes_a_stopped_domain_but_never_its_name() {
     assert_eq!(reloaded.list().unwrap()[0].config.port, 18091);
     assert!(reloaded.detect().is_ok());
 }
+
+mod targets;
