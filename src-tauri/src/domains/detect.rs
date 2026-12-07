@@ -201,9 +201,7 @@ pub(super) fn parse_hosts(text: &str) -> impl Iterator<Item = HostEntry> + '_ {
         let owned = line.contains("# kubo-domain:");
         let body = line.split('#').next().unwrap_or("");
         let mut fields = body.split_whitespace();
-        let Some(address) = fields.next() else {
-            return None;
-        };
+        let address = fields.next()?;
         match address.parse::<IpAddr>() {
             Ok(ip) if ip.is_loopback() => {}
             _ => return None,
