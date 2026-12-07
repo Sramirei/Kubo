@@ -13,6 +13,8 @@ mod mysql;
 mod mysql_commands;
 mod probe;
 mod project_commands;
+#[cfg(unix)]
+mod project_runtime;
 mod projects;
 mod query_library;
 mod services;
