@@ -57,6 +57,7 @@ pub(super) fn read(path: &Path) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 /// Pure transformation: every byte that is not Kubo's own line is preserved.
+#[cfg(unix)]
 pub(super) fn transform(hosts: &str, action: HostsAction, domain: &str) -> Result<String, String> {
     if validate_domain(domain)? != domain || !domain.ends_with(".test") {
         return Err("Solo se editan dominios .test registrados en minúsculas.".into());

@@ -1,5 +1,6 @@
 // Real Tauri/WebKit first-run acceptance in a disposable app-data directory.
-import {spawn} from 'node:child_process';import {mkdtemp,mkdir,rm,writeFile} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join,resolve} from 'node:path';import assert from 'node:assert/strict';import {setTimeout} from 'node:timers/promises';
+import {spawn} from 'node:child_process';import {mkdtemp,mkdir,writeFile} from 'node:fs/promises';import {tmpdir} from 'node:os';import {join,resolve} from 'node:path';import assert from 'node:assert/strict';import {setTimeout} from 'node:timers/promises';
+import {cleanupNativeSmoke} from './native-smoke-cleanup.mjs';
 const scratch=await mkdtemp(join(tmpdir(),'kubo-native-installer-'));
 const driver=spawn('tauri-driver',['--port','4444'],{stdio:'inherit',env:{...process.env,XDG_DATA_HOME:join(scratch,'data'),XDG_CONFIG_HOME:join(scratch,'config'),TAURI_WEBVIEW_AUTOMATION:'true'}});
 const base='http://127.0.0.1:4444';let session;
@@ -24,4 +25,4 @@ try{
  await execute('[...document.querySelectorAll("button")].find(b=>b.textContent==="Detener propios").click()');await until('return [...document.querySelectorAll("button")].some(b=>b.textContent==="Confirmar parada")');await execute('[...document.querySelectorAll("button")].find(b=>b.textContent==="Confirmar parada").click()');
  await until('return !document.querySelector("dialog[open]") && [...document.querySelectorAll(".owned-card [role=status]")].filter(s=>s.textContent.includes("Detenido")).length===3',30000);
  console.log('Native Linux first-run installer: real bundled Web/MySQL/PG installed, displayed and stopped.');
-}finally{if(session)await request(`/session/${session}`,undefined,'DELETE').catch(()=>{});driver.kill('SIGTERM');await rm(scratch,{recursive:true,force:true});}
+}finally{if(session)await request(`/session/${session}`,undefined,'DELETE').catch(()=>{});await cleanupNativeSmoke({driver,scratch});}

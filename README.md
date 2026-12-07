@@ -32,7 +32,7 @@ con `SHA256SUMS.txt` y `BUILD.json` (commit y ejecución que los generó).
 | Ubuntu 22.04 / 24.04 x86_64 | `Kubo_<versión>_amd64.deb` | Alpha, sin firma |
 | Windows x64 | `Kubo_<versión>_x64-setup.exe` | Vista previa, sin firma; sin servidores propios ni dominios |
 
-La versión **0.3.0-alpha.1** reúne las tres plataformas en una sola prerelease. Si
+La versión **0.3.0-alpha.2** prepara las tres plataformas en una sola prerelease. Si
 todavía no aparece en Releases, las publicadas son
 [0.2.0-alpha.1 (macOS y Linux)](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.1) y
 [0.2.0-alpha.2 (Windows)](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.2);

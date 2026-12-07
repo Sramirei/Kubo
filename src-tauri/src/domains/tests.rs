@@ -536,6 +536,10 @@ fn real_domains_forced_parent_exit_stops_apache() {
 
 #[test]
 fn hosts_transform_touches_only_the_owned_line() {
+    assert_eq!(
+        hosts::transform("", HostsAction::Add, "app.test").unwrap(),
+        "127.0.0.1 app.test # kubo-domain:app.test\n"
+    );
     let original = "127.0.0.1 localhost\n10.0.0.2 nas # mine";
     let added = hosts::transform(original, HostsAction::Add, "app.test").unwrap();
     assert_eq!(

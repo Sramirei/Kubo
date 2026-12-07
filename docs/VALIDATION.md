@@ -1,3 +1,28 @@
+# Cierre de fallos de publicación — 2026-12-07
+
+Rama `fixed/release-readiness`, candidata 0.3.0-alpha.2. Se conserva el tag del
+intento 0.3.0-alpha.1, que no llegó a publicarse.
+
+Diagnóstico del workflow 47721012541: Windows falla en Clippy por dos funciones
+exclusivas de Unix; Linux completó la instalación y parada de Web/MySQL/PG y falló
+después, al borrar el árbol temporal con `ENOTEMPTY`. El smoke enviaba SIGTERM al
+driver sin esperar su cierre. Se espera `close`, se acota una terminación forzada
+y se reintenta el borrado exclusivamente del árbol temporal propio.
+
+Verificación local macOS ARM64:
+- Regresión con proceso Node real: la limpieza anterior borra antes de la última
+  escritura de cierre; con la corrección se completa la escritura antes de borrar.
+- Tres regresiones del helper: cierre con escritura tardía, proceso ya cerrado y
+  proceso que ignora SIGTERM. Todas correctas.
+- `npm test`: 143 correctas; `node --test scripts/tests/*.test.mjs`: 20 correctas.
+- `npm run lint`, `npm run build`, `cargo fmt --check`: correctos.
+- `cargo test --locked --lib`: 115 correctas, 40 ignoradas.
+
+Las pruebas Rust usan el toolchain 1.100.1 y el target local existente; no ejecutan
+los casos ignorados ni operan las bases personales. La compilación Windows y el
+smoke WebKit Linux requieren resultados nuevos en CI; los resultados locales no
+certifican esos instaladores. La publicación sigue pendiente de esos gates.
+
 # 0.3.0-alpha.1: cierre de auditoría — 2026-12-05
 
 Entorno: Ubuntu 24.04 en la nube. Rust 1.97 con `--ignore-rust-version` (el
