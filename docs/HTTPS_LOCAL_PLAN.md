@@ -85,11 +85,21 @@ guarda ni recibe contraseñas.
 - Apache sigue en `127.0.0.1:<puerto alto>`; no cambia su supervisor ni su limpieza.
 - El diagnóstico informa si el proxy está instalado, activo y con certificados vigentes.
 
-## Decisiones abiertas
-- Firefox en Linux sin `certutil`: ¿pedirlo como requisito o solo documentar la importación manual?
-- HTTP/2 en el proxy: ¿en el primer corte o después?
-- Vida de los certificados por dominio y política de renovación.
-- Dónde se publica el binario del proxy: dentro del instalador de Kubo o como descarga aparte.
+## Decisiones tomadas (2026-12-06)
+- **Firefox en Linux:** `certutil` es opcional. Si existe, Kubo importa la CA en las bases NSS de
+  Chrome y Firefox; si no, lo informa y documenta la importación manual. No se exige como requisito.
+- **HTTP/2:** fuera del primer corte. Se entrega HTTP/1.1 con WebSocket; HTTP/2 se evalúa tras
+  validar el hito 4.
+- **Vida de los certificados:** hojas de 90 días, renovadas al iniciar un dominio cuando
+  quedan menos de 30. La CA dura 5 años y el diagnóstico avisa 60 días antes de que venza.
+- **Binario del proxy:** el propio ejecutable de Kubo en modo `--kubo-proxy`, igual que ya
+  ocurre con el supervisor y el helper de hosts. Se evita un segundo artefacto que firmar y
+  verificar. La instalación copia ese ejecutable a la ruta propiedad de root y se repite al
+  cambiar de versión.
+
+Antes del hito 1: las dependencias nuevas (`hyper`, `tokio`, `rustls`, `rcgen`) cambian
+`Cargo.lock`, y la CI usa `--locked`. El lockfile debe actualizarse con `cargo` en un equipo con
+Rust 1.100 y revisarse junto con las licencias en `DEPENDENCIES.md`.
 
 ## Verificación
 Los hitos 2 a 4 exigen equipos reales con macOS y Linux. La CI cubre las pruebas del proxy y de
