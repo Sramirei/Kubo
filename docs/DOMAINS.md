@@ -1,4 +1,12 @@
-# Dominios locales PHP
+# Dominios locales
+
+## Tipos de sitio
+
+El campo **Tipo de sitio** admite tres opciones. Diseño en el [ADR 0018](adr/0018-project-recipes-and-domain-targets.md).
+
+- **PHP** (predeterminado): el comportamiento descrito en este documento.
+- **Sitio estático**: publica la carpeta compilada que elijas (por ejemplo `dist/`), que necesita `index.html` y no puede contener `package.json`. La opción SPA sirve `index.html` en rutas desconocidas. Solo requiere Apache.
+- **Proxy a un proyecto**: reenvía a un proyecto Vite registrado e iniciado por Kubo; no admite destinos arbitrarios. En **Proyectos → Entorno** activa **Publicar con un dominio de Kubo** con el mismo nombre y puerto, inicia el proyecto y después el dominio. Mientras el dominio lo use, el proyecto no se puede detener. Requiere `mod_proxy_http`, que el Apache propio de Kubo todavía no incluye.
 
 ## Integración de detección (candidata, 2026-12-07)
 
@@ -26,7 +34,7 @@ El módulo `src-tauri/src/domains` permite registrar una carpeta PHP, generar un
 5. Pulsar Abrir en navegador para `http://mi-app.localhost:<puerto>/` en un navegador compatible. La resolución especial de `.localhost` puede variar fuera del navegador; la sonda Host directa no prueba el resolver del SO.
 6. Detener y, si corresponde, eliminar la configuración. Se conservan todos los archivos del proyecto. Cerrar Kubo ejecuta `shutdown()` para terminar sus procesos. Cada Apache tiene además un supervisor propio conectado por una tubería: al morir la app, EOF inicia la parada del grupo Apache. La regresión con SIGKILL está verificada en macOS; Linux requiere la corrida de CI.
 
-Los proyectos HTML siguen usando el proveedor Apache/mod_php y su sonda PHP independiente; no se ha añadido un proveedor Apache sin PHP.
+Con el tipo **PHP**, los proyectos HTML usan el proveedor Apache/mod_php y su sonda PHP. Los tipos estático y proxy solo necesitan Apache.
 
 La app ejecuta código PHP con los permisos del usuario. Publica solo proyectos confiables. Las reglas `.htaccess` de front controller se conservan, sin escribirlas. El acceso queda limitado a loopback; el nombre Host diferente se rechaza con 421. No se ofrece HTTPS ni ejecución en 80/443.
 
@@ -73,7 +81,7 @@ La sección **Detectados en tu equipo** lista sitios que ya existen fuera de Kub
 
 Cada fila muestra nombre, carpeta pública, puerto y origen. **Origen** lista los archivos leídos. **Importar** abre el formulario de creación con los datos detectados y un puerto libre; desde entonces el dominio es de Kubo y se puede iniciar, detener, editar, ver sus logs, ajustar su PHP y eliminar. Los dominios con terminación distinta de `.test` o `.localhost` se importan como `<nombre>.localhost`. Los ya gestionados no se repiten: se cuentan al pie. Kubo no edita los archivos ajenos; las razones están en el [ADR 0017](adr/0017-detected-local-domains.md).
 
-**Editar** (dominio detenido) cambia carpeta, puerto y proveedor Apache/PHP. El nombre no cambia: para renombrar se crea otro dominio y se elimina el anterior. Los cambios se aplican al iniciar de nuevo.
+**Editar** (dominio detenido) cambia tipo de sitio, carpeta o proyecto, puerto y proveedor. El nombre no cambia: para renombrar se crea otro dominio y se elimina el anterior. Los cambios se aplican al iniciar de nuevo.
 
 En Windows solo funciona la detección; importar y editar dependen de los dominios gestionados, aún no disponibles allí. No se resuelven `Include` de Apache ni de Nginx, y solo se leen los archivos de primer nivel de las carpetas listadas.
 
@@ -133,7 +141,7 @@ Apache se ejecuta en primer plano, sin shell y con entorno limpio, dentro del gr
 | `domain_resolution_apply` `{ domain, action, revision }` | `manager.apply_resolution(…)` | `Result<ResolutionPlan, String>` |
 | `domain_pick_project` | diálogo nativo existente, selección de carpeta | `Result<Option<String>, String>` |
 
-`DomainInput` usa JSON camelCase: `{ domain, projectPath, port, providerId }`. `DomainStatus` contiene `{ config, state, url, resolution, error }`. `state`: `stopped`, `php_ready`, `error`. Fallos operativos de inicio retornan **Ok con state=error** para preservar evidencia visible en lista; errores de petición/registro retornan Err. `php_ready` refleja la prueba de arranque y la existencia del proceso; no se repite la petición PHP con cada actualización para no hacer tráfico a la aplicación. La lista detecta salida del Child.
+`DomainInput` usa JSON camelCase: `{ domain, projectPath, port, providerId, target? }`; `target` es `{ kind: 'php' }` (predeterminado), `{ kind: 'static', spa }` o `{ kind: 'proxy', projectId }`. `DomainStatus` contiene `{ config, state, url, resolution, error }`. `state`: `stopped`, `php_ready`, `ready` (estático o proxy), `error`. Fallos operativos de inicio retornan **Ok con state=error** para preservar evidencia visible en lista; errores de petición/registro retornan Err. `php_ready` refleja la prueba de arranque y la existencia del proceso; no se repite la petición PHP con cada actualización para no hacer tráfico a la aplicación. La lista detecta salida del Child.
 
 `resolution`: `browser_localhost`, `hosts_entry_present`, `hosts_entry_required`, `hosts_conflict`. No mezclarla con el estado del servidor. El frontend oculta el enlace cuando falta resolución o existe conflicto.
 

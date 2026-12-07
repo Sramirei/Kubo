@@ -1521,3 +1521,12 @@ Limitaciones:
 - La interfaz de dominios aún no envía `target` ni reconoce el estado `ready` (tarea 4).
 - Puede pasar hasta 1 s entre la caída del proyecto y la detención del proxy.
 - Sin probar: macOS, y el dominio estático con el Apache propio de Kubo.
+
+## Dominios estáticos y proxy — interfaz (tarea 4, 7 de diciembre de 2026)
+
+Verificado en Linux (entorno en la nube):
+
+- Vitest: 160 de 160; ESLint, `npm run build` y `node scripts/check-pr-tests.mjs`: correctos.
+- Playwright con Chrome sobre un IPC simulado: 25 de 25 (sin `tests/acceptance`). Formularios estático y proxy sin desbordamiento a 380, 720 y 1280 px.
+- La ejecución completa que incluía `tests/acceptance` se interrumpió tras más de 10 minutos sin terminar; no hay resultado de esa carpeta.
+- Sin probar: ventana nativa de Tauri, macOS y el recorrido real desde la interfaz hasta Apache y Vite.

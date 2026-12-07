@@ -23,7 +23,7 @@ test('web preview is honest, searchable and navigable', async ({ page }) => {
     await expect(page.getByRole('alert')).toContainText('Abre Kubo como aplicación de escritorio');
   }
   await page.getByRole('navigation').getByRole('button', { name: 'Dominios locales', exact: true }).click();
-  await expect(page.getByRole('heading', {name:'Dominios PHP',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading', {name:'Dominios de Kubo',exact:true})).toBeVisible();
   await expect(page.getByRole('alert')).toContainText('Abre Kubo como aplicación de escritorio');
   await page.getByRole('navigation').getByRole('button', { name: 'Bases de datos', exact: true }).click();
   await expect(page.getByText('No hay conexiones')).toBeVisible();

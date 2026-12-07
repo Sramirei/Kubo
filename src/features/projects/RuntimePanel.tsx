@@ -49,6 +49,9 @@ export function RuntimePanel({ id, name, close, client = runtimeClient }: { id: 
   function change(values: Partial<RuntimeInput>) { setInput(previous => ({ ...previous, ...values })); setPlan(null); setConsent(false); }
   const active = !!status && ['starting', 'ready', 'stopping', 'uncertain'].includes(status.state);
   const supported = !!inspection?.scripts.some(script => script.supported) && !!inspection.providers.length;
+  const validPort = (port: number) => Number.isInteger(port) && port >= 1024 && port <= 65535;
+  const samePort = !!input.proxy && input.proxy.port === input.port;
+  const validProxy = !input.proxy || (/^([a-z0-9-]+\.)+(localhost|test)$/.test(input.proxy.domain) && validPort(input.proxy.port) && !samePort);
   return <section className="project-runtime" aria-labelledby={label}>
     <div className="projects-actions"><h4 id={label}>Entorno de {name}</h4><button type="button" onClick={close}>Cerrar entorno</button></div>
     {error && <p className="projects-error" role="alert">{error}</p>}
@@ -60,11 +63,18 @@ export function RuntimePanel({ id, name, close, client = runtimeClient }: { id: 
       <label>Script Vite<select disabled={busy || active} value={input.script} onChange={event => change({ script: event.target.value })}>{inspection?.scripts.map(script => <option key={script.name} value={script.name} disabled={!script.supported}>{script.name} · {script.command}{script.reason ? ` · ${script.reason}` : ''}</option>)}</select></label>
       <label>Proveedor Node/npm<select disabled={busy || active} value={input.providerId} onChange={event => change({ providerId: event.target.value })}>{inspection?.providers.map(provider => <option key={provider.id} value={provider.id}>Node {provider.nodeVersion} · npm {provider.npmVersion} · {provider.node}</option>)}</select></label>
       <label>Puerto del proyecto<input type="number" min={1024} max={65535} required disabled={busy || active} value={input.port} onChange={event => change({ port: Number(event.target.value) })} /></label>
-      <button type="button" disabled={busy || active || !Number.isInteger(input.port) || input.port < 1024 || input.port > 65535 || !input.script || !input.providerId} onClick={() => void run(async () => { setPlan(await client.preview(id, input)); setConsent(false); })}>Revisar arranque</button>
+      <label className="runtime-consent runtime-publish"><input type="checkbox" checked={!!input.proxy} disabled={busy || active} onChange={event => change({ proxy: event.target.checked ? { domain: '', port: 8088 } : null })} />Publicar con un dominio de Kubo</label>
+      {input.proxy && <>
+        <label>Dominio autorizado<input placeholder="mi-app.localhost" maxLength={253} disabled={busy || active} value={input.proxy.domain} onChange={event => change({ proxy: { domain: event.target.value.trim().toLowerCase(), port: input.proxy!.port } })} /></label>
+        <label>Puerto del dominio<input type="number" min={1024} max={65535} disabled={busy || active} value={input.proxy.port} onChange={event => change({ proxy: { domain: input.proxy!.domain, port: Number(event.target.value) } })} /></label>
+      </>}
+      {samePort && <p className="projects-error">El puerto del dominio debe ser distinto al del proyecto.</p>}
+      <button type="button" disabled={busy || active || !validPort(input.port) || !validProxy || !input.script || !input.providerId} onClick={() => void run(async () => { setPlan(await client.preview(id, input)); setConsent(false); })}>Revisar arranque</button>
     </div>}
     {plan && !active && <div className="runtime-review">
       <h4>Receta revisada</h4><pre>{plan.argv.join(' ')}</pre>
       <p>Node: <code>{plan.node}</code> · npm: <code>{plan.npm}</code></p>
+      {plan.input.proxy && <p>Dominio autorizado: <code>{`${plan.input.proxy.domain}:${plan.input.proxy.port}`}</code>. Cuando el proyecto esté disponible, inicia ese dominio desde Dominios locales.</p>}
       <p>Archivos incluidos en la revisión:</p><ul>{plan.reviewedFiles.map(file => <li key={file}>{file}</li>)}</ul>
       <p>Se ejecutará código local del proyecto y sus dependencias. Esto no es un entorno aislado. Kubo no instala dependencias ni ejecuta el comando guardado como referencia.</p>
       <label className="runtime-consent"><input type="checkbox" checked={consent} disabled={busy} onChange={event => setConsent(event.target.checked)} />Permitir ejecutar el código de este proyecto con mis permisos</label>

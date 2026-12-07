@@ -1,8 +1,9 @@
-export interface DomainInput { domain: string; projectPath: string; port: number; providerId: string }
+export type DomainTarget = { kind: 'php' } | { kind: 'static'; spa: boolean } | { kind: 'proxy'; projectId: string };
+export interface DomainInput { domain: string; projectPath: string; port: number; providerId: string; target?: DomainTarget }
 export interface DomainConfig extends DomainInput { documentRoot: string }
 export interface DomainStatus {
   config: DomainConfig;
-  state: 'stopped' | 'php_ready' | 'error';
+  state: 'stopped' | 'php_ready' | 'ready' | 'error';
   url: string;
   resolution: 'browser_localhost' | 'hosts_entry_present' | 'hosts_entry_required' | 'hosts_conflict';
   error: string | null;

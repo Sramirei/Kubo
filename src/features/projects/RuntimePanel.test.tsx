@@ -79,4 +79,23 @@ describe('project runtime panel', () => {
     await waitFor(() => expect(client.release).toHaveBeenCalledWith('project-1', true));
     await screen.findByText('Detenido');
   });
+  it('authorizes a Kubo domain as part of the reviewed recipe', async () => {
+    const client = fixture();
+    render(<RuntimePanel id="project-1" name="Tienda" client={client} close={() => undefined} />);
+    fireEvent.click(await screen.findByLabelText('Publicar con un dominio de Kubo'));
+    const review = screen.getByRole('button', { name: 'Revisar arranque' });
+    expect(review).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Dominio autorizado'), { target: { value: 'Tienda.localhost' } });
+    fireEvent.change(screen.getByLabelText('Puerto del dominio'), { target: { value: '5173' } });
+    expect(review).toBeDisabled();
+    expect(screen.getByText('El puerto del dominio debe ser distinto al del proyecto.')).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Puerto del dominio'), { target: { value: '8100' } });
+    const withProxy = { ...input, proxy: { domain: 'tienda.localhost', port: 8100 } };
+    vi.mocked(client.preview).mockResolvedValue({ ...plan, input: withProxy });
+    fireEvent.click(review);
+    expect(await screen.findByText('tienda.localhost:8100')).toBeVisible();
+    expect(client.preview).toHaveBeenCalledWith('project-1', withProxy);
+    fireEvent.click(screen.getByLabelText('Publicar con un dominio de Kubo'));
+    expect(screen.queryByRole('button', { name: 'Iniciar proyecto' })).not.toBeInTheDocument();
+  });
 });

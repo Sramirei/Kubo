@@ -18,5 +18,7 @@
 .runtime-fields select, .runtime-fields input { min-width: 0; width: 100%; }
 .runtime-review { display: grid; gap: 10px; }
 .runtime-review pre, .runtime-logs { max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; background: var(--surface); border-radius: 8px; }
+.runtime-fields label.runtime-consent { display: flex; flex-basis: 100%; }
 .runtime-consent { display: flex; align-items: start; gap: 8px; }
 .runtime-consent input { width: auto; margin-top: 3px; }
+.runtime-fields select, .runtime-fields input:not([type="checkbox"]) { padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
