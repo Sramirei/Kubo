@@ -3,6 +3,7 @@ import { Folder, FolderOpen, Globe, Pencil, Plus, Trash2 } from 'lucide-react';
 import { projectsClient } from './client';
 import type { Project, ProjectsClient, ProjectView } from './client';
 import './projects.css';
+import { RuntimePanel } from './RuntimePanel';
 
 const empty: Project = { id: '', name: '', path: '', technology: '', startCommand: '', notes: '' };
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
@@ -15,6 +16,7 @@ export function Projects({ client = projectsClient, query = '', onDomain }: {
   const [removing, setRemoving] = useState<ProjectView | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [runtimeId, setRuntimeId] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
     void client.list().then(value => { if (current) setProjects(value); })
@@ -53,10 +55,12 @@ export function Projects({ client = projectsClient, query = '', onDomain }: {
           <p>{item.available ? [item.technology, ...item.technologies.filter(value => value !== item.technology)].filter(Boolean).join(' · ') || 'Tecnología sin detectar' : 'La carpeta no está disponible'}</p>
           {item.startCommand && <p>Arranque: <code>{item.startCommand}</code></p>}{item.notes && <p>{item.notes}</p>}</div>
         <div className="projects-actions">
+          <button type="button" disabled={!item.available} onClick={() => setRuntimeId(current => current === item.id ? null : item.id)}>Entorno</button>
           <button type="button" disabled={!item.available} onClick={() => onDomain(item.path)}><Globe size={14} aria-hidden="true" />Crear dominio</button>
           <button type="button" aria-label={`Editar ${item.name}`} onClick={() => { setError(''); setDraft({ id: item.id, name: item.name, path: item.path, technology: item.technology, startCommand: item.startCommand, notes: item.notes }); }}><Pencil size={14} aria-hidden="true" /></button>
           <button type="button" aria-label={`Quitar ${item.name}`} onClick={() => setRemoving(item)}><Trash2 size={14} aria-hidden="true" /></button>
         </div>
+        {runtimeId === item.id && <RuntimePanel id={item.id} name={item.name} close={() => setRuntimeId(null)} />}
         {removing?.id === item.id && <div className="projects-confirm" role="group" aria-label={`Confirmar quitar ${item.name}`}>
           <span>Se quita solo del registro; la carpeta y sus archivos se conservan.</span>
           <button type="button" onClick={() => setRemoving(null)}>Cancelar</button>

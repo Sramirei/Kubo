@@ -13,8 +13,8 @@ mod mysql;
 mod mysql_commands;
 mod probe;
 mod project_commands;
-#[cfg(unix)]
 mod project_runtime;
+mod project_runtime_commands;
 mod projects;
 mod query_library;
 mod services;
@@ -539,6 +539,9 @@ async fn domain_pick_project(app: tauri::AppHandle) -> Result<Option<String>, St
 }
 
 pub fn run() {
+    if let Some(code) = project_runtime::run_mode() {
+        std::process::exit(code);
+    }
     if let Some(code) = services::run_mode() {
         std::process::exit(code);
     }
@@ -594,6 +597,16 @@ pub fn run() {
         .manage(mongo::State::default())
         .setup(|app| {
             use tauri::Manager;
+            let runtimes = app
+                .path()
+                .app_data_dir()
+                .map_err(|_| "No se pudo localizar la carpeta de entornos.".to_owned())
+                .and_then(|path| project_runtime::Manager::new(path.join("project-runtimes")))
+                .map(std::sync::Arc::new);
+            app.manage(project_runtime_commands::RuntimeState {
+                manager: runtimes,
+                gate: std::sync::Mutex::new(()),
+            });
             let manager = app
                 .path()
                 .app_data_dir()
@@ -641,6 +654,14 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             inspect_environment,
+            project_runtime_commands::project_runtime_inspect,
+            project_runtime_commands::project_runtime_preview,
+            project_runtime_commands::project_runtime_start,
+            project_runtime_commands::project_runtime_status,
+            project_runtime_commands::project_runtime_stop,
+            project_runtime_commands::project_runtime_logs,
+            project_runtime_commands::project_runtime_open,
+            project_runtime_commands::project_runtime_release,
             installer_commands::installer_snapshot,
             installer_commands::installer_start,
             installer_commands::installer_cancel,
@@ -774,6 +795,12 @@ pub fn run() {
         .run(|app, event| {
             if matches!(event, tauri::RunEvent::Exit) {
                 use tauri::Manager;
+                if let Ok(manager) = &app
+                    .state::<project_runtime_commands::RuntimeState>()
+                    .manager
+                {
+                    manager.shutdown();
+                }
                 if let Ok(controller) = &app.state::<installer_commands::InstallerState>().0 {
                     controller.shutdown();
                 }
