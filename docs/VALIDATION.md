@@ -15,9 +15,12 @@ Recupera `feat/detect-local-domains` sin sustituir los instaladores públicos.
   antes de gastar ese presupuesto. Los límites generan avisos. Las regresiones
   verifican el tamaño intermedio, el consumo del iterador y el aviso de truncado,
   no solo la longitud de la respuesta final.
-- Frontend: 146 correctas. En una ejecución completa falló la prueba de resolución
+- Frontend: 147 correctas. En una ejecución completa falló la prueba de resolución
   al buscar el botón antes de abrirse el diálogo; se espera el control accesible
   y habilitado. La suite completa posterior pasó.
+- La primera CI completa encontró dos avisos idénticos al abrir Dominios desde la
+  vista web sin IPC. Se reproduce con una prueba nueva; se presenta una sola alerta
+  cuando ambos errores coinciden y se conservan los errores distintos por sección.
 - Chrome: tres casos correctos: origen/importación/edición y anchos de 720/1280px.
   Son fixtures IPC del renderer, sin Apache ni escritura real en hosts. La captura
   se inspeccionó; se completó el fixture del asistente para no mostrar un error

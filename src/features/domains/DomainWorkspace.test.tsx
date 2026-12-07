@@ -25,6 +25,15 @@ function fixture(): DomainsClient {
   };
 }
 describe('domain workspace', () => {
+  it('announces the same desktop-only failure once when both domain loads fail', async () => {
+    const client = fixture();
+    const failure = new Error('Abre Kubo como aplicación de escritorio para gestionar dominios locales.');
+    vi.mocked(client.list).mockRejectedValue(failure);
+    vi.mocked(client.detect).mockRejectedValue(failure);
+    render(<DomainWorkspace client={client} />);
+    await screen.findByText('No se pudo completar la detección.');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
   it('detects existing sites even when managed domains cannot load', async () => {
     const client = fixture();
     vi.mocked(client.list).mockRejectedValue(new Error('Dominios gestionados no disponibles.'));

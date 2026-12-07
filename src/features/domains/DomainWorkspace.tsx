@@ -114,7 +114,7 @@ export function DomainWorkspace({ client = domainsClient, query = '' }: { client
       <div className="panel-heading"><div className="panel-title"><Search size={19} aria-hidden="true" /><h2>Detectados en tu equipo</h2><span className="count">{pending.length}</span></div><div className="group-actions">
         <Action tip="Volver a leer hosts, Apache, Nginx y Valet/Herd; no modifica nada" disabled={busy || detecting} onClick={() => void refreshDetection()}><RefreshCw size={14} aria-hidden="true" />Buscar de nuevo</Action>
       </div></div>
-      {detectionError && <p className="domain-error" role="alert">{detectionError}</p>}
+      {detectionError && detectionError !== error && <p className="domain-error" role="alert">{detectionError}</p>}
       {detecting && <p role="status">Buscando dominios en el equipo…</p>}
       {!found ? (!detecting && <p>No se pudo completar la detección.</p>) : !pending.length ? <p>No se detectaron otros dominios locales fuera de Kubo.</p> : <div className="domain-list">{pending.map(d => <article className="domain-row" key={d.domain}>
         <div className="domain-info"><h3>{d.domain}</h3>{d.documentRoot && <p className="domain-path">{d.documentRoot}</p>}<div className="domain-meta">{d.sources.map(s => <span className="badge" key={s}>{sourceLabel[s]}</span>)}<span>{d.port ? `HTTP · ${d.port}` : 'Puerto no indicado'}</span>{d.address && <span>Apunta a {d.address}</span>}{d.kuboHostsLine && <span>Línea hosts de Kubo</span>}</div>{d.note && <p className="domain-note">{d.note}</p>}</div>
