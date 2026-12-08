@@ -104,6 +104,25 @@ fn private_dir(path: &Path) -> Result<PathBuf, String> {
     }
     path.canonicalize().map_err(err)
 }
+// Exclusión estable entre procesos para publicar o liberar una ejecución.
+// El marcador active se elimina al parar, por lo que su inode no sirve para este bloqueo.
+fn registry_lock(dir: &Path) -> Result<fs::File, String> {
+    let mut options = fs::OpenOptions::new();
+    options.create(true).truncate(false).read(true).write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let file = options.open(dir.join("registry.lock")).map_err(err)?;
+    if !file.metadata().map_err(err)?.is_file() {
+        return Err("Bloqueo de entorno inválido.".into());
+    }
+    file.try_lock()
+        .map_err(|_| "Otro proceso está preparando o liberando este entorno.")?;
+    Ok(file)
+}
+#[cfg(unix)]
 fn store(file: &Path, bytes: &[u8]) -> Result<(), String> {
     let mut tmp =
         tempfile::NamedTempFile::new_in(file.parent().ok_or("Ruta inválida.")?).map_err(err)?;
@@ -273,11 +292,7 @@ impl Manager {
         TcpListener::bind(("127.0.0.1", plan.input.port))
             .map_err(|_| "Puerto ocupado o no disponible. Elige otro puerto.")?;
         private_dir(&e.dir)?;
-        store(&e.dir.join("vite.mjs"), supervisor::WRAPPER.as_bytes())?;
-        store(
-            &e.dir.join("recipe.json"),
-            &serde_json::to_vec(&plan).map_err(err)?,
-        )?;
+        // Solo el supervisor que obtenga la exclusión puede persistir la receta.
         e.status.recipe = Some(plan.clone());
         e.logs = Logs::default();
         e.run = Some(supervisor::launch(&e.dir, &folder, plan, &e.logs)?);
@@ -285,6 +300,15 @@ impl Manager {
     }
     pub fn status(&self, id: &str) -> Result<Status, String> {
         self.entry(id)?.lock().map_err(err)?.refresh()
+    }
+    /// Identificador opaco de la ejecución, incluso si su HTTP está sin confirmar.
+    pub fn generation(&self, id: &str) -> Result<Option<String>, String> {
+        let entry = self.entry(id)?;
+        let mut e = entry.lock().map_err(err)?;
+        e.refresh()?;
+        Ok(e.run
+            .as_ref()
+            .map(|run| digest(format!("generation:{}", run.secret))))
     }
     pub fn logs(&self, id: &str) -> Result<String, String> {
         let logs = self.entry(id)?.lock().map_err(err)?.logs.clone();
@@ -326,17 +350,29 @@ impl Manager {
         }
         let marker = e.dir.join("active");
         if marker.try_exists().map_err(err)? {
+            let _guard = registry_lock(&e.dir)?;
             let file = fs::File::open(&marker).map_err(err)?;
             file.try_lock()
                 .map_err(|_| "El supervisor anterior sigue en marcha. Espera unos segundos.")?;
-            if let Some(plan) = &e.status.recipe {
-                TcpListener::bind(("127.0.0.1", plan.input.port)).map_err(|_| {
-                    format!(
-                        "El puerto {} sigue ocupado. Cierra ese proceso antes de liberar.",
-                        plan.input.port
-                    )
-                })?;
+            let fresh = Entry::load(&self.root, id)?.status.recipe;
+            let bytes = manifest::read(&marker, 32)?.ok_or("Falta el marcador activo.")?;
+            let port = if bytes.is_empty() {
+                // Compatibilidad con los marcadores vacíos de la versión anterior.
+                fresh
+                    .as_ref()
+                    .ok_or("Falta la receta para comprobar el puerto.")?
+                    .input
+                    .port
+            } else {
+                serde_json::from_slice::<u16>(&bytes).map_err(err)?
+            };
+            if port < 1024 {
+                return Err("Puerto del marcador inválido.".into());
             }
+            TcpListener::bind(("127.0.0.1", port)).map_err(|_| {
+                format!("El puerto {port} sigue ocupado. Cierra ese proceso antes de liberar.")
+            })?;
+            e.status.recipe = fresh;
             fs::remove_file(marker).map_err(err)?;
         }
         e.refresh()

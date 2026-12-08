@@ -20,6 +20,16 @@ function fixture(): RuntimeClient {
   };
 }
 describe('project runtime panel', () => {
+  it('requires a new provider selection when the saved provider is no longer available', async () => {
+    const client = fixture();
+    vi.mocked(client.status).mockResolvedValue({ ...stopped, recipe: { ...plan, input: { ...input, providerId: 'obsolete-provider' } } });
+    render(<RuntimePanel id="project-1" name="Tienda" client={client} close={() => undefined} />);
+    const provider = await screen.findByLabelText('Proveedor Node/npm');
+    await waitFor(() => expect(provider).toHaveValue(''));
+    expect(screen.getByRole('button', { name: 'Revisar arranque' })).toBeDisabled();
+    fireEvent.change(provider, { target: { value: 'node-1' } });
+    expect(screen.getByRole('button', { name: 'Revisar arranque' })).toBeEnabled();
+  });
   it('reviews the exact recipe and requires consent before starting', async () => {
     const client = fixture();
     render(<RuntimePanel id="project-1" name="Tienda" client={client} close={() => undefined} />);

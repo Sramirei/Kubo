@@ -1,8 +1,17 @@
 // Kept for the shared settings UI and tests; Windows has no private MCP transport yet.
+#[cfg(all(test, unix))]
+mod environment_tests;
+#[cfg_attr(windows, allow(dead_code))]
+mod operations;
+#[cfg(all(test, unix))]
+mod operations_tests;
 #[cfg_attr(windows, allow(dead_code))]
 mod state;
 #[cfg_attr(windows, allow(dead_code))]
 mod types;
+pub use operations::OperationView;
+#[cfg_attr(windows, allow(dead_code))]
+mod environment;
 #[cfg(unix)]
 pub use state::TOOLS;
 pub use state::{valid_id, State};

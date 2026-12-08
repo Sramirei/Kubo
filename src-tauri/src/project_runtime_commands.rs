@@ -4,7 +4,8 @@ use tauri::Manager;
 
 pub struct RuntimeState {
     pub manager: Result<Arc<runtime::Manager>, String>,
-    pub gate: Mutex<()>,
+    /// Compartido con las operaciones aprobadas por MCP.
+    pub gate: Arc<Mutex<()>>,
 }
 
 pub fn registered(app: &tauri::AppHandle, id: &str) -> Result<projects::Project, String> {

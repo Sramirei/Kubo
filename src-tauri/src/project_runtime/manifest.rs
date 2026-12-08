@@ -113,7 +113,40 @@ fn version(node: &Path, args: &[&str]) -> Option<String> {
         && v.split('.').all(|n| n.parse::<u32>().is_ok()))
     .then(|| v.into())
 }
+fn versions(node: &str, npm: &str) -> Option<(String, String)> {
+    let node_version = version(Path::new(node), &["--version"])?;
+    let mut n = node_version.split('.').map(|s| s.parse::<u32>().ok());
+    if (n.next()??, n.next()??) < (22, 12) {
+        return None;
+    }
+    Some((node_version, version(Path::new(node), &[npm, "--version"])?))
+}
+
+// La selección lleva las versiones observadas durante la inspección. Reconstruir
+// el plan es pasivo. Solo tras comparar la revisión se vuelven a ejecutar sondas.
+#[cfg(unix)]
+pub(super) fn verify_versions(plan: &Plan) -> Result<(), String> {
+    let (node, npm) = versions(&plan.node, &plan.npm).ok_or("Proveedor Node/npm no disponible.")?;
+    let path_id = digest(format!("{}\0{}", plan.node, plan.npm));
+    if plan.input.provider_id != format!("{path_id}@{node}@{npm}") {
+        return Err("Las versiones del proveedor cambiaron. Revisa la receta.".into());
+    }
+    Ok(())
+}
+
 fn providers(project: &Path, selected: Option<&str>) -> Vec<ProviderView> {
+    let selected = match selected {
+        Some(value) => {
+            let Some((id, pair)) = value.split_once('@') else {
+                return vec![];
+            };
+            let Some((node, npm)) = pair.split_once('@') else {
+                return vec![];
+            };
+            Some((id, node, npm))
+        }
+        None => None,
+    };
     let mut seen = HashSet::new();
     crate::discovery::environment_directories()
         .into_iter()
@@ -132,21 +165,19 @@ fn providers(project: &Path, selected: Option<&str>) -> Vec<ProviderView> {
             let node = string(&node).ok()?;
             let npm = string(&npm).ok()?;
             let id = digest(format!("{node}\0{npm}"));
-            if !seen.insert(id.clone()) || selected.is_some_and(|s| s != id) {
+            if !seen.insert(id.clone()) || selected.is_some_and(|s| s.0 != id) {
                 return None;
             }
             Some((id, node, npm))
         })
         .take(16)
         .filter_map(|(id, node, npm)| {
-            let node_version = version(Path::new(&node), &["--version"])?;
-            let mut n = node_version.split('.').map(|s| s.parse::<u32>().ok());
-            if (n.next()??, n.next()??) < (22, 12) {
-                return None;
-            }
-            let npm_version = version(Path::new(&node), &[&npm, "--version"])?;
+            let (node_version, npm_version) = match selected {
+                Some((_, n, m)) => (n.to_owned(), m.to_owned()),
+                None => versions(&node, &npm)?,
+            };
             Some(ProviderView {
-                id,
+                id: format!("{id}@{node_version}@{npm_version}"),
                 node,
                 npm,
                 node_version,
@@ -252,9 +283,34 @@ pub(super) fn plan(
     reviewed_plan(private, id, dir, input, provider)
 }
 
-fn executable_stamp(path: &str) -> Result<(u64, std::time::SystemTime), String> {
-    let meta = fs::metadata(path).map_err(err)?;
-    Ok((meta.len(), meta.modified().map_err(err)?))
+fn executable_hash(path: &Path) -> Result<String, String> {
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    }
+    let file = options.open(path).map_err(err)?;
+    let metadata = file.metadata().map_err(err)?;
+    let limit = 512 * MIB;
+    if !metadata.is_file() || metadata.len() > limit {
+        return Err("Ejecutable no regular o demasiado grande.".into());
+    }
+    let mut hash = Sha256::new();
+    let mut file = file.take(limit + 1);
+    let mut buffer = [0; 65536];
+    loop {
+        let n = file.read(&mut buffer).map_err(err)?;
+        if n == 0 {
+            break;
+        }
+        hash.update(&buffer[..n]);
+    }
+    if file.limit() == 0 {
+        return Err("El ejecutable supera el límite.".into());
+    }
+    Ok(format!("{:x}", hash.finalize()))
 }
 
 pub(super) fn reviewed_plan(
@@ -275,6 +331,14 @@ pub(super) fn reviewed_plan(
     let mut hashes = BTreeMap::from([
         ("package.json", digest(package)),
         ("node_modules/vite/package.json", digest(vite_bytes)),
+        (
+            "node_modules/vite/bin/vite.js",
+            executable_hash(&vite.join("bin/vite.js"))?,
+        ),
+        (
+            "node_modules/vite/dist/node/index.js",
+            executable_hash(&vite.join("dist/node/index.js"))?,
+        ),
     ]);
     for name in CONFIG.into_iter().chain(LOCK).chain([".npmrc"]) {
         if let Some(bytes) = read(
@@ -313,8 +377,8 @@ pub(super) fn reviewed_plan(
             dir,
             vite,
             &provider,
-            executable_stamp(&provider.node)?,
-            executable_stamp(&provider.npm)?,
+            executable_hash(Path::new(&provider.node))?,
+            executable_hash(Path::new(&provider.npm))?,
             &input,
             &argv,
             &hashes,

@@ -1,3 +1,4 @@
+use super::operations::{Actor, Environment, Operations};
 use super::*;
 use serde_json::{json, Value};
 use std::{
@@ -32,7 +33,7 @@ struct Client {
     view: ClientView,
     token: String,
     resources: Vec<Resource>,
-    revoked: AtomicBool,
+    revoked: Arc<AtomicBool>,
     calls: Semaphore,
 }
 struct Proposal {
@@ -53,6 +54,8 @@ pub struct State {
     inner: Mutex<Inner>,
     store: Arc<dyn SecretStore>,
     global: Semaphore,
+    operations: Arc<Operations>,
+    probes: Arc<Semaphore>,
 }
 impl State {
     pub fn new(store: Arc<dyn SecretStore>) -> Self {
@@ -60,7 +63,44 @@ impl State {
             inner: Mutex::new(Inner::default()),
             store,
             global: Semaphore::new(16),
+            operations: Arc::default(),
+            probes: Arc::new(Semaphore::new(2)),
         }
+    }
+    /// Al cerrar Kubo, las operaciones en curso paran en su siguiente punto seguro.
+    pub fn halt(&self) {
+        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        for client in inner.clients.values() {
+            client.revoked.store(true, Ordering::Release);
+        }
+    }
+    /// Aprobación local de un plan de entorno. No está expuesta a los agentes.
+    pub fn approve_plan(&self, id: &str, remember: bool) -> Result<(), String> {
+        let client = self.operations.approve(id, remember)?;
+        self.decided(client, "plan_approved");
+        Ok(())
+    }
+    /// Rechazo local: el plan no podrá aplicarse.
+    pub fn reject_plan(&self, id: &str) -> Result<(), String> {
+        let client = self.operations.reject(id)?;
+        self.decided(client, "plan_rejected");
+        Ok(())
+    }
+    fn decided(&self, client_id: String, decision: &str) {
+        let mut i = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if i.activity.len() == 200 {
+            i.activity.pop_front();
+        }
+        i.activity.push_back(Activity {
+            at: now(),
+            client_id,
+            tool: decision.into(),
+            succeeded: true,
+        });
+    }
+    #[cfg(test)]
+    pub(super) fn set_plan_ttl(&self, ttl: std::time::Duration) {
+        self.operations.set_ttl(ttl);
     }
     pub async fn set_enabled(&self, enabled: bool) -> Result<(), String> {
         let ids = {
@@ -80,6 +120,7 @@ impl State {
             i.proposals.clear();
             i.seen.clear();
             i.activity.clear();
+            self.operations.clear();
             ids
         };
         let mut failed = false;
@@ -121,10 +162,16 @@ impl State {
         };
         let mut resources = Vec::new();
         for selection in input.selections {
-            if resources
-                .iter()
-                .any(|r: &Resource| r.selection == selection)
-            {
+            if resources.iter().any(|r: &Resource| {
+                r.selection == selection
+                    || matches!(
+                        (&r.selection, &selection),
+                        (
+                            Selection::Project { project_id: a, .. },
+                            Selection::Project { project_id: b, .. },
+                        ) if a == b
+                    )
+            }) {
                 return Err("El recurso está repetido.".into());
             }
             let binding = tokio::time::timeout(
@@ -138,6 +185,7 @@ impl State {
                     id: random_hex(16)?,
                     label: binding.label,
                     kind: binding.kind,
+                    operate: matches!(selection, Selection::Project { operate: true, .. }),
                 },
                 selection,
                 identity: binding.identity,
@@ -168,7 +216,7 @@ impl State {
                         view: view.clone(),
                         token,
                         resources,
-                        revoked: AtomicBool::new(false),
+                        revoked: Arc::default(),
                         calls: Semaphore::new(4),
                     }),
                 );
@@ -197,6 +245,7 @@ impl State {
         if let Some(c) = old {
             c.revoked.store(true, Ordering::Release);
         }
+        self.operations.forget_client(id);
         let store = self.store.clone();
         let id = id.to_owned();
         tokio::task::spawn_blocking(move || store.delete(&id))
@@ -264,6 +313,7 @@ impl State {
             clients,
             proposals: i.proposals.iter().map(|p| p.view.clone()).collect(),
             activity: i.activity.iter().cloned().collect(),
+            operations: self.operations.views(),
         }
     }
     pub async fn proposal(
@@ -319,7 +369,17 @@ impl State {
             .try_acquire()
             .map_err(|_| "El agente tiene cuatro solicitudes activas.".to_owned())?;
         let result = tokio::time::timeout(
-            std::time::Duration::from_secs(if tool == "kubo_environment" { 15 } else { 10 }),
+            // Inspeccionar y planificar sondean Node en el equipo.
+            std::time::Duration::from_secs(
+                if matches!(
+                    tool,
+                    "kubo_environment" | "kubo_project_inspect" | "kubo_plan_environment"
+                ) {
+                    15
+                } else {
+                    10
+                },
+            ),
             self.dispatch(&c, tool, args, backend),
         )
         .await
@@ -365,7 +425,7 @@ impl State {
             "kubo_status" => {
                 let _: Empty = serde_json::from_value(args).map_err(bad)?;
                 Ok(
-                    json!({"version":env!("CARGO_PKG_VERSION"),"available":true,"schemaEngine":"postgres","writes":false}),
+                    json!({"version":env!("CARGO_PKG_VERSION"),"available":true,"schemaEngine":"postgres","writes":false,"environmentOperations":backend.operations().is_some()}),
                 )
             }
             "kubo_resources" => {
@@ -464,11 +524,99 @@ impl State {
                     .ok_or(DENIED)?;
                 Ok(json!({"id":p.view.id,"status":p.view.status}))
             }
+            "kubo_project_inspect" => {
+                let a: ResourceArg = serde_json::from_value(args).map_err(bad)?;
+                let (_, environment, project_id) =
+                    self.project(c, &a.resource_id, false, backend).await?;
+                self.probe(move || environment.inspect(&project_id)).await
+            }
+            "kubo_plan_environment" => {
+                let mut a: EnvironmentRequest = serde_json::from_value(args).map_err(bad)?;
+                a.validate()?;
+                let (r, environment, project_id) =
+                    self.project(c, &a.resource_id, true, backend).await?;
+                let prepared = self
+                    .probe(move || environment.prepare(&project_id, &a))
+                    .await?;
+                Self::validate_resource(&r, backend).await?;
+                self.active(c)?;
+                self.operations.propose(&actor(c), &r, prepared)
+            }
+            "kubo_apply_plan" => {
+                let a: PlanId = serde_json::from_value(args).map_err(bad)?;
+                let resource = self.operations.resource_of(&c.view.id, &a.plan_id)?;
+                let (_, environment, _) = self.project(c, &resource.view.id, true, backend).await?;
+                self.active(c)?;
+                self.operations.apply(&c.view.id, &a.plan_id, environment)
+            }
+            "kubo_project_stop" => {
+                let a: ResourceArg = serde_json::from_value(args).map_err(bad)?;
+                let (r, env, _) = self.project(c, &a.resource_id, true, backend).await?;
+                self.active(c)?;
+                let operations = self.operations.clone();
+                let actor = actor(c);
+                self.probe(move || operations.propose_stop(&actor, &r, env.as_ref()))
+                    .await
+            }
+            "kubo_operation_status" => {
+                let a: OperationId = serde_json::from_value(args).map_err(bad)?;
+                self.operations.status(&c.view.id, &a.operation_id)
+            }
             _ => Err("Herramienta MCP desconocida.".into()),
         }
     }
+    /// El permiso es del trabajo nativo, no de la petición: cancelarla no permite
+    /// acumular sondeos (misma regla que el diagnóstico).
+    async fn probe<T: Send + 'static>(
+        &self,
+        work: impl FnOnce() -> Result<T, String> + Send + 'static,
+    ) -> Result<T, String> {
+        let permit = self
+            .probes
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| "Hay otras inspecciones en curso. Espera y vuelve a intentar.")?;
+        tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            work()
+        })
+        .await
+        .map_err(|_| "No se pudo completar la operación.".to_owned())?
+    }
+    /// Concesión de proyecto vigente; `operate` exige el permiso separado.
+    async fn project(
+        &self,
+        c: &Arc<Client>,
+        resource_id: &str,
+        operate: bool,
+        backend: &dyn Backend,
+    ) -> Result<(Resource, Arc<dyn Environment>, String), String> {
+        let r = Self::resource(c, resource_id)?;
+        let Selection::Project {
+            project_id,
+            operate: allowed,
+        } = &r.selection
+        else {
+            return Err(DENIED.into());
+        };
+        if operate && !allowed {
+            return Err(DENIED.into());
+        }
+        Self::validate_resource(r, backend).await?;
+        let environment = backend
+            .operations()
+            .ok_or("Las operaciones de entorno no están disponibles.")?;
+        Ok((r.clone(), environment, project_id.clone()))
+    }
 }
-pub const TOOLS: [&str; 7] = [
+fn actor(c: &Client) -> Actor {
+    Actor {
+        id: c.view.id.clone(),
+        name: c.view.name.clone(),
+        revoked: c.revoked.clone(),
+    }
+}
+pub const TOOLS: [&str; 12] = [
     "kubo_status",
     "kubo_environment",
     "kubo_resources",
@@ -476,6 +624,11 @@ pub const TOOLS: [&str; 7] = [
     "kubo_domain_status",
     "kubo_propose_sql",
     "kubo_proposal_status",
+    "kubo_project_inspect",
+    "kubo_plan_environment",
+    "kubo_apply_plan",
+    "kubo_operation_status",
+    "kubo_project_stop",
 ];
 #[cfg(test)]
 mod expiry_tests {
@@ -500,6 +653,7 @@ mod expiry_tests {
                     id: "r".into(),
                     label: "selected".into(),
                     kind: "connection".into(),
+                    operate: false,
                 },
                 selection: Selection::Connection {
                     connection_id: "db".into(),

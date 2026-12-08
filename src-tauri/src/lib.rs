@@ -619,7 +619,7 @@ pub fn run() {
                 .map(std::sync::Arc::new);
             app.manage(project_runtime_commands::RuntimeState {
                 manager: runtimes,
-                gate: std::sync::Mutex::new(()),
+                gate: Default::default(),
             });
             let manager = app
                 .path()
@@ -707,6 +707,7 @@ pub fn run() {
             mcp_commands::mcp_create,
             mcp_commands::mcp_revoke,
             mcp_commands::mcp_proposal,
+            mcp_commands::mcp_plan,
             mcp_commands::mcp_configuration,
             mysql_commands::mysql_transfer_status,
             mysql_commands::mysql_transfer_cancel,

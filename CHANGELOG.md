@@ -1,8 +1,13 @@
 # Changelog
 
-## Sin publicar
+## 0.3.0-alpha.3 — candidata, 2026-12-08
 
 ### Nuevo
+- Distribución: instaladores idénticos en Releases y GitHub Packages (artefacto OCI), con verificación de descarga y digest.
+- Proyectos: iniciar y detener proyectos Vite desde Kubo, y publicarlos con dominios proxy o
+  como carpeta estática (ADR 0018).
+- Agentes: un cliente MCP con permiso puede proponer iniciar, publicar y detener un proyecto;
+  cada plan se aprueba o rechaza en Configuración (ADR 0019).
 - Dominios: la sección «Detectados en tu equipo» muestra los sitios locales que ya
   existen (hosts, virtual hosts de Apache y Nginx, Valet/Herd) sin modificarlos, con
   origen y opción de importarlos a Kubo (ADR 0017).

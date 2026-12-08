@@ -50,12 +50,9 @@ impl ProxyRuntimes for Manager {
         let Ok(mut e) = entry.lock() else {
             return false;
         };
-        // Un fallo puntual de la sonda no basta: cuenta que el proceso propio siga vivo.
-        e.run.as_mut().is_some_and(|run| {
-            run.secret == secret
-                && run.stopping.is_none()
-                && matches!(run.child.try_wait(), Ok(None))
-        })
+        // Un supervisor vivo no garantiza que el puerto siga perteneciendo a Vite.
+        e.run.as_ref().is_some_and(|run| run.secret == secret)
+            && e.refresh().is_ok_and(|status| status.state == "ready")
     }
     fn release(&self, project_id: &str, domain: &str) {
         if let Ok(entry) = self.entry(project_id) {

@@ -273,7 +273,7 @@ describe('database workspace',()=>{
  it('returns to data if a new connection is cancelled after leaving insert',async()=>{
   await connect(client());fireEvent.click(screen.getByRole('tab',{name:'Insertar'}));await screen.findByRole('heading',{name:'Nuevo registro'});
   fireEvent.click(screen.getByRole('button',{name:'Nueva conexión'}));await screen.findByRole('dialog');fireEvent.click(screen.getByRole('button',{name:'Continuar'}));
-  await screen.findByLabelText('Usuario');fireEvent.click(screen.getByRole('button',{name:'Cancelar'}));
+  await screen.findByLabelText('Usuario');fireEvent.click(await screen.findByRole('button',{name:'Cancelar'}));
   expect(screen.getByRole('tab',{name:'Datos'})).toHaveAttribute('aria-selected','true');expect(screen.getByText('Ana')).toBeInTheDocument();
  });
 

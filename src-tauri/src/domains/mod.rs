@@ -225,6 +225,10 @@ fn provider_with_components(id: &str, components: Option<&Path>) -> Result<Provi
 pub fn detect_unmanaged() -> DetectionReport {
     detect::scan(&detect::system_locations(), &[])
 }
+/// Carpeta que quedaría registrada para esta entrada, sin crear nada.
+pub(crate) fn reviewed_folders(input: &DomainInput) -> Result<(String, String), String> {
+    target::folders(&input.target, &input.project_path)
+}
 pub fn providers() -> Vec<DomainProvider> {
     providers_with_components(None)
 }
@@ -396,12 +400,31 @@ fn drain(reader: impl Read + Send + 'static, ring: Arc<Mutex<VecDeque<u8>>>) {
 }
 #[derive(Default)]
 struct Inner {
+    launch_epochs: HashMap<String, u64>,
     agent_epochs: HashMap<String, u64>,
     next_epoch: u64,
     configs: Vec<DomainConfig>,
     running: HashMap<String, Running>,
     errors: HashMap<String, String>,
     logs: HashMap<String, String>,
+}
+impl Inner {
+    // La concesión de lectura sigue a la configuración. Una operación también
+    // distingue arranques sucesivos de esa misma configuración.
+    fn generation(&self, name: &str) -> Result<u64, String> {
+        let config = self
+            .agent_epochs
+            .get(name)
+            .ok_or("Dominio no registrado.")?;
+        Ok((*config).max(self.launch_epochs.get(name).copied().unwrap_or_default()))
+    }
+    fn check(
+        &self,
+        name: &str,
+        check: impl FnOnce(u64, bool) -> Result<(), String>,
+    ) -> Result<(), String> {
+        check(self.generation(name)?, self.running.contains_key(name))
+    }
 }
 pub struct DomainManager {
     root: PathBuf,
@@ -495,6 +518,14 @@ impl DomainManager {
         )
     }
     pub fn create(&self, input: DomainInput) -> Result<DomainStatus, String> {
+        self.create_checked(input, |_| Ok(()))
+            .map(|(status, _)| status)
+    }
+    pub(crate) fn create_checked(
+        &self,
+        input: DomainInput,
+        check: impl FnOnce(&DomainConfig) -> Result<(), String>,
+    ) -> Result<(DomainStatus, u64), String> {
         let domain = validate_domain(&input.domain)?;
         if input.port < 1024 {
             return Err("Usa un puerto entre 1024 y 65535; Kubo no solicita privilegios.".into());
@@ -521,13 +552,14 @@ impl DomainManager {
             target: input.target,
         };
         let mut next = inner.configs.clone();
+        check(&c)?;
         next.push(c.clone());
         self.persist(&next)?;
         inner.configs = next;
         let epoch = inner.next_epoch;
         inner.next_epoch += 1;
         inner.agent_epochs.insert(c.domain.clone(), epoch);
-        Ok(status(&c, "stopped", None))
+        Ok((status(&c, "stopped", None), epoch))
     }
     /// Read-only scan of domains that already exist on this computer (hosts, Apache, Nginx, Valet/Herd).
     pub fn detect(&self) -> Result<DetectionReport, String> {
@@ -637,9 +669,30 @@ impl DomainManager {
             serde_json::json!({"domain":c.domain,"port":c.port,"state":state}),
         ))
     }
+    pub(crate) fn reviewed_site(&self, name: &str) -> Result<Option<(DomainStatus, u64)>, String> {
+        self.list()?;
+        let inner = self.inner.lock().map_err(io_error)?;
+        let Some(c) = inner.configs.iter().find(|c| c.domain == name) else {
+            return Ok(None);
+        };
+        let state = if inner.running.contains_key(name) {
+            c.target.running_state()
+        } else {
+            "stopped"
+        };
+        Ok(Some((status(c, state, None), inner.generation(name)?)))
+    }
     pub fn start(&self, domain: &str) -> Result<DomainStatus, String> {
+        self.start_checked(domain, |_, _| Ok(())).map(|(s, _)| s)
+    }
+    pub(crate) fn start_checked(
+        &self,
+        domain: &str,
+        check: impl FnOnce(u64, bool) -> Result<(), String>,
+    ) -> Result<(DomainStatus, u64), String> {
         let domain = validate_domain(domain)?;
         let mut inner = self.inner.lock().map_err(io_error)?;
+        inner.check(&domain, check)?;
         let c = inner
             .configs
             .iter()
@@ -648,19 +701,25 @@ impl DomainManager {
             .ok_or("Dominio no registrado.")?;
         if let Some(r) = inner.running.get_mut(&domain) {
             if r.child.try_wait().map_err(io_error)?.is_none() {
-                return Ok(status(&c, c.target.running_state(), None));
+                return Ok((
+                    status(&c, c.target.running_state(), None),
+                    inner.generation(&domain)?,
+                ));
             }
         }
         inner.running.remove(&domain);
         inner.errors.remove(&domain);
         match self.launch(&c) {
             Ok(r) => {
+                let epoch = inner.next_epoch;
+                inner.next_epoch += 1;
+                inner.launch_epochs.insert(domain.clone(), epoch);
                 inner.running.insert(domain, r);
-                Ok(status(&c, c.target.running_state(), None))
+                Ok((status(&c, c.target.running_state(), None), epoch))
             }
             Err(e) => {
                 inner.errors.insert(domain.clone(), e.clone());
-                Ok(status(&c, "error", Some(e)))
+                Ok((status(&c, "error", Some(e)), inner.generation(&domain)?))
             }
         }
     }
@@ -816,8 +875,16 @@ impl DomainManager {
         ))
     }
     pub fn stop(&self, domain: &str) -> Result<DomainStatus, String> {
+        self.stop_checked(domain, |_, _| Ok(()))
+    }
+    pub(crate) fn stop_checked(
+        &self,
+        domain: &str,
+        check: impl FnOnce(u64, bool) -> Result<(), String>,
+    ) -> Result<DomainStatus, String> {
         let domain = validate_domain(domain)?;
         let mut inner = self.inner.lock().map_err(io_error)?;
+        inner.check(&domain, check)?;
         let c = inner
             .configs
             .iter()
@@ -832,8 +899,16 @@ impl DomainManager {
         Ok(status(&c, "stopped", None))
     }
     pub fn remove(&self, domain: &str) -> Result<(), String> {
+        self.remove_checked(domain, |_, _| Ok(()))
+    }
+    pub(crate) fn remove_checked(
+        &self,
+        domain: &str,
+        check: impl FnOnce(u64, bool) -> Result<(), String>,
+    ) -> Result<(), String> {
         let domain = validate_domain(domain)?;
         let mut inner = self.inner.lock().map_err(io_error)?;
+        inner.check(&domain, check)?;
         if inner.running.contains_key(&domain) {
             return Err("Detén el dominio antes de eliminar su configuración.".into());
         }
@@ -873,6 +948,8 @@ impl DomainManager {
         let _ = fs::remove_dir(folder.join("php-temp"));
         let _ = fs::remove_dir(folder);
         inner.errors.remove(&domain);
+        inner.launch_epochs.remove(&domain);
+        inner.agent_epochs.remove(&domain);
         inner.logs.remove(&domain);
         Ok(())
     }
@@ -904,7 +981,7 @@ impl DomainManager {
         if let Some(settings) = &settings {
             settings.validate()?;
         }
-        let inner = self.inner.lock().map_err(io_error)?;
+        let mut inner = self.inner.lock().map_err(io_error)?;
         let registered = inner
             .configs
             .iter()
@@ -916,6 +993,9 @@ impl DomainManager {
         if inner.running.contains_key(&domain) {
             return Err("Detén el dominio antes de cambiar su configuración PHP.".into());
         }
+        let epoch = inner.next_epoch;
+        inner.next_epoch += 1;
+        inner.launch_epochs.insert(domain.clone(), epoch);
         let folder = self.root.join(&domain);
         private_dir(&folder)?;
         let file = folder.join(php::FILE);

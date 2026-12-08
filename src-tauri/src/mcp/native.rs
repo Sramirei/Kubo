@@ -34,7 +34,19 @@ impl NativeBackend {
                 });
             }
         }
+        for view in crate::projects::list(&self.registry()?)? {
+            result.push(Available {
+                label: format!("Proyecto · {}", view.project.name),
+                selection: Selection::Project {
+                    project_id: view.project.id,
+                    operate: false,
+                },
+            });
+        }
         Ok(result)
+    }
+    fn registry(&self) -> Result<std::path::PathBuf, String> {
+        Ok(crate::file_dialogs::config_dir(&self.0)?.join("projects.json"))
     }
 }
 impl Backend for NativeBackend {
@@ -82,6 +94,14 @@ impl Backend for NativeBackend {
                         identity: epoch.to_string(),
                         label: domain.clone(),
                         kind: "domain".into(),
+                    })
+                }
+                Selection::Project { project_id, .. } => {
+                    let project = super::environment::project(&self.registry()?, project_id)?;
+                    Ok(Binding {
+                        identity: super::environment::identity(&project)?,
+                        label: format!("Proyecto · {}", project.name),
+                        kind: "project".into(),
                     })
                 }
             }
@@ -144,6 +164,24 @@ impl Backend for NativeBackend {
                 _ => Err("Selecciona una tabla o un dominio.".into()),
             }
         })
+    }
+    fn operations(&self) -> Option<std::sync::Arc<dyn super::operations::Environment>> {
+        let runtime = self
+            .0
+            .state::<crate::project_runtime_commands::RuntimeState>();
+        Some(std::sync::Arc::new(super::environment::NativeEnvironment {
+            registry: self.registry().ok()?,
+            // En Windows no hay administrador de entornos y las operaciones se rechazan.
+            runtimes: runtime.manager.as_ref().ok()?.clone(),
+            gate: runtime.gate.clone(),
+            domains: self
+                .0
+                .state::<crate::DomainState>()
+                .0
+                .as_ref()
+                .ok()?
+                .clone(),
+        }))
     }
     fn environment(&self) -> BackendFuture<'_, Value> {
         Box::pin(async move {

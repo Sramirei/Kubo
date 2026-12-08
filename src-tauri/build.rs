@@ -62,6 +62,7 @@ fn main() {
             "mcp_create",
             "mcp_revoke",
             "mcp_proposal",
+            "mcp_plan",
             "mcp_configuration",
             "mysql_transfer_status",
             "mysql_transfer_cancel",

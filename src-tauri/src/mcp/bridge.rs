@@ -175,6 +175,7 @@ impl Runtime {
         Ok(())
     }
     pub fn shutdown(&self) {
+        self.state.halt();
         if let Ok(mut server) = self.server.try_lock() {
             server.take();
         }
@@ -256,6 +257,14 @@ pub(super) async fn relay_at(
 }
 #[cfg(test)]
 pub(super) async fn fixture() -> (Runtime, tempfile::TempDir, PathBuf, String, String) {
+    fixture_with(Arc::new(super::tests::FakeBackend), super::tests::grant()).await
+}
+/// Puente real en un directorio temporal, con almacén efímero.
+#[cfg(test)]
+pub(super) async fn fixture_with(
+    backend: Arc<dyn Backend>,
+    grant: GrantInput,
+) -> (Runtime, tempfile::TempDir, PathBuf, String, String) {
     let store = Arc::new(super::tests::MemoryStore::default());
     let runtime = Runtime {
         state: Arc::new(State::new(store.clone())),
@@ -267,14 +276,10 @@ pub(super) async fn fixture() -> (Runtime, tempfile::TempDir, PathBuf, String, S
         .unwrap();
     let path = directory.path().join("ipc/bridge.sock");
     runtime
-        .enabled_at(true, Arc::new(super::tests::FakeBackend), path.clone())
+        .enabled_at(true, backend.clone(), path.clone())
         .await
         .unwrap();
-    let client = runtime
-        .state
-        .create(super::tests::grant(), &super::tests::FakeBackend)
-        .await
-        .unwrap();
+    let client = runtime.state.create(grant, backend.as_ref()).await.unwrap();
     let token = store.get(&client.id).unwrap();
     (runtime, directory, path, client.id, token)
 }

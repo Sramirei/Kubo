@@ -24,8 +24,8 @@ Kubo guardaba el comando de arranque de un proyecto como texto y solo publicaba 
 
 ## Límites conocidos
 
-- El Apache que empaqueta Kubo se compila sin `mod_proxy_http`: el proxy falla con un mensaje claro en ese proveedor hasta publicar un componente nuevo (`scripts/build-stack.mjs` y `build-linux-stack.mjs`). Los estáticos sí funcionan con sus módulos, sin prueba todavía contra ese paquete.
+- Los scripts de empaquetado incluyen y verifican `mod_proxy_http`; los componentes antiguos sin ese módulo no admiten proxy y requieren un paquete nuevo. La aceptación del paquete nuevo se registra en VALIDATION.md.
 - Entre la salida inesperada del proyecto y la siguiente comprobación, Apache sigue apuntando al puerto; otro proceso local que lo ocupe en ese intervalo recibiría las peticiones.
 - Cada WebSocket o SSE ocupa un worker `prefork`; hay 32 por dominio proxy y las conexiones inactivas se cierran a los 300 s.
-- La interfaz de dominios todavía no envía `target` ni reconoce el estado `ready`; no debe publicarse una versión con dominios no PHP hasta completar ese paso.
+- La interfaz permite elegir PHP, estático y proxy, y representa `ready`. La aceptación de la ventana nativa se distingue de las pruebas con IPC simulado.
 - Solo HTTP en puertos altos. HTTPS y puertos 80/443 siguen en [ADR 0016](0016-ports-and-local-https.md).

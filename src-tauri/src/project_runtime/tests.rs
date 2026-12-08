@@ -68,9 +68,13 @@ fn real_vite() {
     )
     .unwrap();
     let plan = m.preview(&p, input.clone()).unwrap();
+    let mut previous = None;
     for _ in 0..2 {
         m.start(&p, input.clone(), &plan.revision).unwrap();
         wait_ready(&m, &p.id);
+        let generation = m.generation(&p.id).unwrap();
+        assert!(generation.is_some() && generation != previous);
+        previous = generation;
         let host = format!("127.0.0.1:{}", input.port);
         let response = request(
             input.port,
@@ -88,6 +92,7 @@ fn real_vite() {
             "{ws}"
         );
         assert_eq!(m.stop(&p.id).unwrap().state, "stopped");
+        assert!(m.generation(&p.id).unwrap().is_none());
         assert!(TcpListener::bind(("127.0.0.1", input.port)).is_ok());
     }
     fs::write(
@@ -372,7 +377,17 @@ fn revision_tracks_project_provider_and_reviewed_files_without_running_scripts()
             .unwrap()
             .revision
     };
+    fs::write(&bin, "one").unwrap();
     let original = review("a", "22.12.0");
+    let stamp = fs::metadata(&bin).unwrap().modified().unwrap();
+    fs::write(&bin, "two").unwrap();
+    fs::File::open(&bin).unwrap().set_modified(stamp).unwrap();
+    assert_ne!(original, review("a", "22.12.0"));
+    fs::write(&bin, "one").unwrap();
+    fs::File::open(&bin).unwrap().set_modified(stamp).unwrap();
+    fs::write(vite.join("dist/node/index.js"), "changed").unwrap();
+    assert_ne!(original, review("a", "22.12.0"));
+    fs::write(vite.join("dist/node/index.js"), "").unwrap();
     assert_eq!(original, review("a", "22.12.0"));
     assert_ne!(original, review("b", "22.12.0"));
     assert_ne!(original, review("a", "22.13.0"));
@@ -405,6 +420,7 @@ fn release_requires_a_dead_supervisor_and_a_free_port() {
         npm: "/npm".into(),
         reviewed_files: vec![],
     };
+    assert!(m.status(&p.id).unwrap().recipe.is_none());
     fs::write(dir.join("recipe.json"), serde_json::to_vec(&plan).unwrap()).unwrap();
     let supervisor = fs::File::create(dir.join("active")).unwrap();
     supervisor.lock().unwrap();
@@ -415,4 +431,73 @@ fn release_requires_a_dead_supervisor_and_a_free_port() {
     drop(listener);
     assert_eq!(m.release(&p.id).unwrap().state, "stopped");
     assert!(!dir.join("active").exists());
+}
+
+#[test]
+fn proxy_lease_expires_when_only_the_supervisor_survives() {
+    use crate::domains::ProxyRuntimes;
+    let (_temp, p, m) = fixture();
+    let entry = m.entry(&p.id).unwrap();
+    let mut e = entry.lock().unwrap();
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    e.status.recipe = Some(Plan {
+        project_id: p.id.clone(),
+        input: RuntimeInput {
+            script: "dev".into(),
+            provider_id: "id".into(),
+            port,
+            proxy: None,
+        },
+        revision: "r".into(),
+        argv: vec![],
+        node: "node".into(),
+        npm: "npm".into(),
+        reviewed_files: vec![],
+    });
+    e.run = Some(Running {
+        child: std::process::Command::new("/bin/sleep")
+            .arg("10")
+            .spawn()
+            .unwrap(),
+        started: Instant::now(),
+        secret: "mine".into(),
+        stopping: None,
+        ready_once: true,
+    });
+    drop(e);
+    let alive = m.alive(&p.id, "mine");
+    let mut run = entry.lock().unwrap().run.take().unwrap();
+    run.child.kill().unwrap();
+    run.child.wait().unwrap();
+    assert!(!alive);
+}
+
+#[test]
+#[ignore = "Requiere Node >=22.12, npm y Vite 8 locales"]
+fn rejects_plugin_that_moves_ws_to_another_listener() {
+    let (_temp, p, m) = fixture();
+    let dir = Path::new(&p.path);
+    link_vite(dir);
+    fs::write(dir.join("vite.config.mjs"),"export default {plugins:[{name:'move',config(){return {server:{ws:{host:'127.0.0.1',port:1}}}}}]}").unwrap();
+    let input = RuntimeInput {
+        script: "dev".into(),
+        provider_id: m.inspect(&p).unwrap().providers[0].id.clone(),
+        port: TcpListener::bind(("127.0.0.1", 0))
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port(),
+        proxy: None,
+    };
+    let plan = m.preview(&p, input.clone()).unwrap();
+    m.start(&p, input, &plan.revision).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while m.status(&p.id).unwrap().state == "starting" && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let state = m.status(&p.id).unwrap().state;
+    m.shutdown();
+    assert_eq!(state, "error");
+    assert!(m.logs(&p.id).unwrap().contains("WebSocket incompatible"));
 }

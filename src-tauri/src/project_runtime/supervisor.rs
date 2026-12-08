@@ -20,6 +20,12 @@ export default async env=>{
   configResolved(c){
    if(c.server.host!==host||c.server.port!==port||!c.server.strictPort||c.server.https||c.server.middlewareMode||c.server.allowedHosts===true)
     throw Error('Configuración de red incompatible con Kubo')
+   const ws=c.server.ws
+   if((proxy&&(c.server.hmr===false||ws===false))||ws?.server||
+      (ws?.port!=null&&ws.port!==port)||(ws?.host!=null&&ws.host!==(proxy?.domain??host))||
+      (ws?.clientPort!=null&&ws.clientPort!==(proxy?.port??port))||(ws?.protocol!=null&&ws.protocol!=='ws')||
+      (proxy&&(ws?.host!==proxy.domain||ws?.clientPort!==proxy.port)))
+    throw Error('WebSocket incompatible con Kubo')
   },
   configureServer(s){
    const valid=req=>hosts.includes(req.headers.host)&&(!req.headers.origin||origins.includes(req.headers.origin))
@@ -242,14 +248,21 @@ mod unix {
         if r.folder.canonicalize().map_err(err)? != r.folder
             || r.private.canonicalize().map_err(err)? != r.private
             || r.private.file_name() != Some(std::ffi::OsStr::new(&digest(&r.id)))
-            || manifest::read(&r.private.join("vite.mjs"), 1 << 20)?.as_deref()
-                != Some(WRAPPER.as_bytes())
         {
             return Err("La ruta o el adaptador cambiaron.".into());
+        }
+        let guard = registry_lock(&r.private)?;
+        let marker = r.private.join("active");
+        if marker.try_exists().map_err(err)? {
+            return Err("Hay otra ejecución pendiente de cierre.".into());
         }
         let plan = manifest::plan(&r.private, &r.id, &r.folder, r.input)?;
         if plan.revision != r.revision {
             return Err("La receta cambió antes de ejecutar npm.".into());
+        }
+        manifest::verify_versions(&plan)?;
+        if manifest::plan(&r.private, &r.id, &r.folder, plan.input.clone())? != plan {
+            return Err("La receta cambió durante la comprobación del proveedor.".into());
         }
         let node_dir = Path::new(&plan.node)
             .parent()
@@ -284,10 +297,21 @@ mod unix {
         if !matches!(rx.try_recv(), Err(mpsc::TryRecvError::Empty)) {
             return Ok(());
         }
-        let marker = r.private.join("active");
+        store(&r.private.join("vite.mjs"), WRAPPER.as_bytes())?;
+        store(
+            &r.private.join("recipe.json"),
+            &serde_json::to_vec(&plan).map_err(err)?,
+        )?;
+        if manifest::read(&r.private.join("vite.mjs"), 1 << 20)?.as_deref()
+            != Some(WRAPPER.as_bytes())
+        {
+            return Err("El adaptador cambió.".into());
+        }
         // El bloqueo dura lo que viva el supervisor; npm no hereda el descriptor.
-        let lease = fs::File::create_new(&marker).map_err(err)?;
+        let mut lease = fs::File::create_new(&marker).map_err(err)?;
         lease.lock().map_err(err)?;
+        write!(lease, "{}", plan.input.port).map_err(err)?;
+        drop(guard);
         let mut child = match cmd.spawn() {
             Ok(c) => c,
             Err(e) => {
@@ -308,7 +332,7 @@ mod unix {
             libc::kill(-group, libc::SIGTERM);
         }
         let until = Instant::now() + Duration::from_secs(10);
-        while alive(group) && Instant::now() < until {
+        while Instant::now() < until && (alive(group) || workers_remain(group)) {
             thread::sleep(Duration::from_millis(30))
         }
         unsafe {
@@ -325,6 +349,34 @@ mod unix {
             thread::sleep(Duration::from_millis(30))
         }
         Err("No se confirmó la salida del grupo de Vite.".into())
+    }
+    // El líder se conserva sin recolectar hasta la última señal. Puede ser zombi
+    // mientras sus trabajadores aún están guardando datos tras SIGTERM.
+    #[cfg(target_os = "macos")]
+    fn workers_remain(group: libc::pid_t) -> bool {
+        let mut pids = [0 as libc::pid_t; 8];
+        let count = unsafe {
+            libc::proc_listpgrppids(
+                group,
+                pids.as_mut_ptr().cast(),
+                std::mem::size_of_val(&pids) as i32,
+            )
+        };
+        count < 0 || pids.iter().any(|&pid| pid > 0 && pid != group)
+    }
+    #[cfg(target_os = "linux")]
+    fn workers_remain(group: libc::pid_t) -> bool {
+        let Ok(entries) = fs::read_dir("/proc") else {
+            return true;
+        };
+        entries
+            .flatten()
+            .filter_map(|entry| entry.file_name().to_str()?.parse::<libc::pid_t>().ok())
+            .any(|pid| pid != group && unsafe { libc::getpgid(pid) } == group)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    fn workers_remain(_: libc::pid_t) -> bool {
+        true
     }
     fn alive(pid: libc::pid_t) -> bool {
         let mut info = std::mem::MaybeUninit::<libc::siginfo_t>::zeroed();

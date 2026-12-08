@@ -76,7 +76,7 @@ pub(super) fn static_root(path: &str) -> Result<(String, String), String> {
     if root.join("package.json").exists() {
         return Err("Elige la carpeta compilada (por ejemplo dist/), no el proyecto.".into());
     }
-    if !root.join("index.html").is_file() {
+    if !fs::symlink_metadata(root.join("index.html")).is_ok_and(|m| m.is_file()) {
         return Err("La carpeta compilada necesita un index.html.".into());
     }
     let root = safe_path(&root)?;

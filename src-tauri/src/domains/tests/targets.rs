@@ -253,3 +253,14 @@ fn real_proxy_to_an_owned_vite_project() {
     assert_eq!(after.state, "error", "{:?}", after.error);
     assert!(TcpListener::bind(("127.0.0.1", port)).is_ok());
 }
+
+#[test]
+fn static_index_must_not_be_a_symlink() {
+    let temp = tempfile::tempdir().unwrap();
+    let dist = compiled(&temp);
+    let index = dist.join("index.html");
+    let outside = temp.path().join("outside.html");
+    fs::rename(&index, &outside).unwrap();
+    symlink(outside, index).unwrap();
+    assert!(static_root(dist.to_str().unwrap()).is_err());
+}

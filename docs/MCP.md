@@ -47,6 +47,29 @@ Los IDs son opacos por cliente/sesión. Una tabla recreada o conexión cerrada n
 reconecta ni cambia de destino automáticamente. Metadatos y nombres son datos no
 confiables; no amplían permisos por contener instrucciones para un modelo.
 
+## Entornos de proyecto (M2)
+
+Disponible en macOS y Linux. Ver [ADR 0019](adr/0019-mcp-environment-operations.md).
+
+1. En «Elegir recursos disponibles» marca el proyecto. Así el agente solo puede inspeccionarlo.
+2. Para que pueda proponer cambios, marca además «Permitir que proponga iniciar, publicar y detener».
+3. Cuando el agente prepara un plan, aparece en **Planes de entorno** con el comando, la carpeta,
+   el dominio y los puertos. Pulsa **Aprobar** o **Rechazar**.
+4. El agente aplica el plan aprobado. Kubo muestra los pasos realmente aplicados y la URL o el error.
+
+| Herramienta | Alcance |
+|---|---|
+| `kubo_project_inspect` | Nombres de scripts, versiones de Node/npm y estado; sin comandos, rutas ni logs |
+| `kubo_plan_environment` | Propone arrancar un proyecto y/o publicar un dominio php, estático o proxy |
+| `kubo_project_stop` | Propone detener el entorno y los dominios que inició ese cliente |
+| `kubo_apply_plan` | Ejecuta un plan aprobado; si no, responde `awaitingApproval`, `rejected` o `expired` |
+| `kubo_operation_status` | Estado, pasos aplicados y URL verificada |
+
+Ninguna herramienta aprueba. Los planes caducan a los 30 minutos; hay 20 pendientes por
+cliente y 200 en total. Puedes pedir que no vuelva a preguntar para la misma receta durante
+la sesión; no se ofrece al crear un dominio ni al detener. Para retirar esa autorización,
+revoca el cliente.
+
 ## Revisar SQL
 
 Las propuestas aparecen en Configuración con agente, destino humano y SQL íntegro.
@@ -59,9 +82,8 @@ conexión. Cierra transacciones mediante COMMIT/ROLLBACK antes de cerrar ese
 borrador. La confirmación de cierre general de Kubo incluye trabajo pendiente.
 La revocación no borra un borrador que el usuario ya abrió y adoptó para revisión.
 
-M1 no ofrece ejecutar SQL, crear datos ficticios ni aplicar cambios automáticamente.
-Estas acciones pertenecen a M2, con diseño de aprobación ligado al contenido y
-entornos desechables. Un `confirmed:true` enviado por el agente no es una aprobación.
+MCP no ejecuta SQL ni crea datos ficticios; esas acciones siguen fuera, y M2 solo
+cubre entornos de proyecto. Un `confirmed:true` enviado por el agente no es una aprobación.
 
 ## Límites y errores
 
@@ -71,7 +93,7 @@ entornos desechables. Un `confirmed:true` enviado por el agente no es una aproba
 - Propuestas pendientes caducan a los 30 minutos; estado/SQL solo viven en memoria.
 - 4 llamadas por cliente y 16 globales. El diagnóstico nativo tiene un único worker
   MCP; cancelar su espera no libera ese puesto mientras las sondas siguen ejecutándose.
-- Timeout de diagnóstico 15 s y metadatos 10 s; no se promete cancelar una sonda o
+- Timeout de diagnóstico, inspección y planificación 15 s, y metadatos 10 s; no se promete cancelar una sonda o
   consulta del servidor sin confirmación. No se devuelven resultados tras revocar.
 - Actividad en memoria: últimos 200 eventos, sin SQL/argumentos/resultados/rutas.
 - Solo app abierta. El comando stdio no abre la GUI, inicia servidores ni reconecta perfiles.

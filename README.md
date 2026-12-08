@@ -25,6 +25,7 @@ demostración creados para la captura.
 
 Todos los instaladores están en [GitHub Releases](https://github.com/Sramirei/Kubo/releases),
 con `SHA256SUMS.txt` y `BUILD.json` (commit y ejecución que los generó).
+La publicación conjunta también guarda los mismos archivos en [GitHub Packages](https://github.com/Sramirei/Kubo/pkgs/container/kubo-installers), como un artefacto OCI; no requiere Docker para usar Kubo. `PACKAGES.json` identifica su digest.
 
 | Sistema | Archivo | Estado |
 |---|---|---|
@@ -32,7 +33,7 @@ con `SHA256SUMS.txt` y `BUILD.json` (commit y ejecución que los generó).
 | Ubuntu 22.04 / 24.04 x86_64 | `Kubo_<versión>_amd64.deb` | Alpha, sin firma |
 | Windows x64 | `Kubo_<versión>_x64-setup.exe` | Vista previa, sin firma; sin servidores propios ni dominios |
 
-La versión **0.3.0-alpha.2** prepara las tres plataformas en una sola prerelease. Si
+La versión **0.3.0-alpha.3** prepara las tres plataformas en una sola prerelease. Si
 todavía no aparece en Releases, las publicadas son
 [0.2.0-alpha.1 (macOS y Linux)](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.1) y
 [0.2.0-alpha.2 (Windows)](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.2);
@@ -46,7 +47,7 @@ Para probar y reportar: [guía para testers](docs/TESTING.md).
 ### Proyectos
 
 Registra carpetas con su tecnología, comando de arranque y notas, y crea un dominio
-desde ellas. Kubo no ejecuta el comando ni modifica la carpeta.
+desde ellas. En macOS/Linux puedes revisar e iniciar scripts directos `vite` con Node 22.12+ y Vite 8 ya instalados. Otros comandos quedan como notas; Kubo no instala dependencias del proyecto.
 
 ![Pantalla de proyectos](docs/img/proyectos.png)
 
@@ -84,7 +85,7 @@ Para MySQL/MariaDB, lo más usado de phpMyAdmin: filas y estructura, SQL, CSV,
 - Instancias propias de Apache/PHP, MySQL y PostgreSQL: preparar, iniciar,
   detener, reiniciar y ver logs, con datos separados. [Servicios](docs/SERVICES.md).
 - Los servicios externos se detectan, pero Kubo no los arranca ni los detiene.
-- Agentes de IA mediante MCP, con permisos por recurso. [MCP](docs/MCP.md).
+- Agentes de IA mediante MCP, con permisos por recurso. Pueden proponer iniciar, publicar y detener proyectos Vite; cada plan se aprueba o rechaza en Kubo (macOS y Linux, en desarrollo). [MCP](docs/MCP.md).
 
 ### Configuración
 

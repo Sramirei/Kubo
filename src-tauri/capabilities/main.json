@@ -136,6 +136,7 @@
     "allow-mcp-create",
     "allow-mcp-revoke",
     "allow-mcp-proposal",
+    "allow-mcp-plan",
     "allow-mcp-configuration",
     "allow-project-runtime-inspect",
     "allow-project-runtime-preview",
