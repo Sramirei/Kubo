@@ -375,7 +375,11 @@ async fn mcp_native_executable_roundtrip() {
             }
             let report: serde_json::Value =
                 serde_json::from_slice(&output.stdout).map_err(|_| "invalid smoke output")?;
-            if report["connected"] != true || report["arbitraryResourceDenied"] != true {
+            if report["connected"] != true
+                || report["arbitraryResourceDenied"] != true
+                || report["environmentOperationsDenied"] != true
+                || report["toolCount"] != 12
+            {
                 return Err("native smoke did not confirm connection and authorization".into());
             }
         }

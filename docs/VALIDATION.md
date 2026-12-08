@@ -1577,7 +1577,7 @@ desechables; no se usaron bases personales ni se modificó hosts:
 - Playwright/Chrome completo: 214 correctas en 4,4 minutos con cuatro workers y
   `--fully-parallel`, sobre IPC simulado. Se conservan los fallos esperados que
   documentan brechas; el resultado no certifica esas funciones como implementadas.
-- Scripts: 21 correctas, con rechazo de artefactos corruptos, rutas inválidas,
+- Scripts: 22 correctas, con rechazo de artefactos corruptos, rutas inválidas,
   duplicados y metadatos de otro commit para GitHub Packages.
 - ESLint, build de producción y Clippy estricto correctos. Los resultados de CI y
   de los instaladores definitivos se registrarán al publicar; estas pruebas no los sustituyen.
@@ -1588,3 +1588,14 @@ resuelto; índices estáticos sin symlinks; exclusión antes de persistir receta
 compensación por generación del recurso y controles de revocación bajo bloqueo.
 El Apache empaquetado incorpora y verifica `mod_proxy_http`; cambia su receta y
 se invalida el caché de compilación anterior. HTTPS permanece en diseño.
+
+La primera CI de esta consolidación detectó una expectativa M1 desactualizada en
+`test-mcp.mjs` (7 herramientas en vez de las 12 de M2). Se actualiza para comprobar
+los nombres y el rechazo de inspección, planes, aplicación, detención y operaciones
+ajenas. Su regresión usa un servidor stdio simulado; no sustituye el ejecutable
+nativo de CI. La suite MCP local pasó 35 pruebas y dejó 6 integraciones explícitas.
+
+En macOS, el roundtrip temporal del almacén seguro pasó; el cliente del ejecutable
+independiente se agotó cargando la credencial del llavero (antes de `initialize`).
+No se presenta esa prueba como aprobada: falta aceptación del acceso al llavero
+entre los ejecutables y del cliente externo contra la aplicación empaquetada.
