@@ -6,6 +6,10 @@ Recupera `feat/detect-local-domains` sin sustituir los instaladores públicos.
 - Rust 1.100.1: se corrige el formato pendiente y el reexport sin uso; tests y
   Clippy estricto ejecutados realmente en macOS ARM64. El registro del 6 de
   diciembre al final de este archivo corresponde al entorno anterior sin Rust.
+  Resultado final: `cargo test --locked --lib`: 126 correctas y 40 ignoradas;
+  `cargo test domains:: -- --include-ignored`: 36 correctas en este Mac,
+  incluidas integraciones Apache/PHP con proyectos temporales, rutas, protecciones
+  de acceso y cierre forzado. No equivale al detector en ventana nativa.
 - La detección de lectura se inicia y puede repetirse aunque falle el registro de
   dominios propios. Regresión frontend observada fallar y pasar tras la corrección.
 - Configuración Valet/Herd limitada a 1 MiB; si excede el límite o es inválida,
@@ -1501,3 +1505,104 @@ Entorno: contenedor Linux aarch64 sin toolchain de Rust, rama `feat/detect-local
   `npm run test:native` en un equipo con Rust 1.100.
 - Sin probar: lectura de ubicaciones reales de MAMP, Herd y Laragon; detección en Windows;
   ventana nativa en macOS y Linux.
+
+## Dominios estáticos y proxy — núcleo (tarea 3, 7 de diciembre de 2026)
+
+Verificado en Linux (entorno en la nube, Rust 1.97 con `--ignore-rust-version`; CI usa 1.100.1), con Apache 2.4.58 y PHP 8.3 del sistema y usuario sin privilegios:
+
+- `cargo fmt --check` y `cargo clippy --all-targets -- -D warnings`: sin avisos.
+- `cargo test --lib`: 138 correctas, 0 fallidas, 47 ignoradas.
+- Pruebas reales ignoradas ejecutadas aparte: 12 de 12 (7 regresiones de dominios PHP, 1 estático, 1 proxy con Vite y 3 de entorno de proyecto). El proxy cubre HTTP, rechazo de `Host` ajeno (421), SSE, WebSocket de HMR y recarga.
+- `npm run lint`, Vitest (152 de 152) y `node scripts/check-pr-tests.mjs`: correctos.
+
+Limitaciones:
+
+- El Apache propio de Kubo (`build-stack.mjs`, `build-linux-stack.mjs`) se compila sin `mod_proxy_http`: el proxy falla con un mensaje claro con ese proveedor hasta publicar un componente nuevo.
+- La interfaz de dominios aún no envía `target` ni reconoce el estado `ready` (tarea 4).
+- Puede pasar hasta 1 s entre la caída del proyecto y la detención del proxy.
+- Sin probar: macOS, y el dominio estático con el Apache propio de Kubo.
+
+## Dominios estáticos y proxy — interfaz (tarea 4, 7 de diciembre de 2026)
+
+Verificado en Linux (entorno en la nube):
+
+- Vitest: 160 de 160; ESLint, `npm run build` y `node scripts/check-pr-tests.mjs`: correctos.
+- Playwright con Chrome sobre un IPC simulado: 25 de 25 (sin `tests/acceptance`). Formularios estático y proxy sin desbordamiento a 380, 720 y 1280 px.
+- La ejecución completa que incluía `tests/acceptance` se interrumpió tras más de 10 minutos sin terminar; no hay resultado de esa carpeta.
+- Sin probar: ventana nativa de Tauri, macOS y el recorrido real desde la interfaz hasta Apache y Vite.
+
+## MCP M2 — núcleo de operaciones (tarea 5, 7 de diciembre de 2026)
+
+Verificado en Linux (entorno en la nube, Rust 1.97 con `--ignore-rust-version`; CI usa 1.100.1):
+
+- `cargo fmt --check` y `cargo clippy --all-targets -- -D warnings`: sin avisos.
+- `cargo test --lib`: 153 correctas, 0 fallidas, 48 ignoradas.
+- Prueba real: plan aprobado → Vite → dominio proxy en Apache del sistema → respuesta HTTP → detención con puertos libres. También pasan las pruebas reales de dominio estático y proxy.
+- La aprobación de esa prueba se hace llamando al método local; no hay botón todavía.
+
+Sin probar: Windows (no se compiló), macOS, ventana nativa, un cliente MCP real usando las herramientas nuevas, PostgreSQL y llavero (sin cambios, pruebas no repetidas).
+
+## MCP M2 — aprobación en la interfaz y aceptación (tarea 6, 7 de diciembre de 2026)
+
+Verificado en Linux (entorno en la nube; Rust 1.97 con `--ignore-rust-version`, CI usa 1.100.1):
+
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`: sin avisos.
+- `cargo test --lib`: 154 correctas, 0 fallidas, 49 ignoradas.
+- 14 de 14 pruebas reales de dominios, entornos y MCP con Apache 2.4.58, PHP 8.3 y Vite desechables.
+  Incluye un cliente JSON-RPC propio por el transporte stdio y el puente Unix: planificar, esperar,
+  aprobar, aplicar dos veces, abrir la URL, detener con aprobación y revocar.
+- Vitest 166 de 166, ESLint, `npm run build`, 20 pruebas de scripts y reglas de PR: correctos.
+- Playwright con Chrome sobre IPC simulado: 26 de 26 y `tests/acceptance` 188 de 188
+  (con `--fully-parallel`; en serie tarda más de 10 minutos, por eso antes se interrumpió).
+
+La aprobación de las pruebas reales llama al mismo método que la interfaz, sin ventana nativa.
+Sin probar: macOS, ventana de Tauri, la aplicación empaquetada como servidor MCP con un cliente
+real, compilación Windows, y las integraciones de PostgreSQL, MySQL, MongoDB y llavero.
+No hubo revisión independiente ni se creó el PR.
+
+## Consolidación y auditoría de entrega — 8 de diciembre de 2026
+
+Verificado en macOS Apple Silicon con Rust 1.100.1, Node 22.23.2 y recursos
+desechables; no se usaron bases personales ni se modificó hosts:
+
+- Rust: 162 correctas, 50 ignoradas por exigir integraciones explícitas.
+- Runtimes, incluyendo las ignoradas: 14 correctas; Vite real, Host, WebSocket,
+  caída del padre, cambio de configuración WebSocket y sustitución de listener.
+- Dominios, incluyendo las ignoradas: 42 correctas con Apache/PHP y proxy a Vite.
+- MCP M2 nativo: plan aprobado mediante el método local → Vite → Apache →
+  respuesta HTTP → detención. La ventana empaquetada y cuentas externas de IA
+  siguen sin certificar.
+- Interfaz: 169 correctas. Se conserva una operación activa aunque haya más de
+  20 entradas recientes; una URL histórica no se presenta como disponibilidad actual.
+- Playwright/Chrome completo: 214 correctas en 4,4 minutos con cuatro workers y
+  `--fully-parallel`, sobre IPC simulado. Se conservan los fallos esperados que
+  documentan brechas; el resultado no certifica esas funciones como implementadas.
+- Scripts: 22 correctas, con rechazo de artefactos corruptos, rutas inválidas,
+  duplicados y metadatos de otro commit para GitHub Packages.
+- ESLint, build de producción y Clippy estricto correctos. Los resultados de CI y
+  de los instaladores definitivos se registrarán al publicar; estas pruebas no los sustituyen.
+
+Correcciones: recetas ligadas al contenido del proveedor; comprobación pasiva antes
+de ejecutarlo; proxy ligado a la salud de su instancia; validación de WebSocket
+resuelto; índices estáticos sin symlinks; exclusión antes de persistir recetas;
+compensación por generación del recurso y controles de revocación bajo bloqueo.
+El Apache empaquetado incorpora y verifica `mod_proxy_http`; cambia su receta y
+se invalida el caché de compilación anterior. HTTPS permanece en diseño.
+
+La primera CI de esta consolidación detectó una expectativa M1 desactualizada en
+`test-mcp.mjs` (7 herramientas en vez de las 12 de M2). Se actualiza para comprobar
+los nombres y el rechazo de inspección, planes, aplicación, detención y operaciones
+ajenas. Su regresión usa un servidor stdio simulado; no sustituye el ejecutable
+nativo de CI. La suite MCP local pasó 35 pruebas y dejó 6 integraciones explícitas.
+
+En macOS, el roundtrip temporal del almacén seguro pasó; el cliente del ejecutable
+independiente se agotó cargando la credencial del llavero (antes de `initialize`).
+No se presenta esa prueba como aprobada: falta aceptación del acceso al llavero
+entre los ejecutables y del cliente externo contra la aplicación empaquetada.
+
+Tras corregir esa expectativa, el cliente independiente sí pasó en Linux con
+almacén nativo y ejecutable real. La siguiente comprobación encontró otro contrato
+de smoke antiguo: el mensaje del supervisor no enviaba el nuevo campo obligatorio
+`php`. Se fija a `false` para su fixture HTML estático. En macOS se reprodujo el
+fallo antes del cambio y pasó después con el binario real: HTTP, cierre por EOF,
+terminación de Apache y conservación de un listener ajeno.

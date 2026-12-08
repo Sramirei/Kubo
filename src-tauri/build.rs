@@ -38,6 +38,14 @@ fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
             "inspect_environment",
+            "project_runtime_inspect",
+            "project_runtime_preview",
+            "project_runtime_start",
+            "project_runtime_status",
+            "project_runtime_stop",
+            "project_runtime_logs",
+            "project_runtime_open",
+            "project_runtime_release",
             "installer_snapshot",
             "installer_start",
             "installer_cancel",
@@ -54,6 +62,7 @@ fn main() {
             "mcp_create",
             "mcp_revoke",
             "mcp_proposal",
+            "mcp_plan",
             "mcp_configuration",
             "mysql_transfer_status",
             "mysql_transfer_cancel",

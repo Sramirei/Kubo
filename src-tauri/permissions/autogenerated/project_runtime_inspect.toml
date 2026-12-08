@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-project-runtime-inspect"
+description = "Enables the project_runtime_inspect command without any pre-configured scope."
+commands.allow = ["project_runtime_inspect"]
+
+[[permission]]
+identifier = "deny-project-runtime-inspect"
+description = "Denies the project_runtime_inspect command without any pre-configured scope."
+commands.deny = ["project_runtime_inspect"]

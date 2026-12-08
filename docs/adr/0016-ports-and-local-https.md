@@ -1,7 +1,7 @@
 # ADR 0016 — URLs sin puerto y HTTPS local
 
-Fecha: 2026-12-05. Estado: **propuesto**; sin implementar, requiere decisión del
-propietario.
+Fecha: 2026-12-05. Estado: **opción 3 elegida por el propietario el 2026-12-06**; diseño
+en [HTTPS_LOCAL_PLAN](../HTTPS_LOCAL_PLAN.md); sin implementar.
 
 ## Problema
 Los dominios usan HTTP en puertos desde 1024 y la URL conserva el puerto. XAMPP

@@ -10,3 +10,6 @@
 .agent-settings textarea{width:100%;max-width:100%;resize:vertical;font:12px ui-monospace,monospace}
 .agent-sql{white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;padding:12px;background:var(--surface,#202226);border-radius:8px}
 .agent-drafts{border:1px solid var(--border,#45474c);border-radius:10px;padding:14px;margin:12px 0;min-width:0}
+.agent-settings .agent-operate{margin:6px 0 0 24px}
+.agent-plan{display:grid;gap:10px;min-width:0;border:1px solid var(--border,#45474c);border-radius:10px;padding:14px;margin-bottom:10px;overflow-wrap:anywhere}
+.agent-plan ul{margin:0;padding-left:20px;display:grid;gap:6px;line-height:1.5}

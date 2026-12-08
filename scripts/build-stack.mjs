@@ -18,7 +18,7 @@ const root=join(repo,'.kubo-build','stack',`${platform}-${arch}`),sources=JSON.p
 const out=join(repo,'src-tauri/resources/stack',`${platform}-${arch}`),prefix=join(root,'payload'),deps=join(root,'deps');
 await mkdir(out,{recursive:true});await mkdir(root,{recursive:true});
 const packageName='web-apache-2.4.71-php-8.4.28.tar.gz';
-try{const catalog=JSON.parse(await readFile(join(out,'catalog.generated.json'),'utf8'));const data=await readFile(join(out,packageName));if(createHash('sha256').update(data).digest('hex')===catalog.sha256&&catalog.recipe===4){const wanted=`web-2.4.71-8.4.28-${catalog.sha256.slice(0,12)}`;if(catalog.id!==wanted){catalog.id=wanted;await writeFile(join(out,'catalog.generated.json'),JSON.stringify(catalog,null,2));}console.log('Verified bundled Apache/PHP package already built.');process.exit(0);}}catch{/* Build below. */}
+try{const catalog=JSON.parse(await readFile(join(out,'catalog.generated.json'),'utf8'));const data=await readFile(join(out,packageName));if(createHash('sha256').update(data).digest('hex')===catalog.sha256&&catalog.recipe===5){const wanted=`web-2.4.71-8.4.28-${catalog.sha256.slice(0,12)}`;if(catalog.id!==wanted){catalog.id=wanted;await writeFile(join(out,'catalog.generated.json'),JSON.stringify(catalog,null,2));}console.log('Verified bundled Apache/PHP package already built.');process.exit(0);}}catch{/* Build below. */}
 try{const old=JSON.parse(await readFile(join(out,'catalog.generated.json'),'utf8'));const bytes=await readFile(join(out,packageName));if(old.version==='Apache 2.4.71 / PHP 8.4.28'&&createHash('sha256').update(bytes).digest('hex')===old.sha256){await mkdir(prefix,{recursive:true});await new Promise((ok,bad)=>{const child=spawn('/usr/bin/tar',['-xzf',join(out,packageName),'-C',prefix],{stdio:'inherit'});child.once('error',bad);child.once('exit',c=>c===0?ok():bad(new Error('Restore failed')));});}}catch{/* First build. */}
 const env={...process.env,COPYFILE_DISABLE:'1',MACOSX_DEPLOYMENT_TARGET:'13.0'};
 let active;
@@ -41,8 +41,8 @@ const sdkResponse=await new Promise((ok,bad)=>{let data='';const child=spawn('/u
 const common={CFLAGS:'-O2 -mmacosx-version-min=13.0',CPPFLAGS:`-isysroot ${sdkResponse}`,LDFLAGS:`-isysroot ${sdkResponse} -mmacosx-version-min=13.0`};
 const openssl=join(deps,'openssl'),apr=join(deps,'apr'),apu=join(deps,'aprutil'),pcre=join(deps,'pcre2');
 async function make(name,configure,args,install='install'){
- const dir=sourceDirs[name],marker=join(dir,'.installed');try{await access(marker);return;}catch{/* build */}
- await run(configure,args,dir,common);await run('/usr/bin/make',['-j','4'],dir,common);await run('/usr/bin/make',[install],dir,common);await writeFile(marker,'ok');
+ const dir=sourceDirs[name],marker=join(dir,'.installed');const key=JSON.stringify([configure,args,common]);try{if(await readFile(marker,'utf8')===key)return;}catch{/* build */}
+ await run(configure,args,dir,common);await run('/usr/bin/make',['-j','4'],dir,common);await run('/usr/bin/make',[install],dir,common);await writeFile(marker,key);
 }
 try{await access(join(prefix,'php/sbin/php-fpm'));}catch{await make('openssl','./Configure',[arch==='aarch64'?'darwin64-arm64-cc':'darwin64-x86_64-cc',`--prefix=${openssl}`,`--openssldir=${openssl}/ssl`,'no-shared','no-tests','no-module'],'install_sw');}
 await make('apr','./configure',[`--prefix=${apr}`,'--disable-shared','--enable-static']);
@@ -55,7 +55,7 @@ try{await access(join(php,'sbin/php-fpm'));}catch{
  await run('/usr/bin/make',['-j','4'],sourceDirs.php,phpEnv);await run('/usr/bin/make',['install'],sourceDirs.php,phpEnv);
 }
 const apache=join(prefix,'apache');
-await make('httpd','./configure',[`--prefix=${apache}`,`--with-apr=${apr}`,`--with-apr-util=${apu}`,`--with-pcre=${pcre}/bin/pcre2-config`,`--with-z=${sdkResponse}/usr`,'--with-mpm=prefork','--enable-so','--enable-modules=none','--enable-mods-shared=none','--enable-mods-static=slotmem_shm watchdog unixd authn_core authn_file authz_core authz_host authz_user auth_basic access_compat alias dir mime log_config env setenvif headers expires rewrite filter deflate negotiation proxy proxy_fcgi','--enable-rewrite=yes','--enable-proxy=yes','--enable-proxy-fcgi=yes','--enable-headers=yes','--enable-expires=yes','--disable-ssl','--disable-lua','--disable-cgid']);
+await make('httpd','./configure',[`--prefix=${apache}`,`--with-apr=${apr}`,`--with-apr-util=${apu}`,`--with-pcre=${pcre}/bin/pcre2-config`,`--with-z=${sdkResponse}/usr`,'--with-mpm=prefork','--enable-so','--enable-modules=none','--enable-mods-shared=none','--enable-mods-static=slotmem_shm watchdog unixd authn_core authn_file authz_core authz_host authz_user auth_basic access_compat alias dir mime log_config env setenvif headers expires rewrite filter deflate negotiation proxy proxy_http proxy_fcgi','--enable-rewrite=yes','--enable-proxy=yes','--enable-proxy-http=yes','--enable-proxy-fcgi=yes','--enable-headers=yes','--enable-expires=yes','--disable-ssl','--disable-lua','--disable-cgid']);
 // ApacheBench is not used by Kubo and may inherit a contributor's optional SSL library.
 await rm(join(apache,'bin/ab'),{force:true});
 await mkdir(join(prefix,'licenses'),{recursive:true});
@@ -68,8 +68,8 @@ for(const file of [join(apache,'bin/httpd'),join(php,'bin/php'),join(php,'sbin/p
  if(libraries.split('\n').slice(1).some(l=>l.trim()&&!l.trim().startsWith('/usr/lib/')&&!l.trim().startsWith('/System/Library/')&&!l.trim().startsWith('@')))throw new Error(`Nonportable library in ${file}: ${libraries}`);
 }
 const modules=await new Promise((ok,bad)=>{let value='';const child=spawn(join(apache,'bin/httpd'),['-l']);child.stdout.on('data',b=>value+=b);child.once('error',bad);child.once('exit',c=>c===0?ok(value):bad(new Error('Apache module check failed')));});
-for(const module of ['unixd','authz_core','authz_host','dir','mime','log_config','proxy','proxy_fcgi'])if(!modules.includes(`mod_${module}.c`))throw new Error(`Missing built-in Apache module: ${module}`);
+for(const module of ['unixd','authz_core','authz_host','dir','mime','log_config','proxy','proxy_http','proxy_fcgi'])if(!modules.includes(`mod_${module}.c`))throw new Error(`Missing built-in Apache module: ${module}`);
 await run('/usr/bin/tar',['-czf',join(out,packageName),'-C',prefix,'.']);
 const bytes=await readFile(join(out,packageName));
-await writeFile(join(out,'catalog.generated.json'),JSON.stringify({platform,arch,recipe:4,id:`web-2.4.71-8.4.28-${createHash('sha256').update(bytes).digest('hex').slice(0,12)}`,version:'Apache 2.4.71 / PHP 8.4.28',file:packageName,sha256:createHash('sha256').update(bytes).digest('hex'),size:bytes.length},null,2));
+await writeFile(join(out,'catalog.generated.json'),JSON.stringify({platform,arch,recipe:5,id:`web-2.4.71-8.4.28-${createHash('sha256').update(bytes).digest('hex').slice(0,12)}`,version:'Apache 2.4.71 / PHP 8.4.28',file:packageName,sha256:createHash('sha256').update(bytes).digest('hex'),size:bytes.length},null,2));
 console.log(`Verified native Apache/PHP package: ${join(out,packageName)}`);

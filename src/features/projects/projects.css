@@ -7,8 +7,18 @@
 .projects button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .projects button:disabled { opacity: .5; cursor: default; }
 .projects-list { list-style: none; padding: 0; display: grid; gap: 10px; }
-.projects-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; overflow-wrap: anywhere; }
+.projects-list > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; overflow-wrap: anywhere; }
 .projects-list h3, .projects-list p { margin: 0 0 4px; }
 .projects-actions, .projects-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .projects-confirm { flex-basis: 100%; }
 .projects-error { color: var(--danger, #b42318); }
+.project-runtime { flex-basis: 100%; min-width: 0; border-top: 1px solid var(--border); padding-top: 14px; display: grid; gap: 12px; }
+.runtime-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.runtime-fields label { display: grid; gap: 6px; flex: 1 1 160px; min-width: 0; }
+.runtime-fields select, .runtime-fields input { min-width: 0; width: 100%; }
+.runtime-review { display: grid; gap: 10px; }
+.runtime-review pre, .runtime-logs { max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; background: var(--surface); border-radius: 8px; }
+.runtime-fields label.runtime-consent { display: flex; flex-basis: 100%; }
+.runtime-consent { display: flex; align-items: start; gap: 8px; }
+.runtime-consent input { width: auto; margin-top: 3px; }
+.runtime-fields select, .runtime-fields input:not([type="checkbox"]) { padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }

@@ -83,3 +83,10 @@ Cada fase exige aceptación verificable, tests y registro de limitaciones. El or
 La integración siguiente se concreta en [plan de fase 2](PHASE_2_PLAN.md): empezar
 por un proceso propio con Node existente y mantener separadas las instalaciones
 y bases de datos externas del usuario.
+
+## Entornos de proyecto y MCP M2 (rama `feat/project-runtimes-mcp`)
+
+Implementado según el [diseño](superpowers/specs/2026-12-07-project-runtimes-mcp-design.md):
+proyectos Vite, dominios estáticos y proxy, y planes de agente con aprobación. Pendiente antes
+de publicar: probar en macOS con la ventana nativa y un cliente MCP real; compilar el Apache
+propio con `mod_proxy_http`; verificar la compilación de Windows en CI.

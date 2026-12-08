@@ -43,6 +43,21 @@ pub async fn mcp_proposal(
 ) -> Result<ProposalView, String> {
     runtime.state.proposal(&id, open, &NativeBackend(app)).await
 }
+/// Decisión del usuario sobre un plan de entorno. Solo existe en la interfaz local.
+#[tauri::command]
+pub fn mcp_plan(
+    runtime: TauriState<'_, Runtime>,
+    id: String,
+    approve: bool,
+    remember: bool,
+) -> Result<Snapshot, String> {
+    if approve {
+        runtime.state.approve_plan(&id, remember)?;
+    } else {
+        runtime.state.reject_plan(&id)?;
+    }
+    Ok(runtime.state.snapshot())
+}
 #[tauri::command]
 pub fn mcp_configuration(
     runtime: TauriState<'_, Runtime>,

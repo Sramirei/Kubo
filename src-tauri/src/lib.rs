@@ -13,6 +13,8 @@ mod mysql;
 mod mysql_commands;
 mod probe;
 mod project_commands;
+mod project_runtime;
+mod project_runtime_commands;
 mod projects;
 mod query_library;
 mod services;
@@ -374,6 +376,16 @@ async fn db_reconnect_profile(
 }
 
 struct DomainState(Result<std::sync::Arc<domains::DomainManager>, String>);
+/// La carpeta de un proxy sale del registro de proyectos, nunca de la interfaz.
+fn resolve_domain_project(
+    app: &tauri::AppHandle,
+    mut input: domains::DomainInput,
+) -> Result<domains::DomainInput, String> {
+    if let domains::DomainTarget::Proxy { project_id } = &input.target {
+        input.project_path = project_runtime_commands::registered(app, project_id)?.path;
+    }
+    Ok(input)
+}
 async fn domain_job<T: Send + 'static>(
     state: tauri::State<'_, DomainState>,
     job: impl FnOnce(&domains::DomainManager) -> Result<T, String> + Send + 'static,
@@ -398,9 +410,11 @@ async fn domain_list(
 }
 #[tauri::command]
 async fn domain_create(
+    app: tauri::AppHandle,
     state: tauri::State<'_, DomainState>,
     input: domains::DomainInput,
 ) -> Result<domains::DomainStatus, String> {
+    let input = resolve_domain_project(&app, input)?;
     domain_job(state, move |manager| manager.create(input)).await
 }
 #[tauri::command]
@@ -479,10 +493,12 @@ async fn domain_detect(
 }
 #[tauri::command]
 async fn domain_update(
+    app: tauri::AppHandle,
     state: tauri::State<'_, DomainState>,
     domain: String,
     input: domains::DomainInput,
 ) -> Result<domains::DomainStatus, String> {
+    let input = resolve_domain_project(&app, input)?;
     domain_job(state, move |manager| manager.update(&domain, input)).await
 }
 #[tauri::command]
@@ -493,7 +509,7 @@ async fn domain_open(state: tauri::State<'_, DomainState>, domain: String) -> Re
             .into_iter()
             .find(|item| item.config.domain == domain)
             .ok_or("Dominio no registrado.")?;
-        if current.state != "php_ready" {
+        if !matches!(current.state.as_str(), "php_ready" | "ready") {
             return Err("Inicia el dominio y comprueba PHP antes de abrirlo.".into());
         }
         if current.resolution != "browser_localhost" && current.resolution != "hosts_entry_present"
@@ -537,6 +553,9 @@ async fn domain_pick_project(app: tauri::AppHandle) -> Result<Option<String>, St
 }
 
 pub fn run() {
+    if let Some(code) = project_runtime::run_mode() {
+        std::process::exit(code);
+    }
     if let Some(code) = services::run_mode() {
         std::process::exit(code);
     }
@@ -592,6 +611,16 @@ pub fn run() {
         .manage(mongo::State::default())
         .setup(|app| {
             use tauri::Manager;
+            let runtimes = app
+                .path()
+                .app_data_dir()
+                .map_err(|_| "No se pudo localizar la carpeta de entornos.".to_owned())
+                .and_then(|path| project_runtime::Manager::new(path.join("project-runtimes")))
+                .map(std::sync::Arc::new);
+            app.manage(project_runtime_commands::RuntimeState {
+                manager: runtimes,
+                gate: Default::default(),
+            });
             let manager = app
                 .path()
                 .app_data_dir()
@@ -603,6 +632,21 @@ pub fn run() {
                     )
                 })
                 .map(std::sync::Arc::new);
+            if let (Ok(domains), Ok(runtimes)) = (
+                &manager,
+                &app.state::<project_runtime_commands::RuntimeState>()
+                    .manager,
+            ) {
+                domains.set_runtimes(runtimes.clone());
+                let domains = std::sync::Arc::downgrade(domains);
+                std::thread::spawn(move || {
+                    while let Some(domains) = domains.upgrade() {
+                        domains.reconcile_proxies();
+                        drop(domains);
+                        std::thread::sleep(std::time::Duration::from_secs(1));
+                    }
+                });
+            }
             app.manage(DomainState(manager));
             let services = app
                 .path()
@@ -639,6 +683,14 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             inspect_environment,
+            project_runtime_commands::project_runtime_inspect,
+            project_runtime_commands::project_runtime_preview,
+            project_runtime_commands::project_runtime_start,
+            project_runtime_commands::project_runtime_status,
+            project_runtime_commands::project_runtime_stop,
+            project_runtime_commands::project_runtime_logs,
+            project_runtime_commands::project_runtime_open,
+            project_runtime_commands::project_runtime_release,
             installer_commands::installer_snapshot,
             installer_commands::installer_start,
             installer_commands::installer_cancel,
@@ -655,6 +707,7 @@ pub fn run() {
             mcp_commands::mcp_create,
             mcp_commands::mcp_revoke,
             mcp_commands::mcp_proposal,
+            mcp_commands::mcp_plan,
             mcp_commands::mcp_configuration,
             mysql_commands::mysql_transfer_status,
             mysql_commands::mysql_transfer_cancel,
@@ -781,6 +834,13 @@ pub fn run() {
                 app.state::<mcp::Runtime>().shutdown();
                 app.state::<databases::backups::BackupManager>().shutdown();
                 if let Ok(manager) = &app.state::<DomainState>().0 {
+                    manager.shutdown();
+                }
+                // Los proyectos se detienen después de los dominios que apuntan a ellos.
+                if let Ok(manager) = &app
+                    .state::<project_runtime_commands::RuntimeState>()
+                    .manager
+                {
                     manager.shutdown();
                 }
             }

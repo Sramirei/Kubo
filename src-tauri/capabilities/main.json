@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Diagnóstico y administrador de bases locales, únicamente ventana principal.",
+  "description": "Diagn\u00f3stico y administrador de bases locales, \u00fanicamente ventana principal.",
   "windows": [
     "main"
   ],
@@ -136,6 +136,15 @@
     "allow-mcp-create",
     "allow-mcp-revoke",
     "allow-mcp-proposal",
-    "allow-mcp-configuration"
+    "allow-mcp-plan",
+    "allow-mcp-configuration",
+    "allow-project-runtime-inspect",
+    "allow-project-runtime-preview",
+    "allow-project-runtime-start",
+    "allow-project-runtime-status",
+    "allow-project-runtime-stop",
+    "allow-project-runtime-logs",
+    "allow-project-runtime-open",
+    "allow-project-runtime-release"
   ]
 }

@@ -54,7 +54,8 @@ try {
   exited = new Promise(res => { child.once('error', error => { output += error.message; res({ error }); }); child.once('exit', (code, signal) => res({ code, signal })); });
   child.stdin.on('error', () => {});
   for (const stream of [child.stdout, child.stderr]) stream.on('data', bytes => { output = (output + bytes).slice(-32768); });
-  child.stdin.write(`${JSON.stringify({ provider_id: providerId, folder })}\n`);
+  // Esta configuración sirve HTML estático: el protocolo exige elegir PHP explícitamente.
+  child.stdin.write(`${JSON.stringify({ provider_id: providerId, folder, php: false })}\n`);
   const read = () => new Promise(res => {
     const request = http.get({ host: '127.0.0.1', port, headers: { Host: `kubo-fixture.localhost:${port}` } }, response => {
       let body = ''; response.on('data', bytes => { body += bytes; }); response.on('end', () => res(response.statusCode === 200 && body === 'KUBO_COMPILED_SUPERVISOR_FIXTURE'));

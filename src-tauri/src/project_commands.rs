@@ -26,13 +26,21 @@ pub async fn project_save(
     project: Project,
 ) -> Result<Vec<ProjectView>, String> {
     let file = registry(&app)?;
-    job(move || projects::save(&file, project)).await
+    job(move || {
+        crate::project_runtime_commands::mutate_registry(&app, &project.id.clone(), || {
+            projects::save(&file, project)
+        })
+    })
+    .await
 }
 
 #[tauri::command]
 pub async fn project_remove(app: tauri::AppHandle, id: String) -> Result<Vec<ProjectView>, String> {
     let file = registry(&app)?;
-    job(move || projects::remove(&file, &id)).await
+    job(move || {
+        crate::project_runtime_commands::mutate_registry(&app, &id, || projects::remove(&file, &id))
+    })
+    .await
 }
 
 #[derive(Serialize)]

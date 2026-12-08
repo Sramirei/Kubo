@@ -8,6 +8,7 @@ export type Section = (typeof SECTIONS)[number];
 export interface BridgeOptions {
   firstRun?: boolean;
   agentProposal?: boolean;
+  agentPlan?: boolean;
   ownedInstances?: boolean;
   /** Report a machine with detected services (true) or a clean machine (false). */
   withServices?: boolean;
@@ -62,7 +63,8 @@ export async function installBridge(page: Page, options: BridgeOptions = {}) {
       mongo_catalog: { databases: ['fixture'], collections: [{ name: 'notas', kind: 'collection', writable: true }] },
     };
     const proposal={id:'proposal-fixture',clientId:'agent-fixture',agent:'Codex',connectionId:'pg',destination:'Fixture PG / fixture_ui (qa@127.0.0.1:5432) / public.registros',title:'Propuesta fixture',sql:'SELECT proposed_draft',status:'pending'};
-    let mcpState:import('../../src/features/agents/types').Snapshot={enabled:!!opts.agentProposal,clients:[],proposals:opts.agentProposal?[proposal]:[],activity:[]};
+    const agentPlan:import('../../src/features/agents/types').Operation={id:'plan-fixture',operationId:null,clientId:'agent-fixture',agent:'Codex',project:'Proyecto · Tienda',action:'apply',status:'awaitingApproval',runtime:{script:'dev',port:5173,starts:true,argv:['/opt/homebrew/Cellar/node/24.0.0/bin/node','/Users/fixture/Library/Application Support/dev.kubo.desktop/project-runtimes/0123456789abcdef/vite.mjs','--port','5173'],files:['package.json','package-lock.json','vite.config.ts']},domain:{name:'tienda.localhost',port:8088,type:'proxy',folder:'/Users/fixture/proyectos/una-carpeta-con-un-nombre-bastante-largo/tienda',creates:true},stops:[],steps:[],url:null,error:null,detail:null};
+    let mcpState:import('../../src/features/agents/types').Snapshot={enabled:!!opts.agentProposal||!!opts.agentPlan,clients:[],proposals:opts.agentProposal?[proposal]:[],activity:[],operations:opts.agentPlan?[agentPlan]:[]};
     let owned:import('../../src/features/services/types').Service[]=[];
     let installer:import('../../src/features/installer/types').Snapshot={needsSetup:!!opts.firstRun,destination:'/fixture/Kubo/components',unavailable:null,job:null,packages:([['web','Apache 2.4.71 / PHP 8.4.28'],['mysql','8.4.13.1'],['postgres','18.7']] as const).map(([role,version])=>({package:{id:`fixture-${role}`,role,version,platform:'macos',arch:'aarch64',url:'fixture.tar.gz',size:31000000,sha256:'0'.repeat(64),stripPrefix:'',license:'Fixture license',source:'https://fixture.invalid',maxExpanded:500000000,bundled:role==='web'},installed:false,available:true,needsPassword:role!=='web',serviceId:null,servicePort:null,error:null}))};
     const bridge = {
@@ -84,6 +86,7 @@ export async function installBridge(page: Page, options: BridgeOptions = {}) {
         if(command==='mcp_available')return [{selection:{kind:'table',connectionId:'pg',schema:'public',table:'registros'},label:'public.registros'}];
         if(command==='mcp_create'){const g=args.input as import('../../src/features/agents/types').Grant;mcpState={...mcpState,clients:[...mcpState.clients,{id:'agent-fixture',name:g.name,environment:g.environment,proposals:g.proposals,resources:g.selections.map((_,i)=>({id:`resource-${i}`,label:'Seleccionado',kind:'table'})),lastSeen:null}]};return mcpState;}
         if(command==='mcp_revoke'){mcpState={...mcpState,clients:mcpState.clients.filter(c=>c.id!==args.id),proposals:[]};return mcpState;}
+        if(command==='mcp_plan'){mcpState={...mcpState,operations:mcpState.operations.map(o=>o.id===args.id?{...o,status:args.approve?'approved':'rejected'}:o)};return mcpState;}
         if(command==='mcp_configuration')return {json:'{"mcpServers":{"kubo":{"command":"/fixture/Kubo","args":[]}}}',toml:'[mcp_servers.kubo]\ncommand="/fixture/Kubo"'};
         if(command==='mcp_proposal'){const p=mcpState.proposals.find(p=>p.id===args.id);if(!p)throw new Error('Fixture proposal missing');const result={...p,status:args.open?'opened':'discarded'};mcpState={...mcpState,proposals:mcpState.proposals.map(p=>p.id===args.id?result:p)};return result;}
 

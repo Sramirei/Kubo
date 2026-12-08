@@ -14,6 +14,8 @@ test.beforeEach(async({page})=>{
    if(command==='domain_create'&&args.input){const config={...args.input,documentRoot:args.input.projectPath};const created={config,state:'stopped',url:`http://${config.domain}:${config.port}/`,resolution:'hosts_entry_present',error:null};domains.push(created);return created;}
    if(command==='domain_update'&&args.input){const input=args.input;domains=domains.map(d=>d.config.domain===args.domain?{...d,config:{...input,documentRoot:input.projectPath},url:`http://${input.domain}:${input.port}/`}:d);return domains.find(d=>d.config.domain===args.domain);}
    if(command==='domain_open')return;
+   if(command==='project_list')return [{id:'p1',name:'Tienda Vite',path:'/fixture/tienda',technology:'Node',startCommand:'',notes:'',technologies:['Node'],available:true}];
+   if(command==='project_runtime_status')return {projectId:'p1',state:'stopped',url:null,error:null,recipe:null};
    throw new Error(`Unsupported test operation: ${command}`);
   }}});
  });
@@ -50,5 +52,31 @@ for(const width of [720,1280]){
   await page.getByRole('searchbox',{name:'Buscar dominios',exact:true}).clear();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:`test-results/domains-browser-fixture-${width}.png`,fullPage:true});
+ });
+}
+for(const width of [380,720,1280]){
+ test(`static and proxy forms fit and keep their type at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:900});await page.goto('/');
+  await page.getByRole('navigation').getByRole('button',{name:'Dominios locales',exact:true}).click();
+  await page.getByRole('button',{name:'Nuevo dominio',exact:true}).click();
+  const dialog=page.getByRole('dialog');
+  const fits=()=>dialog.evaluate(node=>node.scrollWidth<=node.clientWidth);
+  await page.getByLabel('Dominio',{exact:true}).fill('tienda.localhost');
+  await page.getByLabel('Tipo de sitio').selectOption('proxy');
+  await page.getByLabel('Proyecto registrado').selectOption('p1');
+  await expect(dialog.getByText(/activa «Publicar con un dominio de Kubo»/)).toBeVisible();
+  expect(await fits()).toBe(true);
+  await page.screenshot({path:`test-results/domains-proxy-form-${width}.png`});
+  await page.getByLabel('Tipo de sitio').selectOption('static');
+  await page.getByLabel('Carpeta compilada').fill('/fixture/web/dist');
+  await page.getByLabel('Es una SPA: servir index.html en rutas desconocidas').check();
+  expect(await fits()).toBe(true);
+  await page.screenshot({path:`test-results/domains-static-form-${width}.png`});
+  await page.getByRole('button',{name:'Guardar dominio',exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('SPA',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Editar tienda.localhost',exact:true}).click();
+  await expect(page.getByLabel('Tipo de sitio')).toHaveValue('static');
+  await expect(page.getByRole('alert')).toHaveCount(0);
  });
 }

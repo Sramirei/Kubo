@@ -14,3 +14,18 @@ test('opens a proposed SQL draft from another engine and preserves the main Post
  const calls=await page.evaluate(()=>(window as unknown as {__calls:{command:string}[]}).__calls);expect(calls.some(c=>c.command==='db_execute')).toBe(false);
  await page.screenshot({path:'test-results/mcp-proposal.png',fullPage:true});
 });
+
+test('reviews and approves an environment plan without horizontal overflow',async({page})=>{
+ await installBridge(page,{agentPlan:true});await page.goto('/');
+ await page.getByRole('navigation').getByRole('button',{name:'Configuración',exact:true}).click();
+ const card=page.getByRole('article',{name:'Plan de Codex para Proyecto · Tienda'});await expect(card).toBeVisible();
+ for(const width of [380,720,1280]){
+  await page.setViewportSize({width,height:900});await card.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  await card.screenshot({path:`test-results/mcp-plan-${width}.png`});
+ }
+ await page.getByRole('button',{name:'Aprobar plan de Codex'}).click();
+ await expect(page.getByText('No hay planes pendientes de aprobación.')).toBeVisible();
+ const calls=await page.evaluate(()=>(window as unknown as {__calls:{command:string;args:Record<string,unknown>}[]}).__calls.filter(c=>c.command==='mcp_plan'));
+ expect(calls).toEqual([{command:'mcp_plan',args:{id:'plan-fixture',approve:true,remember:false}}]);
+});

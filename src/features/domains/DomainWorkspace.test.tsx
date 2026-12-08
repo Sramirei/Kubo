@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DomainWorkspace } from './DomainWorkspace';
 import type { DomainsClient, DomainStatus } from './types';
 import { domainsClient } from './client';
+import type { RuntimeStatus } from '../projects/runtime';
 const item: DomainStatus = { config: { domain: 'app.localhost', projectPath: '/tmp/app', documentRoot: '/tmp/app/public', port: 8088, providerId: 'xampp-macos' }, state: 'stopped', url: 'http://app.localhost:8088/', resolution: 'browser_localhost', error: null };
 function fixture(): DomainsClient {
   let domains: DomainStatus[] = [];
@@ -100,7 +101,8 @@ describe('domain workspace', () => {
     await screen.findByText('Puerto ocupado');
     fireEvent.click(screen.getByRole('button', { name: 'Resolución' }));
     await screen.findByText('Cambio propuesto · no aplicado');
-    expect(screen.getByText('Revisa la línea propuesta.')).toBeVisible();
+    // El contenido se monta antes del efecto que abre el diálogo nativo.
+    await waitFor(() => expect(screen.getByText('Revisa la línea propuesta.')).toBeVisible());
     expect(client.applyResolution).not.toHaveBeenCalled();
   });
   it('saves typed PHP limits only while the domain is stopped', async () => {
@@ -144,5 +146,93 @@ describe('domain workspace', () => {
     vi.mocked(client.list).mockResolvedValue([{ ...item, state: 'php_ready' }]);
     render(<DomainWorkspace client={client} />);
     expect(await screen.findByRole('button', { name: 'Editar app.localhost' })).toBeDisabled();
+  });
+  const vite = { id: 'p1', name: 'Tienda', path: '/tmp/tienda', technology: 'Node', startCommand: '', notes: '', technologies: ['Node'], available: true };
+  const idle = { projectId: 'p1', state: 'stopped' as const, url: null, error: null, recipe: null };
+  const recipe = (domain: string, port: number) => ({ projectId: 'p1', input: { script: 'dev', providerId: 'node-1', port: 5173, proxy: { domain, port } }, revision: 'r', argv: [], node: '/node', npm: '/npm', reviewedFiles: [] });
+  function open(client: DomainsClient, status = vi.fn(async () => idle as RuntimeStatus)) {
+    render(<DomainWorkspace client={client} projects={{ list: vi.fn(async () => [vite]) }} runtime={{ status }} />);
+  }
+  async function newDomain(name: string) {
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo dominio' }));
+    fireEvent.change(screen.getByLabelText('Dominio'), { target: { value: name } });
+  }
+  it('creates a static site from a compiled folder with the SPA fallback', async () => {
+    const client = fixture(); open(client);
+    await newDomain('web.localhost');
+    expect(screen.getByLabelText('Tipo de sitio')).toHaveValue('php');
+    fireEvent.change(screen.getByLabelText('Tipo de sitio'), { target: { value: 'static' } });
+    fireEvent.change(screen.getByLabelText('Carpeta compilada'), { target: { value: '/tmp/web/dist' } });
+    fireEvent.click(screen.getByLabelText('Es una SPA: servir index.html en rutas desconocidas'));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar dominio' }));
+    await waitFor(() => expect(client.create).toHaveBeenCalledWith({ domain: 'web.localhost', projectPath: '/tmp/web/dist', port: 8088, providerId: 'xampp-macos', target: { kind: 'static', spa: true } }));
+  });
+  it('creates a proxy from a registered project and explains the missing recipe', async () => {
+    const client = fixture(); open(client);
+    await newDomain('tienda.localhost');
+    fireEvent.change(screen.getByLabelText('Tipo de sitio'), { target: { value: 'proxy' } });
+    expect(screen.queryByPlaceholderText('/ruta/al/proyecto')).not.toBeInTheDocument();
+    fireEvent.change(await screen.findByLabelText('Proyecto registrado'), { target: { value: 'p1' } });
+    expect(await screen.findByText(/activa «Publicar con un dominio de Kubo» con tienda\.localhost y el puerto 8088/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar dominio' }));
+    await waitFor(() => expect(client.create).toHaveBeenCalledWith({ domain: 'tienda.localhost', projectPath: '/tmp/tienda', port: 8088, providerId: 'xampp-macos', target: { kind: 'proxy', projectId: 'p1' } }));
+  });
+  it('takes the domain and port that the running recipe authorizes', async () => {
+    const client = fixture();
+    open(client, vi.fn(async () => ({ ...idle, state: 'ready' as const, recipe: recipe('tienda.test', 8100) })));
+    fireEvent.click(await screen.findByRole('button', { name: 'Nuevo dominio' }));
+    fireEvent.change(screen.getByLabelText('Tipo de sitio'), { target: { value: 'proxy' } });
+    fireEvent.change(await screen.findByLabelText('Proyecto registrado'), { target: { value: 'p1' } });
+    await screen.findByText('El proyecto está disponible y autoriza este dominio.');
+    expect(screen.getByLabelText('Dominio')).toHaveValue('tienda.test');
+    expect(screen.getByLabelText('Puerto')).toHaveValue(8100);
+    fireEvent.change(screen.getByLabelText('Puerto'), { target: { value: '8101' } });
+    expect(screen.getByText(/su receta no autoriza tienda\.test:8101/)).toBeVisible();
+  });
+  it('keeps the dialog open and shows the native rejection', async () => {
+    const client = fixture(); vi.mocked(client.create).mockRejectedValue(new Error('La carpeta compilada necesita un index.html.'));
+    open(client);
+    await newDomain('web.localhost');
+    fireEvent.change(screen.getByLabelText('Tipo de sitio'), { target: { value: 'static' } });
+    fireEvent.change(screen.getByLabelText('Carpeta compilada'), { target: { value: '/tmp/vacia' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar dominio' }));
+    expect((await screen.findAllByText('La carpeta compilada necesita un index.html.')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'web.localhost' })).not.toBeInTheDocument();
+  });
+  it('renders running static and proxy sites without PHP actions', async () => {
+    const client = fixture();
+    vi.mocked(client.list).mockResolvedValue([
+      { ...item, state: 'ready', config: { ...item.config, domain: 'web.localhost', target: { kind: 'static', spa: true } }, url: 'http://web.localhost:8088/' },
+      { ...item, state: 'ready', config: { ...item.config, domain: 'tienda.localhost', port: 8089, target: { kind: 'proxy', projectId: 'p1' } }, url: 'http://tienda.localhost:8089/' },
+    ]);
+    open(client);
+    expect(await screen.findByText('Estático listo')).toBeVisible();
+    expect(screen.getByText('Proxy listo')).toBeVisible();
+    expect(screen.getByText('SPA')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'PHP' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abrir http://web.localhost:8088/' })).toBeEnabled();
+    expect(screen.getAllByRole('button', { name: 'Detener' })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Editar web.localhost' })).toBeDisabled();
+  });
+  it('keeps the site type when editing', async () => {
+    const client = fixture();
+    vi.mocked(client.list).mockResolvedValue([{ ...item, config: { ...item.config, projectPath: '/tmp/web/dist', documentRoot: '/tmp/web/dist', target: { kind: 'static', spa: true } } }]);
+    open(client);
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar app.localhost' }));
+    expect(screen.getByLabelText('Tipo de sitio')).toHaveValue('static');
+    fireEvent.change(screen.getByLabelText('Puerto'), { target: { value: '8099' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(client.update).toHaveBeenCalledWith('app.localhost', { domain: 'app.localhost', projectPath: '/tmp/web/dist', port: 8099, providerId: 'xampp-macos', target: { kind: 'static', spa: true } }));
+  });
+  it('offers static and proxy sites when Apache has no PHP', async () => {
+    const client = fixture();
+    vi.mocked(client.providers).mockResolvedValue([{ id: 'apache', label: 'Apache del sistema', apachePath: '/usr/sbin/httpd', available: false, reason: 'Falta PHP compatible.' }]);
+    open(client);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Nuevo dominio' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Nuevo dominio' }));
+    expect(screen.getByLabelText('Tipo de sitio')).toHaveValue('static');
+    expect(screen.getByRole('option', { name: 'PHP' })).toBeDisabled();
+    expect(screen.getByLabelText('Apache')).toHaveValue('apache');
   });
 });
