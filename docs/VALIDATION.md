@@ -1599,3 +1599,10 @@ En macOS, el roundtrip temporal del almacén seguro pasó; el cliente del ejecut
 independiente se agotó cargando la credencial del llavero (antes de `initialize`).
 No se presenta esa prueba como aprobada: falta aceptación del acceso al llavero
 entre los ejecutables y del cliente externo contra la aplicación empaquetada.
+
+Tras corregir esa expectativa, el cliente independiente sí pasó en Linux con
+almacén nativo y ejecutable real. La siguiente comprobación encontró otro contrato
+de smoke antiguo: el mensaje del supervisor no enviaba el nuevo campo obligatorio
+`php`. Se fija a `false` para su fixture HTML estático. En macOS se reprodujo el
+fallo antes del cambio y pasó después con el binario real: HTTP, cierre por EOF,
+terminación de Apache y conservación de un listener ajeno.
