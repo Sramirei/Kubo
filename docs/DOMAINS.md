@@ -1,5 +1,20 @@
 # Dominios locales PHP
 
+## Integración de detección (candidata, 2026-12-07)
+
+La detección es independiente del registro de dominios propios: un error del
+registro no impide consultar ni repetir la búsqueda. Lee `hosts` de forma
+incremental (máximo 8 MiB), configuraciones de hasta 1 MiB y como máximo 256
+entradas por carpeta/proveedor de configuración. Retiene hasta 500 dominios y
+avisa cuando alcanza un presupuesto. Las carpetas públicas detectadas de más
+de 4096 bytes se omiten; la incorporación requiere elegir una carpeta válida.
+Valet/Herd con configuración demasiado grande o JSON inválido se omite con aviso.
+
+La importación crea una configuración separada de Kubo en otro puerto; conserva
+las configuraciones y los procesos de la herramienta de origen. No equivale a
+adoptar su servicio. Los formatos avanzados (`Include`, variables y configuraciones
+dinámicas) requieren revisión manual. Ver resultados actuales en VALIDATION.md.
+
 El módulo `src-tauri/src/domains` permite registrar una carpeta PHP, generar un virtual host Apache propio de Kubo y ejecutar una instancia separada en `127.0.0.1` con puerto no privilegiado. La vista React está en `src/features/domains/DomainWorkspace.tsx`. Está integrado con App, comandos IPC tipados y permisos exclusivos de la ventana local; el cierre normal de Tauri llama shutdown para parar únicamente sus procesos.
 
 ## Uso
@@ -46,6 +61,22 @@ reglas de acceso no reconocidas. Ver [AllowOverride de Apache](https://httpd.apa
 Se declaran también tipos MIME para GIF, módulos JavaScript `.mjs` y fuentes
 TTF/OTF/WOFF, además de los formatos ya existentes.
 
+## Dominios detectados y edición
+
+La sección **Detectados en tu equipo** lista sitios que ya existen fuera de Kubo. Lee, sin modificar nada, el archivo `hosts` y las configuraciones de Apache, Nginx y Valet/Herd de estas ubicaciones:
+
+| Plataforma | Ubicaciones leídas |
+| --- | --- |
+| macOS | `/etc/hosts`; XAMPP, MAMP y Homebrew (`httpd-vhosts.conf`); `/etc/apache2/extra`; Nginx de Homebrew (`servers/`); Valet (`~/.config/valet`) y Herd |
+| Linux | `/etc/hosts`; `/opt/lampp`; `/etc/apache2/sites-enabled`; `/etc/httpd/conf.d`; `/etc/nginx/sites-enabled` y `conf.d`; Valet |
+| Windows | `hosts` de Windows; `C:\xampp\apache\conf\extra\httpd-vhosts.conf`; Laragon (`sites-enabled` de Apache y Nginx) |
+
+Cada fila muestra nombre, carpeta pública, puerto y origen. **Origen** lista los archivos leídos. **Importar** abre el formulario de creación con los datos detectados y un puerto libre; desde entonces el dominio es de Kubo y se puede iniciar, detener, editar, ver sus logs, ajustar su PHP y eliminar. Los dominios con terminación distinta de `.test` o `.localhost` se importan como `<nombre>.localhost`. Los ya gestionados no se repiten: se cuentan al pie. Kubo no edita los archivos ajenos; las razones están en el [ADR 0017](adr/0017-detected-local-domains.md).
+
+**Editar** (dominio detenido) cambia carpeta, puerto y proveedor Apache/PHP. El nombre no cambia: para renombrar se crea otro dominio y se elimina el anterior. Los cambios se aplican al iniciar de nuevo.
+
+En Windows solo funciona la detección; importar y editar dependen de los dominios gestionados, aún no disponibles allí. No se resuelven `Include` de Apache ni de Nginx, y solo se leen los archivos de primer nivel de las carpetas listadas.
+
 ## `.test` y consentimiento
 
 Una configuración `.test` puede arrancar Apache y pasar la sonda PHP mientras sigue
@@ -91,6 +122,8 @@ Apache se ejecuta en primer plano, sin shell y con entorno limpio, dentro del gr
 | --- | --- | --- |
 | `domain_providers` | `domains::providers()` | `Vec<DomainProvider>` |
 | `domain_list` | `manager.list()` | `Result<Vec<DomainStatus>, String>` |
+| `domain_detect` | `manager.detect()` / `domains::detect_unmanaged()` | `Result<DetectionReport, String>` |
+| `domain_update` `{ domain, input }` | `manager.update(&domain, input)` | `Result<DomainStatus, String>` |
 | `domain_create` `{ input }` | `manager.create(input)` | `Result<DomainStatus, String>` |
 | `domain_start` `{ domain }` | `manager.start(&domain)` | `Result<DomainStatus, String>` |
 | `domain_stop` `{ domain }` | `manager.stop(&domain)` | `Result<DomainStatus, String>` |

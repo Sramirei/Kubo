@@ -1,8 +1,10 @@
 //! Local Apache/PHP virtual hosts. No system configuration or external process ownership.
+mod detect;
 mod hosts;
 mod php;
 pub use php::PhpSettings;
 mod supervisor;
+pub use detect::DetectionReport;
 pub use hosts::HostsAction;
 pub(crate) fn run_supervisor_mode() -> Option<i32> {
     match std::env::args().nth(1).as_deref() {
@@ -206,6 +208,10 @@ fn provider_with_components(id: &str, components: Option<&Path>) -> Result<Provi
         .into_iter()
         .find(|p| p.id == id)
         .ok_or_else(|| "Proveedor Apache/PHP no reconocido o componente no disponible.".into())
+}
+/// Detection that does not need the domain registry (for example when it failed to load).
+pub fn detect_unmanaged() -> DetectionReport {
+    detect::scan(&detect::system_locations(), &[])
 }
 pub fn providers() -> Vec<DomainProvider> {
     providers_with_components(None)
@@ -489,6 +495,59 @@ impl DomainManager {
         inner.next_epoch += 1;
         inner.agent_epochs.insert(c.domain.clone(), epoch);
         Ok(status(&c, "stopped", None))
+    }
+    /// Read-only scan of domains that already exist on this computer (hosts, Apache, Nginx, Valet/Herd).
+    pub fn detect(&self) -> Result<DetectionReport, String> {
+        let configs = self.inner.lock().map_err(io_error)?.configs.clone();
+        Ok(detect::scan(&detect::system_locations(), &configs))
+    }
+    /// Edits the project, port or provider of a stopped domain. The name is its identity:
+    /// to rename, create the new domain and remove this one.
+    pub fn update(&self, domain: &str, input: DomainInput) -> Result<DomainStatus, String> {
+        let domain = validate_domain(domain)?;
+        if validate_domain(&input.domain)? != domain {
+            return Err("El nombre no se puede cambiar. Crea otro dominio y elimina este.".into());
+        }
+        if input.port < 1024 {
+            return Err("Usa un puerto entre 1024 y 65535; Kubo no solicita privilegios.".into());
+        }
+        let p = provider_with_components(&input.provider_id, self.components.as_deref())?;
+        if !p.apache.is_file() || !p.php.is_file() {
+            return Err("No hay Apache/mod_php disponible para ese proveedor.".into());
+        }
+        let (project_path, document_root) = document_root(&input.project_path)?;
+        let mut inner = self.inner.lock().map_err(io_error)?;
+        if inner.running.contains_key(&domain) {
+            return Err("Detén el dominio antes de editarlo.".into());
+        }
+        let index = inner
+            .configs
+            .iter()
+            .position(|c| c.domain == domain)
+            .ok_or("Dominio no registrado.")?;
+        if inner
+            .configs
+            .iter()
+            .any(|c| c.domain != domain && c.port == input.port)
+        {
+            return Err("Otro dominio de Kubo ya usa ese puerto.".into());
+        }
+        let updated = DomainConfig {
+            domain: domain.clone(),
+            project_path,
+            document_root,
+            port: input.port,
+            provider_id: input.provider_id,
+        };
+        let mut next = inner.configs.clone();
+        next[index] = updated.clone();
+        self.persist(&next)?;
+        inner.configs = next;
+        inner.errors.remove(&domain);
+        let epoch = inner.next_epoch;
+        inner.next_epoch += 1;
+        inner.agent_epochs.insert(domain, epoch);
+        Ok(status(&updated, "stopped", None))
     }
     pub fn list(&self) -> Result<Vec<DomainStatus>, String> {
         let mut inner = self.inner.lock().map_err(io_error)?;

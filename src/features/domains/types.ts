@@ -9,6 +9,9 @@ export interface DomainStatus {
 }
 export interface DomainProvider { id: string; label: string; apachePath: string; available: boolean; reason: string | null }
 export interface ResolutionPlan { domain: string; target: string; diff: string; rollback: string; requiresPrivilege: boolean; applied: boolean; instructions: string; action: 'add' | 'remove' | null; revision: string }
+export type DetectedSource = 'hosts' | 'apache' | 'nginx' | 'valet';
+export interface DetectedDomain { domain: string; sources: DetectedSource[]; originFiles: string[]; documentRoot: string | null; port: number | null; address: string | null; managed: boolean; kuboHostsLine: boolean; importable: boolean; importName: string; note: string | null }
+export interface DetectionReport { domains: DetectedDomain[]; scanned: string[]; warnings: string[] }
 export interface PhpSettings { memoryLimitMb: number; uploadMaxMb: number; maxExecutionSeconds: number; displayErrors: boolean; timezone: string }
 export interface DomainsClient {
   phpSettings(domain: string): Promise<PhpSettings | null>;
@@ -16,6 +19,8 @@ export interface DomainsClient {
   providers(): Promise<DomainProvider[]>;
   list(): Promise<DomainStatus[]>;
   create(input: DomainInput): Promise<DomainStatus>;
+  update(domain: string, input: DomainInput): Promise<DomainStatus>;
+  detect(): Promise<DetectionReport>;
   start(domain: string): Promise<DomainStatus>;
   stop(domain: string): Promise<DomainStatus>;
   remove(domain: string): Promise<void>;

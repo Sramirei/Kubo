@@ -9,6 +9,8 @@ function fixture(): DomainsClient {
   return {
     phpSettings: vi.fn(async () => null),
     savePhpSettings: vi.fn(async () => undefined),
+    detect: vi.fn(async () => ({ domains: [], scanned: [], warnings: [] })),
+    update: vi.fn(async (_domain, input) => { domains = domains.map(d => ({ ...d, config: { ...d.config, ...input } })); return domains[0]; }),
     providers: vi.fn(async () => [{ id: 'xampp-macos', label: 'XAMPP · Apache/PHP', apachePath: '/Applications/XAMPP/xamppfiles/bin/httpd', available: true, reason: null }]),
     list: vi.fn(async () => [...domains]),
     create: vi.fn(async input => { const created = { ...item, config: { ...input, documentRoot: `${input.projectPath}/public` } }; domains = [created]; return created; }),
@@ -23,6 +25,29 @@ function fixture(): DomainsClient {
   };
 }
 describe('domain workspace', () => {
+  it('announces the same desktop-only failure once when both domain loads fail', async () => {
+    const client = fixture();
+    const failure = new Error('Abre Kubo como aplicación de escritorio para gestionar dominios locales.');
+    vi.mocked(client.list).mockRejectedValue(failure);
+    vi.mocked(client.detect).mockRejectedValue(failure);
+    render(<DomainWorkspace client={client} />);
+    await screen.findByText('No se pudo completar la detección.');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+  it('detects existing sites even when managed domains cannot load', async () => {
+    const client = fixture();
+    vi.mocked(client.list).mockRejectedValue(new Error('Dominios gestionados no disponibles.'));
+    vi.mocked(client.detect).mockResolvedValue({ warnings: [], scanned: ['/etc/hosts'], domains: [
+      { domain: 'existente.test', sources: ['hosts'], originFiles: ['/etc/hosts'], documentRoot: null, port: null, address: '127.0.0.1', managed: false, kuboHostsLine: false, importable: true, importName: 'existente.test', note: null },
+    ] });
+    render(<DomainWorkspace client={client} />);
+    expect(await screen.findByText('existente.test')).toBeVisible();
+    expect(screen.getByText('Dominios gestionados no disponibles.')).toBeVisible();
+    vi.mocked(client.detect).mockResolvedValue({ domains: [], scanned: [], warnings: [] });
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar de nuevo' }));
+    await screen.findByText('No se detectaron otros dominios locales fuera de Kubo.');
+    expect(screen.queryByText('existente.test')).not.toBeInTheDocument();
+  });
   it('rejects browser calls without inventing domains', async () => {
     await expect(domainsClient.list()).rejects.toThrow('Abre Kubo como aplicación de escritorio');
   });
@@ -56,7 +81,9 @@ describe('domain workspace', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Resolución' }));
     await screen.findByText('Cambio propuesto · no aplicado');
     expect(client.applyResolution).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Aplicar resolución' }));
+    const apply = await screen.findByRole('button', { name: 'Aplicar resolución' });
+    await waitFor(() => expect(apply).toBeEnabled());
+    fireEvent.click(apply);
     await screen.findByRole('button', { name: 'Quitar resolución' });
     expect(client.applyResolution).toHaveBeenCalledWith('app.test', 'add', 'abc');
   });
@@ -83,5 +110,39 @@ describe('domain workspace', () => {
     fireEvent.change(await screen.findByLabelText('Memoria (MB)'), { target: { value: '512' } });
     fireEvent.click(screen.getByRole('button', { name: 'Guardar valores PHP' }));
     await waitFor(() => expect(client.savePhpSettings).toHaveBeenCalledWith('app.localhost', expect.objectContaining({ memoryLimitMb: 512 })));
+  });
+  it('lists detected domains, explains their origin and imports one into the creation form', async () => {
+    const client = fixture();
+    const base = { originFiles: ['/etc/hosts'], address: null, kuboHostsLine: false, note: null };
+    vi.mocked(client.detect).mockResolvedValue({ warnings: [], scanned: ['/etc/hosts'], domains: [
+      { ...base, domain: 'tienda.test', sources: ['hosts', 'apache'], originFiles: ['/etc/hosts', '/etc/apache2/sites-enabled/tienda.conf'], documentRoot: '/Users/dev/tienda/public', port: 8080, address: '127.0.0.1', managed: false, importable: true, importName: 'tienda.test' },
+      { ...base, domain: 'viejo.local', sources: ['hosts'], documentRoot: null, port: null, managed: false, importable: false, importName: '', note: 'El nombre no se puede convertir.' },
+      { ...base, domain: 'app.localhost', sources: ['nginx'], documentRoot: '/tmp/app', port: 8088, managed: true, importable: false, importName: 'app.localhost' },
+    ] });
+    render(<DomainWorkspace client={client} />);
+    await screen.findByText('tienda.test');
+    expect(screen.queryByText('app.localhost')).not.toBeInTheDocument();
+    expect(screen.getByText(/ya están gestionados por Kubo/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Importar viejo.local a Kubo' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver origen de tienda.test' }));
+    await screen.findByText('/etc/apache2/sites-enabled/tienda.conf');
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Importar tienda.test a Kubo' }));
+    expect(await screen.findByLabelText('Dominio')).toHaveValue('tienda.test');
+    expect(screen.getByPlaceholderText('/ruta/al/proyecto')).toHaveValue('/Users/dev/tienda/public');
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar dominio' }));
+    await waitFor(() => expect(client.create).toHaveBeenCalledWith({ domain: 'tienda.test', projectPath: '/Users/dev/tienda/public', port: 8088, providerId: 'xampp-macos' }));
+  });
+  it('edits a stopped domain and blocks editing while it runs', async () => {
+    const client = fixture(); vi.mocked(client.list).mockResolvedValue([item]);
+    const { unmount } = render(<DomainWorkspace client={client} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar app.localhost' }));
+    fireEvent.change(await screen.findByLabelText('Puerto'), { target: { value: '8099' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar cambios' }));
+    await waitFor(() => expect(client.update).toHaveBeenCalledWith('app.localhost', { domain: 'app.localhost', projectPath: '/tmp/app', port: 8099, providerId: 'xampp-macos' }));
+    unmount();
+    vi.mocked(client.list).mockResolvedValue([{ ...item, state: 'php_ready' }]);
+    render(<DomainWorkspace client={client} />);
+    expect(await screen.findByRole('button', { name: 'Editar app.localhost' })).toBeDisabled();
   });
 });

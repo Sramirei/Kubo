@@ -50,6 +50,7 @@ export async function installBridge(page: Page, options: BridgeOptions = {}) {
       query_library_change: { favorites: [], historyEnabled: false, history: [] },
       domain_list: opts.noDomains ? [] : [{ config: { domain: 'fixture.localhost', projectPath: '/fixture/app', documentRoot: '/fixture/app/public', port: 8088, providerId: 'fixture' }, state: 'php_ready', url: 'http://fixture.localhost:8088/', resolution: 'browser_localhost', error: null }],
       project_list: [], app_locations: [], domain_php_settings: null,
+      domain_detect: { domains: [], scanned: [], warnings: [] },
       domain_resolution_plan: { domain: 'fixture.test', target: '/etc/hosts', diff: '+127.0.0.1 fixture.test # kubo-domain:fixture.test', rollback: 'Eliminar la línea marcada', requiresPrivilege: true, applied: false, instructions: 'Revisa la línea propuesta.', action: 'add', revision: '0'.repeat(64) },
       domain_providers: [{ id: 'fixture', label: 'Apache/PHP de prueba', apachePath: '/fixture/httpd', available: true, reason: null }],
       sqlite_create: { id: 'sqlite-fx', name: 'fixture.sqlite', path: '/fixture/fixture.sqlite', readOnly: false },

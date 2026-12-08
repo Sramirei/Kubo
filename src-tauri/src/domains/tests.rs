@@ -763,3 +763,31 @@ fn real_php_settings_reach_the_running_site() {
         "{response}"
     );
 }
+#[test]
+fn update_changes_a_stopped_domain_but_never_its_name() {
+    let (temp, m) = manager();
+    let Some(p) = available() else {
+        return;
+    };
+    let path = project(&temp);
+    let created = m.create(input(path.clone(), p.id.clone(), 18090)).unwrap();
+    let change = input(path.clone(), p.id.clone(), 18091);
+    let updated = m.update(&created.config.domain, change.clone()).unwrap();
+    assert_eq!(updated.config.port, 18091);
+    assert_eq!(updated.state, "stopped");
+    assert!(m
+        .update(
+            &created.config.domain,
+            input(path.clone(), "unknown".into(), 18091)
+        )
+        .is_err());
+    let mut renamed = change;
+    renamed.domain = "otro.localhost".into();
+    assert!(m.update(&created.config.domain, renamed).is_err());
+    assert!(m
+        .update("no-existe.localhost", input(path, p.id, 18092))
+        .is_err());
+    let reloaded = DomainManager::new(m.root.clone()).unwrap();
+    assert_eq!(reloaded.list().unwrap()[0].config.port, 18091);
+    assert!(reloaded.detect().is_ok());
+}
