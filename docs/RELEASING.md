@@ -9,6 +9,9 @@
      prerelease si todo pasa.
    - **Manual**: Actions → Prepare installers → Run workflow sobre `main`. Sin
      marcar `publish` deja un borrador para revisar.
+   - **Candidata en rama**: ejecutar el mismo workflow sobre `feat/…` o `fixed/…`
+     construye y acepta los instaladores, pero no crea release ni reserva un tag.
+     Los paquetes quedan en los artefactos del workflow para revisión.
 5. El workflow repite la CI y construye el DMG (macOS ARM64), el DEB (Linux x64,
    con instalación limpia en Ubuntu 22.04 y 24.04) y el EXE (Windows x64, con
    instalación y desinstalación en Windows Server 2022).

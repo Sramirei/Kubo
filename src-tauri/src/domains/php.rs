@@ -77,6 +77,7 @@ impl PhpSettings {
     }
 
     /// Directives for the owned PHP-FPM pool.
+    #[cfg(unix)]
     pub(super) fn fpm(&self) -> String {
         let mut lines: String = self
             .values()
