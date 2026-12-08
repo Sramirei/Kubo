@@ -101,7 +101,8 @@ describe('domain workspace', () => {
     await screen.findByText('Puerto ocupado');
     fireEvent.click(screen.getByRole('button', { name: 'Resolución' }));
     await screen.findByText('Cambio propuesto · no aplicado');
-    expect(screen.getByText('Revisa la línea propuesta.')).toBeVisible();
+    // El contenido se monta antes del efecto que abre el diálogo nativo.
+    await waitFor(() => expect(screen.getByText('Revisa la línea propuesta.')).toBeVisible());
     expect(client.applyResolution).not.toHaveBeenCalled();
   });
   it('saves typed PHP limits only while the domain is stopped', async () => {

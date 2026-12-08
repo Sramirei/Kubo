@@ -1574,6 +1574,9 @@ desechables; no se usaron bases personales ni se modificó hosts:
   siguen sin certificar.
 - Interfaz: 169 correctas. Se conserva una operación activa aunque haya más de
   20 entradas recientes; una URL histórica no se presenta como disponibilidad actual.
+- Playwright/Chrome completo: 214 correctas en 4,4 minutos con cuatro workers y
+  `--fully-parallel`, sobre IPC simulado. Se conservan los fallos esperados que
+  documentan brechas; el resultado no certifica esas funciones como implementadas.
 - Scripts: 21 correctas, con rechazo de artefactos corruptos, rutas inválidas,
   duplicados y metadatos de otro commit para GitHub Packages.
 - ESLint, build de producción y Clippy estricto correctos. Los resultados de CI y
