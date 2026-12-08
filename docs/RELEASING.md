@@ -18,7 +18,14 @@
 6. `verify-release.mjs` exige exactamente esos tres instaladores, sus SHA256, la
    versión y que el de Windows venga del mismo commit. Adjunta además
    `SHA256SUMS.txt`, `BUILD.json` y `BUILD-windows.json`.
-7. Probar la instalación en equipos reales y revisar notas y limitaciones.
+7. Al publicar, `publish-packages.mjs` verifica los tres instaladores y metadatos,
+   publica el artefacto OCI `ghcr.io/sramirei/kubo-installers:<versión>` asociado al
+   repositorio y lo descarga por digest. Compara todos los archivos, adjunta
+   `PACKAGES.json` y solo entonces hace pública la prerelease.
+8. En la primera publicación, comprobar en GitHub Packages que la visibilidad del
+   paquete sea pública y verificar una descarga anónima. GitHub crea paquetes nuevos
+   privados por defecto; la asociación al repositorio no cambia su visibilidad.
+9. Probar la instalación en equipos reales y revisar notas y limitaciones.
 
 Un fallo deja la versión sin publicar. Reejecutar puede actualizar un borrador de
 la misma versión; una release publicada no se modifica. No reutilices una versión
@@ -27,7 +34,9 @@ para otro commit.
 ## Reproducibilidad y permisos
 Lockfiles incluidos, toolchain Rust 1.100.1 y Node 22. GitHub Actions usa runners
 estándar de repositorio público. Los jobs de compilación tienen lectura; sólo el
-job que adjunta el borrador tiene contents:write. Ningún PR de fork tiene secretos.
+job que adjunta el borrador tiene `contents:write` y `packages:write`. La publicación
+usa el token efímero de Actions; no se agrega un token personal al repositorio.
+Ningún PR de fork tiene secretos.
 La CI del PR no ejecuta `pull_request_target`. Los artefactos intermedios se
 conservan 14 días; los adjuntos del release siguen su política de GitHub Releases.
 

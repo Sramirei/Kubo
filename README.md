@@ -106,7 +106,7 @@ componentes.
 ## Qué falta
 
 - HTTPS y URLs sin puerto (80/443); nombres con certificado local.
-- Dominios sin Apache con mod_php en proveedores externos, y sitios sin PHP.
+- Ejecución de proyectos Node distintos del script directo Vite y soporte de otros runtimes.
 - Instalar MariaDB desde el catálogo; actualizar y desinstalar componentes.
 - Windows: servidores propios, dominios y MCP.
 - Instaladores para Mac Intel y Linux ARM; firma, notarización y actualizador.

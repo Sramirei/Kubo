@@ -6,7 +6,7 @@ El campo **Tipo de sitio** admite tres opciones. Diseño en el [ADR 0018](adr/00
 
 - **PHP** (predeterminado): el comportamiento descrito en este documento.
 - **Sitio estático**: publica la carpeta compilada que elijas (por ejemplo `dist/`), que necesita `index.html` y no puede contener `package.json`. La opción SPA sirve `index.html` en rutas desconocidas. Solo requiere Apache.
-- **Proxy a un proyecto**: reenvía a un proyecto Vite registrado e iniciado por Kubo; no admite destinos arbitrarios. En **Proyectos → Entorno** activa **Publicar con un dominio de Kubo** con el mismo nombre y puerto, inicia el proyecto y después el dominio. Mientras el dominio lo use, el proyecto no se puede detener. Requiere `mod_proxy_http`, que el Apache propio de Kubo todavía no incluye.
+- **Proxy a un proyecto**: reenvía a un proyecto Vite registrado e iniciado por Kubo; no admite destinos arbitrarios. En **Proyectos → Entorno** activa **Publicar con un dominio de Kubo** con el mismo nombre y puerto, inicia el proyecto y después el dominio. Mientras el dominio lo use, el proyecto no se puede detener. Requiere `mod_proxy_http`, incorporado al empaquetado de 0.3.0-alpha.3; los componentes antiguos necesitan un paquete nuevo.
 
 ## Integración de detección (candidata, 2026-12-07)
 

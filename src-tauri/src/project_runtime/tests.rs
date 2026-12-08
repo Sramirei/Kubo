@@ -405,7 +405,11 @@ fn release_requires_a_dead_supervisor_and_a_free_port() {
     let (_temp, p, m) = fixture();
     let dir = m.root.join(digest(&p.id));
     private_dir(&dir).unwrap();
-    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    // Fuera del rango efímero habitual: las sondas paralelas no deben reutilizar
+    // este puerto como origen TCP justo después de soltar el listener.
+    let listener = (20000..21000)
+        .find_map(|port| TcpListener::bind(("127.0.0.1", port)).ok())
+        .expect("Puerto de prueba disponible");
     let plan = Plan {
         project_id: p.id.clone(),
         input: RuntimeInput {
