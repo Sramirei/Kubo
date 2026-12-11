@@ -1,6 +1,11 @@
 name: Windows installer preview
 on:
   workflow_dispatch:
+    inputs:
+      diagnose_run:
+        description: Optional failed Windows run to inspect its unaccepted installer without rebuilding
+        type: string
+        default: ''
   workflow_call:
   push:
     branches: [main, fixed/windows-installer]
@@ -20,10 +25,41 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: windows-preview-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  group: windows-preview-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}-${{ inputs.diagnose_run || 'build' }}
   cancel-in-progress: true
 jobs:
+  diagnose:
+    if: github.event_name == 'workflow_dispatch' && inputs.diagnose_run != ''
+    runs-on: windows-2022
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-unaccepted-debug-package
+          run-id: ${{ inputs.diagnose_run }}
+          github-token: ${{ github.token }}
+          path: dist-release
+      - run: ./scripts/windows-installer-smoke.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-debug-evidence
+          path: test-results/windows-*
+          if-no-files-found: error
   windows:
+    if: github.event_name != 'workflow_dispatch' || inputs.diagnose_run == ''
     runs-on: windows-2022
     timeout-minutes: 60
     defaults:
