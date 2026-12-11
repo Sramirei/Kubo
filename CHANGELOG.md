@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0-alpha.3 — candidata, 2026-12-08
+## 0.3.0-alpha.3 — 2026-12-11 · alpha publicada
 
 ### Nuevo
 - Distribución: instaladores idénticos en Releases y GitHub Packages (artefacto OCI), con verificación de descarga y digest.
@@ -13,6 +13,14 @@
   origen y opción de importarlos a Kubo (ADR 0017).
 - Dominios: **Editar** cambia carpeta, puerto y proveedor Apache/PHP de un dominio
   detenido.
+
+### Entrega y verificación
+- Instaladores originales del commit `09ff0b9` publicados sin reconstruirlos ni reasignar el tag.
+- Recuperación de publicación mediante ORAS compatible con su acción fijada y gates de identidad/aceptación; procedencia en `RECOVERY.json`.
+- SHA256 y descargas anónimas de Releases y Packages comprobados para los tres instaladores.
+- Windows exige controles reales de la interfaz antes del cierre; conserva evidencia UIA y captura. CDP queda opcional y limitado al runner.
+- La descarga de fuentes Apache usa el archivo oficial conservando versión e integridad.
+- Guías de instalación, bases de datos y estado actualizadas; limitaciones y cuatro brechas esperadas documentadas.
 
 ## 0.3.0-alpha.2 — candidata, 2026-12-07
 

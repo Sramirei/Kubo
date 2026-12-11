@@ -1,0 +1,56 @@
+{
+  "version": "0.3.0-alpha.3",
+  "commit": "09ff0b915c4c826c9a96ec2f2a2f507e4ae258a6",
+  "release": "https://github.com/Sramirei/Kubo/releases/tag/v0.3.0-alpha.3",
+  "package": "ghcr.io/sramirei/kubo-installers@sha256:c94dc8e6314c6b3f5c11027c53c61b5cfebc8af75f73c6d4f8f4f10a6a35a6c3",
+  "anonymousReleaseDownload": true,
+  "anonymousPackagePull": true,
+  "downloads": [
+    {
+      "name": "Kubo_0.3.0-alpha.3_amd64.deb",
+      "sha256": "40807f3385778550c06653a664badc7dcc3f5d0b67a0b2e3dfeeadfa0fe0cc17",
+      "size": 239801826
+    },
+    {
+      "name": "Kubo_0.3.0-alpha.3_aarch64.dmg",
+      "sha256": "67b3b66771c070de18e3f49a049af44cf71c5e53497e73320d6a258a4df34f7b",
+      "size": 48556461
+    },
+    {
+      "name": "Kubo_0.3.0-alpha.3_x64-setup.exe",
+      "sha256": "961d7f348f7d5f5642501fd3e81b430c48980821585efe8e44ce8fecdfc74b2a",
+      "size": 11409998
+    }
+  ],
+  "verifiedAt": "2026-12-11T22:28:43.359Z",
+  "publication": {
+    "version": "0.3.0-alpha.3",
+    "commit": "09ff0b915c4c826c9a96ec2f2a2f507e4ae258a6",
+    "sourceRun": "https://github.com/Sramirei/Kubo/actions/runs/48191771185",
+    "publicationCommit": "cbcaaa7aac782ee4fbd007cdaaa733c9bbd96cfb",
+    "publicationRun": "https://github.com/Sramirei/Kubo/actions/runs/48888224284"
+  },
+  "packages": {
+    "reference": "ghcr.io/sramirei/kubo-installers:0.3.0-alpha.3",
+    "immutable": "ghcr.io/sramirei/kubo-installers@sha256:c94dc8e6314c6b3f5c11027c53c61b5cfebc8af75f73c6d4f8f4f10a6a35a6c3",
+    "version": "0.3.0-alpha.3",
+    "commit": "09ff0b915c4c826c9a96ec2f2a2f507e4ae258a6",
+    "files": {
+      "Kubo_0.3.0-alpha.3_amd64.deb": "40807f3385778550c06653a664badc7dcc3f5d0b67a0b2e3dfeeadfa0fe0cc17",
+      "Kubo_0.3.0-alpha.3_aarch64.dmg": "67b3b66771c070de18e3f49a049af44cf71c5e53497e73320d6a258a4df34f7b",
+      "Kubo_0.3.0-alpha.3_x64-setup.exe": "961d7f348f7d5f5642501fd3e81b430c48980821585efe8e44ce8fecdfc74b2a",
+      "BUILD.json": "d598828b0289ac804b2ffaf53adfa797207598d2a75fc04033a7286fd0980b59",
+      "BUILD-windows.json": "1da8fcfdd539d344e5e957f33b8ee896dc51c9aad63a8c93285b00eefe40cde5",
+      "SHA256SUMS.txt": "09c1c0fbbfe4f3e3febad08f8b6fcacdda3fdefec688c30b3fa65b5dd791d4f9"
+    }
+  },
+  "ci": {
+    "checks": "https://github.com/Sramirei/Kubo/actions/runs/48830776008",
+    "windows": "https://github.com/Sramirei/Kubo/actions/runs/48830775426",
+    "originalWindowsAcceptance": "https://github.com/Sramirei/Kubo/actions/runs/48830789912",
+    "vitestPassed": 169,
+    "scriptTestsPassed": 25,
+    "playwrightConformant": 214,
+    "playwrightExpectedProductGaps": 4
+  }
+}
