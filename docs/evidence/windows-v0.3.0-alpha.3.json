@@ -1,0 +1,24 @@
+{
+  "install": "passed",
+  "windowTitle": "Kubo",
+  "unicodePath": "passed",
+  "uninstall": "passed",
+  "timeline": {
+    "started": "2026-12-11T16:58:14.8542323Z",
+    "readinessChecked": "2026-12-11T16:59:23.4011122Z",
+    "rendererReady": "2026-12-11T16:59:23.4011122Z",
+    "closeRequested": "2026-12-11T16:59:32.5701990Z",
+    "closed": "2026-12-11T16:59:40.1129261Z"
+  },
+  "preservedData": "passed",
+  "hostOS": "GitHub Actions Windows Server 2022; Windows 11 acceptance remains pending",
+  "rendererReady": "passed",
+  "installedDiagnostics": "passed",
+  "normalClose": "passed",
+  "harnessCommit": "4e7d89f93d04b3aba8804082735331285c95eb4b",
+  "buildCommit": "09ff0b915c4c826c9a96ec2f2a2f507e4ae258a6",
+  "sourceRun": "https://github.com/Sramirei/Kubo/actions/runs/48191771185",
+  "acceptanceRun": "https://github.com/Sramirei/Kubo/actions/runs/48830789912",
+  "installerSha256": "961d7f348f7d5f5642501fd3e81b430c48980821585efe8e44ce8fecdfc74b2a",
+  "webviewDebugEnabled": false
+}

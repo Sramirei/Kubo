@@ -1,139 +1,116 @@
-# Versión 0.3.0-alpha.2
+# Instalar Kubo 0.3.0-alpha.3
 
-Primera prerelease conjunta: DMG (macOS ARM 15+), DEB (Ubuntu 22.04/24.04 x64) y
-EXE (Windows x64, vista previa). Descárgalos de
-[Releases](https://github.com/Sramirei/Kubo/releases) cuando aparezca publicada;
-[notas](releases/0.3.0-alpha.2.md). Los pasos de las secciones siguientes valen
-cambiando el número de versión. Las secciones anteriores quedan como historial.
+[Descargas y checksums](https://github.com/Sramirei/Kubo/releases/tag/v0.3.0-alpha.3)
+· [Notas](releases/0.3.0-alpha.3.md) · [Pruebas realizadas](VALIDATION.md).
+Es una alpha sin firma; Windows es una vista previa. No requiere una cuenta,
+Docker, Node, Rust ni compiladores para usar el instalador terminado.
 
-# Windows — preview publicado 0.2.0-alpha.2
+## Descargar y abrir
 
-[Descargar instalador Windows x64](https://github.com/Sramirei/Kubo/releases/download/v0.2.0-alpha.2/Kubo_0.2.0-alpha.2_x64-setup.exe)
-· [Notas, checksum y procedencia](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.2).
-Descarga el EXE y ábrelo desde Windows. Es un preview sin firma, aceptado en
-Windows Server 2022; Windows 11 real sigue pendiente. macOS/Linux conservan
-sus instaladores 0.2.0-alpha.1. [Pruebas de publicación](VALIDATION.md).
+| Sistema | Paquete | Alcance |
+|---|---|---|
+| macOS 15+ Apple Silicon | `Kubo_0.3.0-alpha.3_aarch64.dmg` | Aplicación y stack privado |
+| Ubuntu 22.04 / 24.04 x86_64 | `Kubo_0.3.0-alpha.3_amd64.deb` | Aplicación y stack privado |
+| Windows x64 | `Kubo_0.3.0-alpha.3_x64-setup.exe` | Aplicación y diagnóstico; sin stack propio ni MCP |
 
-Preparación y alcance del paquete de prueba:
+En macOS abre el DMG y copia Kubo a Aplicaciones. El paquete no está firmado ni
+notarizado: las restricciones de apertura del sistema siguen aplicando. En Ubuntu
+abre el DEB con el instalador de paquetes; este resuelve las dependencias de
+escritorio y puede pedir autorización del sistema. En Windows abre el EXE; instala
+por usuario. El bootstrapper de WebView2 necesita internet si falta ese runtime.
 
-Se añade un flujo independiente **Windows installer preview** para NSIS `.exe`
-x64 por usuario. La plataforma objetivo es Windows 11; la aceptación automatizada
-se ejecuta en Windows Server 2022 y no certifica Windows 11. Las descargas de
-macOS/Linux `0.2.0-alpha.1` siguen disponibles como DMG y DEB.
+`SHA256SUMS.txt`, `BUILD.json` y `BUILD-windows.json` identifican los instaladores.
+Los mismos seis archivos se distribuyen en
+[Packages](https://github.com/Sramirei/Kubo/pkgs/container/kubo-installers) como
+artefacto OCI, no como imagen ejecutable. `PACKAGES.json` registra su digest;
+`RECOVERY.json` distingue el commit original del build y el publicador.
 
-El [preview verificado de Windows](https://github.com/Sramirei/Kubo/actions/runs/47549406438)
-pasó instalación, diagnóstico, apertura/cierre y desinstalación conservando datos
-en el runner. Descarga y descomprime su artefacto `installer-windows-x64-preview`
-y abre `Kubo_0.2.0-alpha.2_x64-setup.exe` desde Windows. Es una compilación sin
-firma para pruebas; no implica aceptación de Windows 11 ni del stack propio.
+No se ofrecen instaladores Mac Intel, Linux ARM, RPM ni AppImage aceptada. Linux
+requiere glibc 2.35+; el DEB no está destinado a Alpine/musl. Windows Server 2022
+es el runner probado: todavía falta aceptación en Windows 11 físico.
 
-El artefacto `installer-windows-x64-preview` del workflow contiene el instalador,
-SHA256 y `BUILD-windows.json` con commit y ejecución. Su identidad de prueba no
-autoriza modificar una release pública de la misma versión. WebView2 usa un
-bootstrapper incrustado; si falta el runtime se necesita conexión.
+## Preparar servidores en macOS y Ubuntu
 
-Esta entrega porta la aplicación y el diagnóstico de ejecutables `.exe`. La
-preparación de servidores propios, dominios gestionados y puente MCP siguen
-indisponibles en Windows y se comunican explícitamente. No instala Apache/PHP,
-MySQL o PostgreSQL ni controla instalaciones XAMPP/Laragon existentes. El uso de
-bases de datos conserva sus adaptadores y necesita aceptación por motor.
+1. Abre Kubo. El asistente propone **Apache/PHP y MySQL**; PostgreSQL es opcional.
+2. Revisa versiones, licencias, origen, carpeta privada y puertos.
+3. Elige contraseñas para las bases nuevas y acepta la preparación. Kubo verifica
+   SHA256, extrae y comprueba los ejecutables, inicializa sus datos y arranca los
+   servicios elegidos.
+4. En **Inicio → Instancias propias de Kubo** puedes iniciar, detener, reiniciar,
+   consultar logs y abrir el sitio PHP inicial. **Conectar** prepara el formulario
+   del editor; introduce la contraseña elegida. MySQL usa `root`; PostgreSQL
+   muestra el usuario local de su instancia.
 
-Desde un entorno de desarrollo Windows con los [prerrequisitos Tauri](https://v2.tauri.app/start/prerequisites/):
+Ubuntu incluye Apache/PHP, MySQL y PostgreSQL con bibliotecas privadas: no descarga
+ni compila esos servidores al primer inicio. macOS incluye Apache/PHP y descarga
+MySQL/PostgreSQL seleccionados durante la preparación. Después funcionan localmente.
 
-```powershell
-npm ci
-npm run tauri -- build --bundles nsis --ci
-```
+**Más tarde** permite omitir el asistente. Puedes retomarlo desde **Catálogo**.
+No instala XAMPP, Homebrew ni servidores globales. MariaDB existente se conecta
+mediante el editor MySQL/MariaDB; el catálogo instala MySQL, no MariaDB.
 
-La configuración específica se carga de `src-tauri/tauri.windows.conf.json`.
-No se necesitan Rust/Node/Build Tools para usar el instalador terminado.
-Consulta el estado realmente ejecutado en [VALIDATION.md](VALIDATION.md).
+Las instancias viven en `components` y `services` dentro de los datos privados de
+Kubo. No copian bases ni cambian configuraciones de otros productos. Los puertos
+ocupados se rechazan; las instancias propias usan puertos altos y excluyen el 5432
+personal. No hay autoarranque de servicios por abrir la app.
 
-# Instaladores de prueba 0.2.0-alpha.1
+Repetir la preparación conserva datos y contraseñas existentes; no actualiza ni
+migra instancias automáticamente. Cancelar limpia descargas/extracciones que aún
+no se publicaron y detiene los servicios que corresponden a ese trabajo. Los datos
+ya inicializados se conservan. Un error de inicialización puede dejar registrada
+una instancia incompleta: revisa el diagnóstico y elige otro puerto para reintentar;
+Kubo no borra archivos previos para resolverlo.
 
-La prerelease se prepara con `.deb` para Ubuntu22.04/24.04 x86_64 y `.dmg` para
-macOS Apple Silicon15+. Consulta [TESTING](TESTING.md), las notas de versión y
-[VALIDATION](VALIDATION.md) para resultados reales. En Linux se incluyen los tres
-componentes (Apache/PHP, MySQL y PostgreSQL) y sus bibliotecas privadas: el primer
-inicio no necesita descargar servidores ni compilar. La instalación del `.deb`
-resuelve las dependencias de escritorio mediante el instalador de paquetes del SO.
+La contraseña del asistente no se almacena en configuración, logs ni argumentos.
+Recordar una conexión y reconectarla automáticamente requiere el consentimiento
+separado del editor y su almacén seguro.
 
-Linux x86_64 requiere glibc2.35+; no se ofrece ese paquete para Alpine/musl ni ARM.
-No se publica RPM/AppImage hasta aceptar esos formatos. macOS conserva descarga
-inicial de MySQL/PG y Apache/PHP incluido. La base MySQL elegida no es MariaDB.
+## Usar lo que ya existe
 
-Los apartados siguientes conservan el funcionamiento y la evidencia local B2;
-el estado Linux de la prerelease se registra en la sección más nueva de VALIDATION.
+El diagnóstico detecta instalaciones compatibles. Puedes reutilizar proveedores
+para instancias propias y conectar a bases locales existentes con tus credenciales.
+No adopta procesos externos ni descubre sus contraseñas; su aplicación original
+continúa controlándolos. Los perfiles y su almacenamiento seguro se describen en
+[bases de datos](DATABASES.md).
 
-# Instalar Kubo y preparar el entorno
+En **Dominios locales** puedes ver sitios detectados e importarlos. Los dominios
+propios permiten PHP, carpetas estáticas con fallback SPA opcional y proxy a Vite.
+`.localhost` funciona sin modificar hosts; `.test` requiere autorización explícita
+del sistema. Las URL conservan el puerto. [Guía](DOMAINS.md).
 
-El objetivo es que una persona con un computador nuevo instale Kubo y prepare
-Apache/PHP y una base de datos desde la interfaz, sin instalar XAMPP, Homebrew,
-Docker ni un compilador, y sin escribir comandos. B2 implementa ese flujo para
-macOS Apple Silicon 15 o posterior. Todavía no es una release pública firmada ni
-se ha probado en una VM limpia; ver [VALIDATION](VALIDATION.md).
+## Proyectos y agentes
 
-## Primera apertura
+Registra la carpeta en **Proyectos**. En macOS/Linux, Kubo puede arrancar recetas
+directas de Vite con Node 22.12+ y Vite 8 ya instalados en el equipo/proyecto. No
+instala `node_modules` ni ejecuta comandos arbitrarios. PHP y carpetas ya compiladas
+se publican con Apache. Otros frameworks y runtimes quedan pendientes.
 
-1. Abre la aplicación Kubo. El asistente selecciona **Apache/PHP y MySQL**;
-   puedes añadir PostgreSQL o cambiar la selección.
-2. Revisa versiones, tamaños, licencias, origen, carpeta privada y puertos.
-   Apache/PHP viene incluido. MySQL y PostgreSQL requieren internet durante
-   esta preparación; después los servidores funcionan localmente sin internet.
-3. Escribe una contraseña administrativa para las bases nuevas y acepta
-   explícitamente la instalación. Kubo verifica SHA256, extrae, comprueba los
-   ejecutables, inicializa datos propios y arranca los servicios seleccionados.
-4. Al terminar, ve a **Inicio → Instancias propias de Kubo**. Puedes detener,
-   iniciar, reiniciar, consultar logs y abrir el sitio PHP inicial. «Conectar»
-   prepara la conexión al editor del motor; introduce la contraseña elegida.
-   MySQL utiliza root; PostgreSQL muestra el usuario local de su instancia.
+En **Configuración → Agentes de IA** puedes activar MCP, compartir recursos y
+exportar configuración para clientes compatibles. Cada plan de iniciar/publicar/
+detener exige permiso y aprobación local. Kubo debe permanecer abierto.
+[Conexión, herramientas y límites MCP](MCP.md).
 
-**Más tarde** permite seguir sin instalar. El mismo instalador queda en
-**Catálogo**. Repetirlo conserva los servicios, puertos, datos y contraseñas
-preparados. No actualiza ni migra automáticamente una instancia existente.
+## Límites de esta entrega
 
-Si cancelas, se limpia la descarga/extracción no publicada. Se conservan paquetes
-ya verificados y datos inicializados; los servicios que arrancó ese trabajo se
-detienen cuando corresponde. Si falla la inicialización, la instancia incompleta
-y su puerto permanecen registrados en Inicio. El error explica cómo elegir otro
-puerto para reintentar; no se reinicializan ni borran archivos previos.
+Sin HTTPS, URLs sin puerto, firma/notarización ni actualizador. No hay instalación
+de MariaDB ni actualización/desinstalación de componentes desde el catálogo. El
+flujo empaquetado MCP M2 con cuentas reales de Codex/Claude y los permisos nativos
+siguen pendientes de aceptación. Windows no prepara servidores propios ni gestiona
+dominios, runtimes o MCP; no controla XAMPP/Laragon. Los adaptadores de bases de datos
+requieren sus propias conexiones y aceptación por motor.
+Los respaldos PostgreSQL necesitan herramientas compatibles; descubrirlas desde
+componentes privados en un equipo limpio sigue pendiente de aceptación.
+[Requisitos de respaldos](POSTGRES_BACKUPS.md).
 
-## Aislamiento y convivencia
+Se observaron sondas lentas y arranque de WebView intermitente en intentos del runner
+Windows. El EXE original pasó después la aceptación con interfaz real y cierre
+normal sin depuración; no se ha establecido la causa ni se certifica Windows 11.
+[Estado y trabajo restante](STATUS_2026-12-11.md).
 
-Todo queda dentro de la carpeta de datos de Kubo, en `components` y `services`,
-con permisos privados. No se necesita sudo, no se modifica hosts y no se copian
-bases de XAMPP/Laragon/Postgres.app. Si ya existen servidores, puedes conectarte
-con tus credenciales desde Bases de datos; el instalador crea sus propias
-instancias y detecta conflictos de puerto. Se permiten puertos altos; el puerto
-5432 personal queda expresamente excluido de las instancias gestionadas.
+## Construcción para contribuidores
 
-No se almacena la contraseña del asistente en configuración, logs ni argumentos.
-La conexión automática posterior, si se solicita por separado, usa el mecanismo
-de credenciales del editor y su consentimiento propio.
-
-## Matriz y límites actuales
-
-| Plataforma | Instalación del stack |
-|---|---|
-| macOS Apple Silicon 15+ | Implementada; aceptación real en host macOS 26.4.1 con raíces temporales |
-| macOS Intel | Sin catálogo de bases habilitado ni aceptación real; pendiente |
-| Linux | Sin paquetes de instalación habilitados; detección/conexiones previas continúan |
-| Windows/Laragon | No validado |
-
-MariaDB existente puede abrirse en el editor MySQL/MariaDB; **este asistente instala
-MySQL, no MariaDB**. No hay actualizador, desinstalador de componentes ni pausa
-arbitraria de servidores. Los respaldos PostgreSQL todavía necesitan que el
-resolver encuentre herramientas compatibles; su descubrimiento desde componentes
-privados en una máquina limpia queda pendiente de aceptación. No se anuncia
-paridad completa con XAMPP o phpMyAdmin.
-
-## Construcción por contribuidores
-
-`npm run stack:build` verifica fuentes y construye Apache/PHP en `.kubo-build`.
-La compilación Tauri ejecuta ese paso automáticamente antes de empaquetar macOS.
-Los archivos generados no se añaden a git. Se incluyen el tar verificado y sus
-avisos en `Kubo.app/Contents/Resources/resources/stack`.
-El usuario final recibe esos binarios; nunca ejecuta el script de construcción.
-Las demás plataformas informan que el instalador no está disponible y no reciben
-paquetes inventados. Los paquetes de release necesitan firma/notarización y la
-prueba de máquina limpia antes de publicación.
+Consulta [DEVELOPMENT](DEVELOPMENT.md) y [RELEASING](RELEASING.md).
+`npm run stack:build` verifica las fuentes y construye el stack en `.kubo-build`;
+los resultados no se añaden a Git. Los workflows nativos producen los instaladores
+y verifican sus ejecutables. Esto corresponde al desarrollo: el usuario del
+instalador terminado no construye servidores ni necesita una terminal.

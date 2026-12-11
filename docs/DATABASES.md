@@ -1,11 +1,12 @@
 # Administrador de bases de datos
 
-## Motores locales en código fuente
+## Motores locales en 0.3.0-alpha.3
 
 El selector **Motor** abre el espacio propio de PostgreSQL, SQLite, MySQL/MariaDB
 o MongoDB. Los motores visitados conservan sus sesiones y borradores al cambiar
 la selección. Detectar un servicio no autentica una conexión ni lo inicia.
-Los instaladores alpha publicados son anteriores a esta ampliación.
+Estos espacios están incluidos en [0.3.0-alpha.3](https://github.com/Sramirei/Kubo/releases/tag/v0.3.0-alpha.3);
+no se promete paridad entre motores ni aceptación completa de cada motor en Windows.
 
 | Motor | Acceso y operaciones | Respaldo |
 |---|---|---|
@@ -66,7 +67,7 @@ phpMyAdmin ni conexiones remotas: cada guía distingue formularios, SQL explíci
 restricciones del motor. El mockup permanece como referencia visual.
 
 ## Conectar
-1. Inicia `npm run desktop` desde la raíz y abre Bases de datos → Nueva conexión.
+1. Abre Kubo y entra en Bases de datos → Nueva conexión.
 2. Introduce un nombre, host local (localhost, 127.0.0.1 o ::1), puerto, base,
    usuario y contraseña de una instalación PostgreSQL que ya esté funcionando.
 3. Pulsa Conectar. Kubo autentica y lista solo los objetos accesibles a ese usuario.
@@ -78,8 +79,8 @@ Detectar PostgreSQL no crea una conexión ni inicia el servidor. El puerto prede
 Los hosts remotos todavía se rechazan; el conector actual usa NoTLS solamente en loopback.
 El selector de motor permite cambiar al espacio de SQLite, MySQL/MariaDB o MongoDB sin convertir sus conexiones en PostgreSQL.
 
-«Guardar conexión» guarda la contraseña en Keychain de macOS o Secret Service en
-Linux y activa la conexión automática al iniciar. El secreto nunca se devuelve a
+«Guardar conexión» guarda la contraseña en Keychain de macOS, Secret Service en
+Linux o Windows Credential Manager y activa la conexión automática al iniciar. El secreto nunca se devuelve a
 JavaScript ni se muestra al editar: el campo de contraseña comienza vacío y permite
 reemplazarla. Nombre, host, puerto, base y usuario se guardan en `connections.json`
 dentro del directorio de configuración Tauri de `dev.kubo.desktop`; la contraseña

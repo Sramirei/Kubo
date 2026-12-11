@@ -1,5 +1,48 @@
 # Integración de dominios detectados — 2026-12-07
 
+## Publicación verificada 0.3.0-alpha.3 — 2026-12-11
+
+[Release pública](https://github.com/Sramirei/Kubo/releases/tag/v0.3.0-alpha.3) y
+[Packages público asociado a Kubo](https://github.com/Sramirei/Kubo/pkgs/container/kubo-installers).
+[Registro verificable](evidence/release-v0.3.0-alpha.3.json).
+
+- Build inmutable: `09ff0b915c4c826c9a96ec2f2a2f507e4ae258a6`.
+  Los nueve jobs de construcción/aceptación del [run original](https://github.com/Sramirei/Kubo/actions/runs/48191771185)
+  pasaron; su publicador falló porque la acción de ORAS no incluía la versión elegida.
+- El [publicador corregido](https://github.com/Sramirei/Kubo/actions/runs/48888224284)
+  pasó en `cbcaaa7aac782ee4fbd007cdaaa733c9bbd96cfb`: ORAS 1.3.1 fijado,
+  verificación del borrador/commit/versión/ascendencia/gates, publicación OCI y
+  descarga de sus seis archivos para comparar hashes. No reconstruyó los instaladores.
+- Se descargaron sin autenticación los tres instaladores desde Releases y los
+  seis archivos originales desde GHCR; hashes, tamaños, metadatos y commit del tag
+  correctos. El digest es `sha256:c94dc8e6314c6b3f5c11027c53c61b5cfebc8af75f73c6d4f8f4f10a6a35a6c3`.
+  `PACKAGES.json` identifica los archivos y `RECOVERY.json` separa build y publicador.
+- `hdiutil verify` confirmó el DMG original. La distribución sigue sin firma/notarización.
+- [CI del PR de corrección](https://github.com/Sramirei/Kubo/actions/runs/48830776008):
+  macOS ARM/Intel y Linux correctos; 169 tests de interfaz, 25 de scripts, lint,
+  build y 214 casos Playwright conformes a expectativas. Cuatro casos usan `test.fail()`:
+  alcance completo de servicios, catálogo ampliable de runtimes, respaldos globales
+  y edición global de rutas/puertos. Siguen siendo brechas de producto.
+- Linux ejecutó PostgreSQL desechable, estructura, MCP/almacén nativo y reconexión,
+  Apache/PHP, 14 casos de runtimes y un plan MCP aprobado con Vite/Apache reales,
+  instalación inicial, servicios propios y supervisor compilado. Las pruebas web
+  con IPC simulado no se presentan como evidencia de esos adaptadores nativos.
+- [CI Windows del PR](https://github.com/Sramirei/Kubo/actions/runs/48830775426) correcto:
+  credencial temporal nativa, compilación NSIS y aceptación instalada.
+  El [EXE exacto del release](https://github.com/Sramirei/Kubo/actions/runs/48830789912)
+  pasó además instalación Unicode, diagnóstico, controles React visibles, cierre
+  normal y desinstalación conservando datos SIN flags de depuración.
+  [Resultado](evidence/windows-v0.3.0-alpha.3.json) · [Captura](evidence/windows-v0.3.0-alpha.3.png).
+  El SHA del harness se distingue del build original y del hash del EXE.
+
+En intentos anteriores Windows hubo sondas lentas y WebView vacío, sin causa
+establecida. Los pases posteriores no demuestran un arreglo de producto ni
+certifican Windows 11 físico. La aceptación completa de MCP M2 en la ventana
+empaquetada con cuentas reales de Codex/Claude y permisos de macOS sigue pendiente.
+Esta publicación es alpha, no una declaración de estabilidad o paridad universal.
+
+Las secciones siguientes conservan evidencia histórica; no sustituyen este estado.
+
 Rama `fixed/detected-domains-integration`, basada en la candidata de publicación.
 Recupera `feat/detect-local-domains` sin sustituir los instaladores públicos.
 

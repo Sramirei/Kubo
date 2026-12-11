@@ -29,15 +29,14 @@ La publicación conjunta también guarda los mismos archivos en [GitHub Packages
 
 | Sistema | Archivo | Estado |
 |---|---|---|
-| macOS 15+ Apple Silicon | `Kubo_<versión>_aarch64.dmg` | Alpha, sin firma ni notarización |
-| Ubuntu 22.04 / 24.04 x86_64 | `Kubo_<versión>_amd64.deb` | Alpha, sin firma |
-| Windows x64 | `Kubo_<versión>_x64-setup.exe` | Vista previa, sin firma; sin servidores propios ni dominios |
+| macOS 15+ Apple Silicon | [Kubo_0.3.0-alpha.3_aarch64.dmg](https://github.com/Sramirei/Kubo/releases/download/v0.3.0-alpha.3/Kubo_0.3.0-alpha.3_aarch64.dmg) | Alpha, sin firma ni notarización |
+| Ubuntu 22.04 / 24.04 x86_64 | [Kubo_0.3.0-alpha.3_amd64.deb](https://github.com/Sramirei/Kubo/releases/download/v0.3.0-alpha.3/Kubo_0.3.0-alpha.3_amd64.deb) | Alpha, sin firma |
+| Windows x64 | [Kubo_0.3.0-alpha.3_x64-setup.exe](https://github.com/Sramirei/Kubo/releases/download/v0.3.0-alpha.3/Kubo_0.3.0-alpha.3_x64-setup.exe) | Vista previa, sin firma; sin servidores propios ni dominios |
 
-La versión **0.3.0-alpha.3** prepara las tres plataformas en una sola prerelease. Si
-todavía no aparece en Releases, las publicadas son
-[0.2.0-alpha.1 (macOS y Linux)](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.1) y
-[0.2.0-alpha.2 (Windows)](https://github.com/Sramirei/Kubo/releases/tag/v0.2.0-alpha.2);
-no incluyen las funciones nuevas descritas abajo.
+La versión conjunta publicada es [**0.3.0-alpha.3**](https://github.com/Sramirei/Kubo/releases/tag/v0.3.0-alpha.3).
+Los instaladores y sus metadatos se verificaron mediante descarga pública desde
+Releases y Packages. [Estado actual y pendientes](docs/STATUS_2026-12-11.md).
+Las versiones anteriores conservan sus adjuntos originales.
 
 Instalación paso a paso y límites: [guía de instalación](docs/INSTALLATION.md).
 Para probar y reportar: [guía para testers](docs/TESTING.md).
@@ -85,7 +84,7 @@ Para MySQL/MariaDB, lo más usado de phpMyAdmin: filas y estructura, SQL, CSV,
 - Instancias propias de Apache/PHP, MySQL y PostgreSQL: preparar, iniciar,
   detener, reiniciar y ver logs, con datos separados. [Servicios](docs/SERVICES.md).
 - Los servicios externos se detectan, pero Kubo no los arranca ni los detiene.
-- Agentes de IA mediante MCP, con permisos por recurso. Pueden proponer iniciar, publicar y detener proyectos Vite; cada plan se aprueba o rechaza en Kubo (macOS y Linux, en desarrollo). [MCP](docs/MCP.md).
+- Agentes de IA mediante MCP, con permisos por recurso. Pueden proponer iniciar, publicar y detener proyectos Vite; cada plan se aprueba o rechaza en Kubo (macOS y Linux, experimental). [MCP](docs/MCP.md).
 
 ### Configuración
 
