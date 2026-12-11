@@ -11,6 +11,43 @@ if (Test-Path $installDir) { throw 'Refusing to reuse an existing installation p
 $dataDir = Join-Path $env:APPDATA 'dev.kubo.desktop'
 if (Test-Path $dataDir) { throw 'Refusing to test with an existing Kubo data directory.' }
 $app = $null
+# Windows PowerShell exposes the system UI Automation assemblies without extra packages.
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+$timeline = [ordered]@{ started = [DateTime]::UtcNow.ToString('o') }
+function Save-WindowEvidence([string]$phase) {
+    New-Item -ItemType Directory -Path test-results -Force | Out-Null
+    $record = [ordered]@{ phase = $phase; at = [DateTime]::UtcNow.ToString('o'); timeline = $timeline }
+    try {
+        $app.Refresh()
+        $record.pid = $app.Id
+        $record.exited = $app.HasExited
+        $record.windowHandle = $app.MainWindowHandle.ToInt64()
+        $record.windowTitle = $app.MainWindowTitle
+        $record.responding = $app.Responding
+        $nodes = New-Object System.Collections.ArrayList
+        function Read-UiTree($element, [int]$depth) {
+            if ($null -eq $element -or $depth -gt 12 -or $nodes.Count -ge 250) { return }
+            $value = $element.Current
+            [void]$nodes.Add(@{ depth = $depth; name = $value.Name; type = $value.ControlType.ProgrammaticName; enabled = $value.IsEnabled; offscreen = $value.IsOffscreen })
+            $children = $element.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+            foreach ($child in $children) { Read-UiTree $child ($depth + 1) }
+        }
+        if ($app.MainWindowHandle -ne 0) { Read-UiTree ([System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)) 0 }
+        $record.controls = @($nodes)
+        $record.webviews = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" -OperationTimeoutSec 3 | Select-Object ProcessId, ParentProcessId, Name)
+    } catch { $record.observationError = $_.Exception.Message }
+    try {
+        $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $image = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+        $graphics = [System.Drawing.Graphics]::FromImage($image)
+        try { $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size); $image.Save((Join-Path $PWD "test-results/windows-$phase.png")) }
+        finally { $graphics.Dispose(); $image.Dispose() }
+    } catch { $record.screenshotError = $_.Exception.Message }
+    $record | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 "test-results/windows-$phase.json"
+}
 try {
     $installer = Start-Process -FilePath $installers[0].FullName -ArgumentList @('/S', "/D=$installDir") -Wait -PassThru
     if ($installer.ExitCode -ne 0) { throw "NSIS install failed: $($installer.ExitCode)" }
@@ -30,8 +67,32 @@ try {
     } while ($app.MainWindowHandle -eq 0 -and [DateTime]::UtcNow -lt $deadline)
     if ($app.MainWindowHandle -eq 0 -or $app.MainWindowTitle -ne 'Kubo') { throw 'Kubo window did not open.' }
     $windowTitle = $app.MainWindowTitle
+    # HWND/title can exist while WebView2 and React are still starting. Require real UI.
+    $deadline = [DateTime]::UtcNow.AddSeconds(60)
+    $ready = $false
+    $refreshName = "Actualizar diagn$([char]0x00f3)stico"
+    do {
+        $app.Refresh()
+        if ($app.HasExited) { throw 'Installed app exited before its renderer became ready.' }
+        try {
+            $window = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+            $buttonType = [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+            $refreshCondition = [System.Windows.Automation.AndCondition]::new($buttonType, [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, $refreshName))
+            $homeCondition = [System.Windows.Automation.AndCondition]::new($buttonType, [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty, 'Inicio'))
+            $refresh = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $refreshCondition)
+            $homeButton = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $homeCondition)
+            $ready = $null -ne $refresh -and $null -ne $homeButton -and $refresh.Current.IsEnabled -and !$refresh.Current.IsOffscreen -and !$homeButton.Current.IsOffscreen
+        } catch { $ready = $false }
+        if (!$ready) { Start-Sleep -Milliseconds 250 }
+    } while (!$ready -and [DateTime]::UtcNow -lt $deadline)
+    $timeline.readinessChecked = [DateTime]::UtcNow.ToString('o')
+    if ($ready) { $timeline.rendererReady = $timeline.readinessChecked }
+    Save-WindowEvidence 'before-close'
+    if (!$ready) { throw 'Installed app renderer/diagnostics did not become ready; see UI evidence.' }
+    $timeline.closeRequested = [DateTime]::UtcNow.ToString('o')
     if (!$app.CloseMainWindow()) { throw 'Could not request normal app close.' }
-    if (!$app.WaitForExit(15000)) { throw 'Installed app did not close normally.' }
+    if (!$app.WaitForExit(15000)) { Save-WindowEvidence 'close-timeout'; throw 'Installed app did not close normally; see UI evidence.' }
+    $timeline.closed = [DateTime]::UtcNow.ToString('o')
     $uninstaller = Join-Path $installDir 'uninstall.exe'
     if (!(Test-Path $uninstaller)) { throw 'NSIS uninstaller is missing.' }
     $uninstall = Start-Process -FilePath $uninstaller -ArgumentList '/S' -Wait -PassThru
@@ -46,6 +107,8 @@ try {
         unicodePath = 'passed'
         installedDiagnostics = 'passed'
         windowTitle = $windowTitle
+        rendererReady = 'passed'
+        timeline = $timeline
         normalClose = 'passed'
         uninstall = 'passed'
         preservedData = 'passed'
