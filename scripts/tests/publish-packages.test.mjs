@@ -4,7 +4,14 @@ import {mkdtemp,writeFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
-import {bundle} from '../publish-packages.mjs';
+import {bundle,buildCommit} from '../publish-packages.mjs';
+
+test('recovery distinguishes the installer commit from the publishing workflow commit',()=>{
+ const source='a'.repeat(40),publisher='b'.repeat(40);
+ assert.equal(buildCommit({GITHUB_SHA:publisher}),publisher);
+ assert.equal(buildCommit({GITHUB_SHA:publisher,KUBO_BUILD_COMMIT:source}),source);
+ assert.throws(()=>buildCommit({GITHUB_SHA:publisher,KUBO_BUILD_COMMIT:'main'}));
+});
 
 test('registry bundle requires all three exact installers, checksums and commit identities',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'kubo-bundle-test-'));

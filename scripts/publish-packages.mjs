@@ -8,6 +8,11 @@ import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+export function buildCommit(env){
+ const commit=env.KUBO_BUILD_COMMIT??env.GITHUB_SHA;
+ assert.match(commit??'',/^[a-f0-9]{40}$/,'An immutable build commit is required');
+ return commit;
+}
 export async function bundle(root,version,commit){
  assert.match(version,/^\d+\.\d+\.\d+-alpha\.\d+$/);
  assert.match(commit,/^[a-f0-9]{40}$/);
@@ -37,7 +42,8 @@ export async function bundle(root,version,commit){
 }
 
 async function publish(){
- const {GITHUB_SHA:commit,GITHUB_REPOSITORY:repo,GH_TOKEN:token,GITHUB_ACTOR:actor}=process.env;
+ const commit=buildCommit(process.env);
+ const {GITHUB_REPOSITORY:repo,GH_TOKEN:token,GITHUB_ACTOR:actor}=process.env;
  assert.match(repo??'',/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/);
  assert.ok(token&&actor,'Actions registry credentials required');
  const {version}=JSON.parse(await readFile('package.json','utf8'));

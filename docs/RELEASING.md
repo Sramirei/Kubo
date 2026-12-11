@@ -31,6 +31,20 @@ Un fallo deja la versión sin publicar. Reejecutar puede actualizar un borrador 
 la misma versión; una release publicada no se modifica. No reutilices una versión
 para otro commit.
 
+## Recuperar solo la publicación
+
+Si los nueve jobs de compilación/aceptación pasaron y solo falló `draft`, usa
+**Publish accepted installers** desde `main`, con el ID de **Prepare installers**
+y el SHA completo de sus binarios. No crea instaladores nuevos ni mueve el tag:
+valida los checks originales, la ascendencia en `main`, el borrador, la versión,
+los hashes y ambos `BUILD`. Descarga los mismos adjuntos, verifica Packages y
+publica el borrador. Rechaza releases públicas y commits distintos.
+
+`RECOVERY.json` distingue el commit de los binarios del commit y ejecución que
+recuperaron la publicación. Se conserva `BUILD.json` sin cambiar su procedencia.
+ORAS se fija a 1.3.1, incluido en el catálogo y checksums de la acción fijada;
+que exista una versión más reciente no implica que esa acción la soporte.
+
 ## Reproducibilidad y permisos
 Lockfiles incluidos, toolchain Rust 1.100.1 y Node 22. GitHub Actions usa runners
 estándar de repositorio público. Los jobs de compilación tienen lectura; sólo el
