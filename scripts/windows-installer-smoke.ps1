@@ -62,6 +62,15 @@ try {
     if ($installer.ExitCode -ne 0) { throw "NSIS install failed: $($installer.ExitCode)" }
     $binary = Join-Path $installDir 'kubo.exe'
     if (!(Test-Path $binary)) { throw 'Installed executable is missing.' }
+    # The diagnostic-only workflow also starts on a fresh runner. Warm actual Node
+    # installations before the same strict installed-binary diagnostic assertion.
+    $nodePaths = @((Get-Command node).Source, (Join-Path $env:ProgramFiles 'nodejs/node.exe')) | Select-Object -Unique
+    foreach ($nodePath in $nodePaths) {
+        if (Test-Path $nodePath) {
+            & $nodePath --version
+            if ($LASTEXITCODE -ne 0) { throw "Node warmup failed: $nodePath" }
+        }
+    }
     node scripts/windows-smoke.mjs $binary
     if ($LASTEXITCODE -ne 0) { throw 'Installed executable diagnostics failed.' }
     New-Item -ItemType Directory -Path $dataDir -Force | Out-Null
