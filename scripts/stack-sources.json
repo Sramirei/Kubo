@@ -1,6 +1,6 @@
 {
   "httpd": {
-    "url": "https://downloads.apache.org/httpd/httpd-2.4.71.tar.gz",
+    "url": "https://archive.apache.org/dist/httpd/httpd-2.4.71.tar.gz",
     "sha256": "6b0433674ded858d2ac01e95345935ce127d5d287471762f0a7f10f4969cbfe8"
   },
   "apr": {

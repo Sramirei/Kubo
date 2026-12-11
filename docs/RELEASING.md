@@ -45,6 +45,10 @@ recuperaron la publicación. Se conserva `BUILD.json` sin cambiar su procedencia
 ORAS se fija a 1.3.1, incluido en el catálogo y checksums de la acción fijada;
 que exista una versión más reciente no implica que esa acción la soporte.
 
+Las fuentes fijadas de Apache se obtienen del archivo oficial cuando salen del
+espejo temporal. El cambio de URL de httpd 2.4.71 conserva el SHA-256 comprobado
+`6b0433674ded858d2ac01e95345935ce127d5d287471762f0a7f10f4969cbfe8`.
+
 ## Reproducibilidad y permisos
 Lockfiles incluidos, toolchain Rust 1.100.1 y Node 22. GitHub Actions usa runners
 estándar de repositorio público. Los jobs de compilación tienen lectura; sólo el
