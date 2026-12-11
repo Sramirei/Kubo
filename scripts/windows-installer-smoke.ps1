@@ -12,13 +12,16 @@ $dataDir = Join-Path $env:APPDATA 'dev.kubo.desktop'
 if (Test-Path $dataDir) { throw 'Refusing to test with an existing Kubo data directory.' }
 $app = $null
 $previousBrowserArguments = $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
-$debugReservation = New-Object System.Net.Sockets.TcpListener ([System.Net.IPAddress]::Loopback), 0
-$debugReservation.Start()
-$debugPort = $debugReservation.LocalEndpoint.Port
-$debugReservation.Stop()
+$debugPort = $null
 New-Item -ItemType Directory -Path test-results -Force | Out-Null
 $browserLog = Join-Path $PWD 'test-results/windows-webview.log'
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-address=127.0.0.1 --remote-debugging-port=$debugPort --enable-logging --log-file=`"$browserLog`""
+if ($env:KUBO_TEST_WEBVIEW_DEBUG -eq '1') {
+    $debugReservation = New-Object System.Net.Sockets.TcpListener ([System.Net.IPAddress]::Loopback), 0
+    $debugReservation.Start()
+    $debugPort = $debugReservation.LocalEndpoint.Port
+    $debugReservation.Stop()
+    $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-address=127.0.0.1 --remote-debugging-port=$debugPort --enable-logging --log-file=`"$browserLog`""
+}
 # Windows PowerShell exposes the system UI Automation assemblies without extra packages.
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -55,7 +58,7 @@ function Save-WindowEvidence([string]$phase) {
         finally { $graphics.Dispose(); $image.Dispose() }
     } catch { $record.screenshotError = $_.Exception.Message }
     $record | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 "test-results/windows-$phase.json"
-    node scripts/windows-webview-evidence.mjs $debugPort "test-results/windows-$phase"
+    if ($debugPort) { node scripts/windows-webview-evidence.mjs $debugPort "test-results/windows-$phase" }
 }
 try {
     $installer = Start-Process -FilePath $installers[0].FullName -ArgumentList @('/S', "/D=$installDir") -Wait -PassThru
