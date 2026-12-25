@@ -15,14 +15,16 @@ export function Projects({ client = projectsClient, query = '', onDomain }: {
   const [draft, setDraft] = useState<Project | null>(null);
   const [removing, setRemoving] = useState<ProjectView | null>(null);
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [runtimeId, setRuntimeId] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
     void client.list().then(value => { if (current) setProjects(value); })
-      .catch(failure => { if (current) { setProjects([]); setError(message(failure)); } });
+      .catch(failure => { if (current) setLoadError(message(failure)); });
     return () => { current = false; };
-  }, [client]);
+  }, [client, attempt]);
 
   async function run(action: () => Promise<void>) {
     setBusy(true); setError('');
@@ -49,7 +51,9 @@ export function Projects({ client = projectsClient, query = '', onDomain }: {
       <p>Kubo guarda el comando como referencia y no lo ejecuta.</p>
       <div className="projects-actions"><button type="button" disabled={busy} onClick={() => setDraft(null)}>Cancelar</button><button disabled={busy}>Guardar proyecto</button></div>
     </form>}
-    {!projects ? <p role="status">Cargando proyectos…</p> : !projects.length ? <p className="projects-empty">Todavía no has agregado proyectos. Registrar una carpeta no modifica sus archivos.</p>
+    {!projects && loadError ? <div className="projects-unread"><p role="alert" className="projects-error">No se pudieron leer los proyectos. {loadError}</p>
+      <button type="button" onClick={() => { setLoadError(''); setAttempt(value => value + 1); }}>Reintentar</button></div>
+      : !projects ? <p role="status">Cargando proyectos…</p> : !projects.length ? <p className="projects-empty">Todavía no has agregado proyectos. Registrar una carpeta no modifica sus archivos.</p>
       : !visible.length ? <p>Ningún proyecto coincide con la búsqueda.</p> : <ul className="projects-list">{visible.map(item => <li key={item.id}>
         <div><h3>{item.name}</h3><p><code>{item.path}</code></p>
           <p>{item.available ? [item.technology, ...item.technologies.filter(value => value !== item.technology)].filter(Boolean).join(' · ') || 'Tecnología sin detectar' : 'La carpeta no está disponible'}</p>

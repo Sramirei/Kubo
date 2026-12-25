@@ -35,3 +35,8 @@ en un puerto. Una búsqueda no hace aparecer herramientas ausentes. Si no se
 detecta ninguna instalación, se muestra un estado vacío distinto de una búsqueda
 sin coincidencias. Herramientas conserva el informe completo de detección,
 incluyendo resultados no encontrados o sin verificar.
+
+Una lectura fallida nunca se presenta como lista vacía: el estado vacío aparece solo
+después de leer correctamente. Los textos de error usan `--danger`, con contraste
+mínimo de 4,5:1 comprobado en `src/styles.test.ts`. Los pendientes del roadmap no se
+anuncian en la interfaz.

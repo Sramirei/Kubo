@@ -154,8 +154,9 @@ function MongoConnection({ connection, client, query, profileBusy, isSaved, onRe
   onRemember(): void;
   onDisconnect(): void;
 }) {
-  const [databases, setDatabases] = useState<string[]>([]);
-  const [catalog, setCatalog] = useState<{ database: string; result: Catalog }>();
+  const [databases, setDatabases] = useState<string[] | null>(null);
+  // result null: the read failed, which is not the same as an empty database.
+  const [catalog, setCatalog] = useState<{ database: string; result: Catalog | null }>();
   const [database, setDatabase] = useState('');
   const [collection, setCollection] = useState('');
   const [revision, setRevision] = useState(0);
@@ -189,7 +190,7 @@ function MongoConnection({ connection, client, query, profileBusy, isSaved, onRe
     if (!database) return;
     let alive = true;
     void client.catalog(id, database).then(result => { if (alive) setCatalog({ database, result }); })
-      .catch(reason => { if (alive) { setCatalog({ database, result: { databases: [], collections: [] } }); setError(errorMessage(reason)); } });
+      .catch(reason => { if (alive) { setCatalog({ database, result: null }); setError(errorMessage(reason)); } });
     return () => { alive = false; };
   }, [client, id, database, revision]);
 
@@ -207,12 +208,13 @@ function MongoConnection({ connection, client, query, profileBusy, isSaved, onRe
     else onDisconnect();
   }
 
-  const objects = catalog?.database === database ? catalog.result.collections : undefined;
+  const objects = catalog?.database === database ? catalog.result?.collections : undefined;
+  const collectionsFailed = catalog?.database === database && !catalog.result;
   const selection = objects?.find(item => item.name === collection);
   const target = selection ? { database, collection } : undefined;
   const draftKey = target ? JSON.stringify(target) : '';
   const search = query.trim().toLocaleLowerCase();
-  const visibleDatabases = databases.filter(name => !search || name === database || name.toLocaleLowerCase().includes(search));
+  const visibleDatabases = (databases ?? []).filter(name => !search || name === database || name.toLocaleLowerCase().includes(search));
   const visibleCollections = objects?.filter(item => !search || namespace({ database, collection: item.name }).toLocaleLowerCase().includes(search));
   const system = ['admin', 'config', 'local'].includes(database.toLowerCase());
 
@@ -240,11 +242,12 @@ function MongoConnection({ connection, client, query, profileBusy, isSaved, onRe
                   <span>{item.name}</span>{kind && <small aria-hidden="true">{kind}</small>}
                 </button>;
               })}
-              {!objects && <p className="db-empty" role="status">Cargando colecciones…</p>}
+              {collectionsFailed && <p className="db-empty">No se pudieron leer las colecciones</p>}
+              {!objects && !collectionsFailed && <p className="db-empty" role="status">Cargando colecciones…</p>}
               {objects && !visibleCollections?.length && <p className="db-empty">No hay colecciones visibles</p>}
             </div>}
           </div>)}
-          {!visibleDatabases.length && <p className="db-empty">No hay bases visibles</p>}
+          {!databases ? <p className="db-empty">No se pudieron leer las bases</p> : !visibleDatabases.length && <p className="db-empty">No hay bases visibles</p>}
         </div>}
         <div className="db-operation-bar">
           <button type="button" onClick={() => setCreate(true)} disabled={busy}><FolderPlus size={14} aria-hidden="true"/> Nueva colección</button>

@@ -7,7 +7,7 @@
   --surface: #202226; --sidebar: #292c31; --panel: #292c31;
   --elevated: #32353b; --border: #ffffff14; --text: #eeeef1;
   --muted: #b6b8c0; --accent: #c0acff; --success: #84d6a3;
-  --warning: #e7c78a; --focus: #c0acff;
+  --warning: #e7c78a; --danger: #f3b3b3; --focus: #c0acff;
 }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 360px; }

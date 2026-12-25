@@ -56,6 +56,22 @@ describe('MongoDB workspace', () => {
     expect(api.find).toHaveBeenCalledWith(expect.objectContaining({ target: source, offset: 0, filter: '{}', projection: '{}', sort: '{}' }));
   });
 
+  it('distinguishes a failed catalog read from an empty server', async () => {
+    const api = fixture();
+    vi.mocked(api.catalog).mockRejectedValueOnce('Permiso denegado.');
+    render(<MongoWorkspace query="" client={api}/>);
+    fireEvent.click(screen.getByRole('button', { name: 'Nueva conexión MongoDB' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Conectar' }));
+    expect(await screen.findByText('No se pudieron leer las bases')).toBeVisible();
+    expect(screen.queryByText('No hay bases visibles')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar catálogo' }));
+    const database = await screen.findByRole('button', { name: 'laboratorio' });
+    vi.mocked(api.catalog).mockRejectedValueOnce('Permiso denegado.');
+    fireEvent.click(database);
+    expect(await screen.findByText('No se pudieron leer las colecciones')).toBeVisible();
+    expect(screen.queryByText('No hay colecciones visibles')).not.toBeInTheDocument();
+  });
+
   it('retains canonical text for a conditional replacement and shows actual error', async () => {
     const api = fixture();
     vi.mocked(api.mutate).mockRejectedValue('El documento cambió. Vuelve a consultarlo.');

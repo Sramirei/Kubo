@@ -40,6 +40,7 @@ export function DomainWorkspace({ client = domainsClient, query = '', projects =
   const [domains, setDomains] = useState<DomainStatus[]>([]);
   const [providers, setProviders] = useState<DomainProvider[]>([]);
   const [loading, setLoading] = useState(true);
+  const [unread, setUnread] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [creating, setCreating] = useState<SiteDraft | null>(null);
@@ -63,7 +64,7 @@ export function DomainWorkspace({ client = domainsClient, query = '', projects =
         const provider = detected.find(p => p.available);
         if (folder && provider) setCreating(newDraft({ domain: '', projectPath: folder, port: freePort(items), providerId: provider.id }));
         else if (folder) setError('Para crear el dominio se necesita Apache y PHP compatibles.');
-      } catch (e) { if (!disposed) setError(errorText(e)); }
+      } catch (e) { if (!disposed) { setError(errorText(e)); setUnread(true); } }
       finally { if (!disposed) setLoading(false); }
     }
     void client.detect().then(report => { if (!disposed) setFound(report); })
@@ -80,7 +81,7 @@ export function DomainWorkspace({ client = domainsClient, query = '', projects =
   }, [busy, loading, client, domains]);
   async function run(action: () => Promise<void>) {
     setBusy(true); setError('');
-    try { await action(); setDomains(await client.list()); await client.detect().then(setFound, () => undefined); }
+    try { await action(); setDomains(await client.list()); setUnread(false); await client.detect().then(setFound, () => undefined); }
     catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
   }
@@ -102,13 +103,13 @@ export function DomainWorkspace({ client = domainsClient, query = '', projects =
   }
   return <div className="domain-workspace">
     <section className="panel" aria-label="Dominios de Kubo">
-      <div className="panel-heading"><div className="panel-title"><Globe size={19} aria-hidden="true" /><h2>Dominios de Kubo</h2><span className="count">{domains.length}</span></div><div className="group-actions">
+      <div className="panel-heading"><div className="panel-title"><Globe size={19} aria-hidden="true" /><h2>Dominios de Kubo</h2>{!loading && !unread && <span className="count">{domains.length}</span>}</div><div className="group-actions">
         <Action tip="Actualizar dominios e instalaciones Apache/PHP" disabled={busy || loading} onClick={() => void run(async () => { setProviders(await client.providers()); })}><RefreshCw size={14} aria-hidden="true" />Actualizar</Action>
         <Action tip={providers.length ? 'Publicar una carpeta PHP, un sitio compilado o un proyecto en marcha' : 'Se necesita Apache; revisa las instalaciones detectadas'} disabled={busy || loading || !providers.length} onClick={() => { setError(''); setCreating(newDraft({ domain: '', projectPath: '', port: freePort(domains), providerId: (usable[0] ?? providers[0]).id, kind: usable.length ? 'php' : 'static' })); }}><Plus size={15} aria-hidden="true" />Nuevo dominio</Action>
       </div></div>
       {error && <div className="domain-error" role="alert">{error}</div>}
       {busy && <p role="status">Procesando la acción…</p>}
-      {loading ? <p role="status">Revisando dominios…</p> : !domains.length ? <div className="empty-projects"><Globe size={28} aria-hidden="true" /><h3>No hay dominios guardados</h3><p>Publica una carpeta PHP, un sitio compilado o un proyecto en marcha con un nombre como mi-app.localhost.</p></div> : !visible.length ? <p>No hay dominios que coincidan con la búsqueda.</p> : <div className="domain-list">{visible.map(d => <article className="domain-row" key={d.config.domain}>
+      {loading ? <p role="status">Revisando dominios…</p> : unread ? <p>No se pudieron leer los dominios guardados. Usa Actualizar para reintentar.</p> : !domains.length ? <div className="empty-projects"><Globe size={28} aria-hidden="true" /><h3>No hay dominios guardados</h3><p>Publica una carpeta PHP, un sitio compilado o un proyecto en marcha con un nombre como mi-app.localhost.</p></div> : !visible.length ? <p>No hay dominios que coincidan con la búsqueda.</p> : <div className="domain-list">{visible.map(d => <article className="domain-row" key={d.config.domain}>
         <div className="domain-info"><h3>{d.config.domain}</h3><p className="domain-path">{kindOf(d) === 'proxy' && 'Proyecto: '}{d.config.documentRoot}</p><div className="domain-meta"><span className={`badge ${running(d) ? 'detected' : ''}`}>{running(d) ? readyText[kindOf(d)] : d.state === 'error' ? 'Error al iniciar' : 'Detenido'}</span>{kindOf(d) === 'static' && <span>Sitio estático</span>}{d.config.target?.kind === 'static' && d.config.target.spa && <span>SPA</span>}{kindOf(d) === 'proxy' && <span>Proxy a proyecto</span>}<span>HTTP · {d.config.port}</span><span>{d.resolution === 'browser_localhost' ? 'Resolución .localhost del navegador' : d.resolution === 'hosts_entry_present' ? 'Entrada local encontrada' : d.resolution === 'hosts_conflict' ? 'Conflicto de resolución' : 'Resolución pendiente'}</span></div>{running(d) && <div><code>{d.url}</code><Action aria-label={`Abrir ${d.url}`} tip="Abrir el dominio validado en el navegador del sistema" disabled={busy||!['browser_localhost','hosts_entry_present'].includes(d.resolution)} onClick={()=>void run(()=>client.open(d.config.domain))}>Abrir en navegador</Action></div>}{d.error && <p className="domain-error" role="alert">{d.error}</p>}</div>
         <div className="domain-actions"><Action tip={running(d) ? 'Detener únicamente el Apache iniciado por Kubo' : startTip[kindOf(d)]} disabled={busy} onClick={() => void run(async () => { const result = running(d) ? await client.stop(d.config.domain) : await client.start(d.config.domain); if (result.error) setError(result.error); })}>{running(d) ? <Square size={13} aria-hidden="true" /> : <Play size={13} aria-hidden="true" />}{running(d) ? 'Detener' : 'Iniciar'}</Action>
         <Action tip="Revisar la resolución del nombre y cambios propuestos del sistema" disabled={busy} onClick={() => void run(async () => { setPlan(await client.resolutionPlan(d.config.domain)); })}>Resolución</Action>
@@ -117,7 +118,7 @@ export function DomainWorkspace({ client = domainsClient, query = '', projects =
         <Action tip="Ver la salida reciente del Apache de este dominio" disabled={busy} onClick={() => void run(async () => { setLogs({ domain: d.config.domain, text: await client.logs(d.config.domain) }); })}>Logs</Action>
         <Action tip={running(d) ? 'Detén el dominio antes de eliminar su configuración' : 'Eliminar solo la configuración de Kubo; conservar el proyecto'} aria-label={`Eliminar configuración de ${d.config.domain}`} disabled={busy || running(d)} onClick={() => setRemove(d.config.domain)}><Trash2 size={14} aria-hidden="true" /></Action></div>
       </article>)}</div>}
-      {!loading && !usable.length && <p className="domain-note">{providers.length ? 'Ningún Apache detectado tiene PHP compatible: puedes crear sitios estáticos y proxy.' : 'No se encontró Apache compatible. Instala o prepara un proveedor fuera de Kubo y vuelve a actualizar.'}</p>}
+      {!loading && !unread && !usable.length && <p className="domain-note">{providers.length ? 'Ningún Apache detectado tiene PHP compatible: puedes crear sitios estáticos y proxy.' : 'No se encontró Apache compatible. Consulta en Catálogo si se puede instalar en este equipo, o usa uno propio, y vuelve a actualizar.'}</p>}
       {providers.filter(p => !p.available).map(p => <p className="domain-note" key={p.id}>{p.label}: {p.reason}</p>)}
       <p className="domain-note">Los dominios usan HTTP en un puerto local. En sitios PHP, iniciar ejecuta el código del proyecto y las carpetas con public/index.php se publican desde public/. Los sitios estáticos publican solo la carpeta compilada que elijas.</p>
     </section>

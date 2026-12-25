@@ -148,4 +148,10 @@ describe('environment dashboard', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
+  it('does not describe the whole app as a read-only diagnostic', async () => {
+    render(<App inspect={async () => report} />);
+    await screen.findByRole('heading', { name: 'MySQL' });
+    expect(screen.queryByText('Diagnóstico de solo lectura')).not.toBeInTheDocument();
+  });
+
 });

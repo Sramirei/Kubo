@@ -12,3 +12,9 @@ it('shows real folders and remembers the start section', async () => {
   fireEvent.change(screen.getByLabelText('Sección al abrir Kubo'), { target: { value: 'Proyectos' } });
   expect(startSection()).toBe('Proyectos');
 });
+
+it('reports a failed folder lookup instead of blaming the web view', async () => {
+  render(<Settings sections={['Inicio']} locations={async () => { throw new Error('Sin permiso.'); }} />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Sin permiso.');
+  expect(screen.queryByText(/se muestran en la aplicación de escritorio/)).not.toBeInTheDocument();
+});

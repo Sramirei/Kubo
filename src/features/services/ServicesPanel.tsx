@@ -35,7 +35,7 @@ export function ServicesPanel({client=servicesClient,onConnect}:{client?:Service
   {!available&&<p>La gestión real está disponible en la aplicación de escritorio para macOS y Linux.</p>}
   {loading&&<p role="status">Buscando proveedores para instancias propias…</p>}
   {error&&<p role="alert" className="owned-error">{error}</p>}
-  {!loading&&!error&&available&&!providers.length&&<p>No hay proveedores compatibles. Se requiere PostgreSQL 14–18 o Apache con mod_php instalado. El instalador todavía no está disponible.</p>}
+  {!loading&&!error&&available&&!providers.length&&<p>No hay proveedores compatibles. Se requiere PostgreSQL 14–18 o Apache con mod_php instalado. Consulta en Catálogo qué se puede instalar en este equipo.</p>}
   {!items.length&&!loading&&!error&&<p>No has preparado instancias propias.</p>}
   <div className="owned-list">{items.map(s=><article key={s.config.id} className="owned-card"><div><h3>{s.config.name}</h3><p>{s.config.kind==='postgres'?'PostgreSQL':s.config.kind==='mysql'?'MySQL':'Apache/PHP'} · 127.0.0.1:{s.config.port}</p><p role="status">{states[s.state]}{s.healthy?' · Salud comprobada al arrancar':''}</p>{s.config.kind!=='apache'&&<p>Base: {s.config.kind==='postgres'?'postgres':'sin seleccionar'} · Usuario: {s.config.user}</p>}{s.error&&<p className="owned-error">{s.error}</p>}</div><div className="owned-actions">
    <Action tip="Iniciar esta instancia propia." aria-label={`Iniciar ${s.config.name}`} disabled={busy||s.state==='running'||s.state==='preparing'||s.state==='starting'} onClick={()=>void act(s.config.id,'start')}>Iniciar</Action>
@@ -45,7 +45,7 @@ export function ServicesPanel({client=servicesClient,onConnect}:{client?:Service
    {s.config.kind!=='apache'&&onConnect&&<Action tip="Abrir el formulario de conexión; introduce la contraseña elegida al preparar la instancia." disabled={busy||s.state!=='running'} onClick={()=>onConnect(s.config)}>Conectar</Action>}
    {s.config.kind==='apache'&&s.state==='running'&&<Action tip="Abrir el sitio propio en tu navegador del sistema." aria-label={`Abrir sitio de ${s.config.name}`} disabled={busy} onClick={()=>void work(()=>client.open(s.config.id))}>Abrir sitio</Action>}
   </div></article>)}</div>
-  <p className="panel-note">Sin autoarranque al abrir Kubo. Detener y reiniciar conservan los datos. Instala componentes compatibles desde Catálogo. MariaDB y pausa segura siguen pendientes.</p>
+  <p className="panel-note">Sin autoarranque al abrir Kubo. Detener y reiniciar conservan los datos. Instala componentes compatibles desde Catálogo.</p>
   {create&&<Modal title="Preparar instancia propia" busy={busy} onClose={()=>{setCreate(false);setPassword('');}}><form onSubmit={event=>{event.preventDefault();void work(async()=>{try{await client.provision({name,providerId,port,password});setCreate(false);setName('');}finally{setPassword('');}});}}>
    <p>Se creará una instancia nueva en la carpeta privada de Kubo. No usa ni modifica las bases de tu instalación existente.</p>
    <div className="db-form-grid"><label>Nombre de instancia<input required maxLength={80} disabled={busy} value={name} onChange={e=>setName(e.target.value)}/></label>

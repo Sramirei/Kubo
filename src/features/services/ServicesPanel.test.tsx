@@ -30,3 +30,9 @@ it('opens owned Apache through a typed native command instead of an unmanaged wi
  render(<ServicesPanel client={client}/>);fireEvent.click(await screen.findByRole('button',{name:'Abrir sitio de QA propia'}));
  await waitFor(()=>expect(client.open).toHaveBeenCalledWith(service.config.id));
 });
+it('points to the catalog without denying the installer or listing pending work',async()=>{
+ const client=fixture();client.list.mockResolvedValue([]);client.providers.mockResolvedValue([]);render(<ServicesPanel client={client}/>);
+ expect(await screen.findByText(/No hay proveedores compatibles/)).toHaveTextContent('Catálogo');
+ expect(screen.queryByText(/instalador todavía no está disponible/)).not.toBeInTheDocument();
+ expect(screen.queryByText(/siguen pendientes/)).not.toBeInTheDocument();
+});

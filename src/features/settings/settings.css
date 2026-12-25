@@ -7,3 +7,4 @@
 .preferences dt { font-weight: 600; margin-bottom: 4px; }
 .preferences dd { margin: 0; overflow-wrap: anywhere; text-align: left; }
 .preferences p { font-size: 13px; }
+.settings-error { color: var(--danger); overflow-wrap: anywhere; }

@@ -1,5 +1,15 @@
 # Changelog
 
+## Sin publicar
+
+### Corregido
+- Proyectos, Dominios, Configuración, PostgreSQL y MongoDB ya no muestran una lista
+  vacía cuando la lectura falla: indican el error y cómo reintentar.
+- Inicio muestra los últimos proyectos registrados en lugar de un texto fijo.
+- Los errores de Proyectos, servicios e instalador usan un color legible común.
+- Inicio, servicios y dominios ya no niegan el instalador ni describen Kubo como
+  un diagnóstico de solo lectura.
+
 ## 0.3.0-alpha.3 — 2026-12-11 · alpha publicada
 
 ### Nuevo

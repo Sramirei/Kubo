@@ -24,3 +24,10 @@ it('shows a failed automatic connection and allows explicit retry without a loop
  await screen.findByRole('button',{name:'public.usuarios'});
  await waitFor(()=>expect(client.reconnectProfile).toHaveBeenCalledTimes(2));
 });
+it('does not claim there are no connections when saved profiles cannot be read',async()=>{
+ const client=api();vi.mocked(client.profiles).mockRejectedValue('Perfiles dañados');
+ render(<DatabaseWorkspace client={client} query=""/>);
+ expect(await screen.findByText('Perfiles dañados')).toBeInTheDocument();
+ expect(screen.getByText('No se pudieron leer las conexiones guardadas')).toBeInTheDocument();
+ expect(screen.queryByText('No hay conexiones')).not.toBeInTheDocument();
+});

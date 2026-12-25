@@ -49,6 +49,17 @@ describe('domain workspace', () => {
     await screen.findByText('No se detectaron otros dominios locales fuera de Kubo.');
     expect(screen.queryByText('existente.test')).not.toBeInTheDocument();
   });
+  it('does not present a failed read as an empty list and recovers with Actualizar', async () => {
+    const client = fixture();
+    vi.mocked(client.list).mockRejectedValueOnce(new Error('Configuración dañada.')).mockResolvedValue([item]);
+    render(<DomainWorkspace client={client} />);
+    expect(await screen.findByText('Configuración dañada.')).toBeVisible();
+    expect(screen.queryByText('No hay dominios guardados')).not.toBeInTheDocument();
+    expect(screen.queryByText(/No se encontró Apache compatible/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar' }));
+    expect(await screen.findByText('app.localhost')).toBeVisible();
+    expect(screen.queryByText('Configuración dañada.')).not.toBeInTheDocument();
+  });
   it('rejects browser calls without inventing domains', async () => {
     await expect(domainsClient.list()).rejects.toThrow('Abre Kubo como aplicación de escritorio');
   });

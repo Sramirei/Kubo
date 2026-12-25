@@ -36,3 +36,14 @@ it('registers a folder, offers a domain and removes only the reference after con
 it('does not invent projects outside the desktop app', async () => {
   await expect(projectsClient.list()).rejects.toThrow('Abre Kubo como aplicación de escritorio');
 });
+
+it('does not present a failed read as an empty registry and retries', async () => {
+  const client = fixture();
+  vi.mocked(client.list).mockRejectedValueOnce(new Error('Registro dañado.')).mockResolvedValue([saved]);
+  render(<Projects client={client} onDomain={vi.fn()} />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Registro dañado.');
+  expect(screen.queryByText(/Todavía no has agregado proyectos/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+  expect(await screen.findByText('Tienda')).toBeVisible();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});

@@ -14,7 +14,7 @@
 .installer-consent { display:flex!important;align-items:flex-start;gap:10px;line-height:1.7;font-size:13px;margin:16px 0; }
 .installer-destination { overflow-wrap:anywhere;font-size:12px; }
 .installer-actions { display:flex;flex-wrap:wrap;gap:10px;margin:14px 0; }
-.installer-error { color:var(--danger,#df7979);white-space:pre-wrap;overflow-wrap:anywhere; }
+.installer-error { color:var(--danger);white-space:pre-wrap;overflow-wrap:anywhere; }
 .installer-step { display:flex;flex-wrap:wrap;align-items:center;gap:10px;border-top:1px solid var(--border);padding:13px 0;font-size:13px; }
 .installer-step>p { flex-basis:100%;margin:0; }
 .installer-step progress { max-width:220px;height:8px;accent-color:var(--accent); }

@@ -41,6 +41,7 @@ export function DatabaseWorkspace({ client = databaseClient, query, backups = da
   const [tab, setTab] = useState<Tab>('Datos');
   const [profileErrors,setProfileErrors]=useState<Record<string,string>>({});
   const [profiles,setProfiles]=useState<ConnectionProfile[]>([]);
+  const [profilesUnread,setProfilesUnread]=useState(false);
   const [reconnectProfile,setReconnectProfile]=useState<ConnectionProfile|undefined>();
   const [showCreator,setShowCreator]=useState(false);
   const [creatorSchema,setCreatorSchema]=useState('public');
@@ -88,7 +89,7 @@ export function DatabaseWorkspace({ client = databaseClient, query, backups = da
     let disposed=false;const revision=profileRevision.current;
     void (async()=>{
       let stored:ConnectionProfile[];
-      try{stored=await client.profiles();}catch(error){if(!disposed&&revision===profileRevision.current)setError(errorMessage(error));return;}
+      try{stored=await client.profiles();}catch(error){if(!disposed&&revision===profileRevision.current){setError(errorMessage(error));setProfilesUnread(true);}return;}
       if(disposed||revision!==profileRevision.current)return;
       setProfiles(stored);
       if(!stored.some(profile=>profile.autoConnect))return;
@@ -114,7 +115,7 @@ export function DatabaseWorkspace({ client = databaseClient, query, backups = da
   async function remember(info:ConnectionInfo, id?:string) {
     ++profileRevision.current;
     const profileId=id??crypto.randomUUID();
-    try {setProfiles(await client.rememberConnection(info.id,profileId));setProfileErrors(items=>{const next={...items};delete next[profileId];return next;});}catch(error){setError(`Conectado, pero no se pudo guardar la contraseña para reconectar. ${errorMessage(error)}`);}
+    try {setProfiles(await client.rememberConnection(info.id,profileId));setProfilesUnread(false);setProfileErrors(items=>{const next={...items};delete next[profileId];return next;});}catch(error){setError(`Conectado, pero no se pudo guardar la contraseña para reconectar. ${errorMessage(error)}`);}
   }
   async function loadCatalog(id: string) {
     const request = (catalogRequests.current.get(id) ?? 0) + 1;
@@ -331,7 +332,7 @@ export function DatabaseWorkspace({ client = databaseClient, query, backups = da
   return <section className="db-workspace" aria-label="Administrador de bases de datos">
     <div className="db-workspace-actions"><Action tip="Conectar a una base PostgreSQL existente" className="db-primary" disabled={busy} onClick={() => void openConnection()}><Plus size={15} />Nueva conexión</Action></div>
     <AgentDrafts client={client} blocked={busy} onBusy={setBusy} onTransaction={(id,open)=>updateSession(id,{transactionOpen:open})} onChanged={id=>{setPage(null);setSelected(null);void loadCatalog(id).catch(error=>setError(errorMessage(error)));}} confirm={message=>confirm(message)}/>
-    <div className="db-layout"><ConnectionTree profiles={profiles} profileErrors={profileErrors} onReconnect={profile=>void reconnectSaved(profile)} onEditProfile={profile=>void openConnection(profile)} onForget={profile=>void forgetProfile(profile)} onDatabase={name=>void switchDatabase(name)} onDatabaseSummary={operations=>void databaseSummary(operations)} sessions={sessions} connection={connection} table={table} query={query} busy={busy} onChooseConnection={id => void selectConnection(id)} onRemoveConnection={id => void removeConnection(id)} onChooseTable={target => void chooseTable(target)} onTableAction={tableAction} />
+    <div className="db-layout"><ConnectionTree profiles={profiles} profilesUnread={profilesUnread} profileErrors={profileErrors} onReconnect={profile=>void reconnectSaved(profile)} onEditProfile={profile=>void openConnection(profile)} onForget={profile=>void forgetProfile(profile)} onDatabase={name=>void switchDatabase(name)} onDatabaseSummary={operations=>void databaseSummary(operations)} sessions={sessions} connection={connection} table={table} query={query} busy={busy} onChooseConnection={id => void selectConnection(id)} onRemoveConnection={id => void removeConnection(id)} onChooseTable={target => void chooseTable(target)} onTableAction={tableAction} />
       <div className="db-main">{!current ? <div className="db-welcome"><h2>{sessions.length ? 'Selecciona una conexión' : 'Conecta una base de datos'}</h2><p>{sessions.length ? 'Elige una conexión del panel lateral para explorar sus tablas.' : 'Añade una conexión con el usuario y los permisos que quieras utilizar.'}</p></div> : <>
         <div className="db-pane-heading"><div><h2><button className="db-breadcrumb" aria-label={`Resumen de la base ${current.info.database}`} disabled={busy} onClick={()=>void databaseSummary()}>{current.info.database}</button>{table ? ` / ${table.schema}.${table.name}` : ''}</h2><small>PostgreSQL {current.info.version} · {current.info.user}{current.transactionOpen ? ' · Transacción SQL abierta' : ''}</small></div><div className="db-operation-bar"><Action tip="Actualizar el listado y los datos de la tabla" disabled={busy} onClick={() => void refresh()} aria-label="Actualizar tablas"><RefreshCw size={15} />Actualizar</Action><Action tip="Cerrar la sesión conservando el perfil guardado y la base de datos" disabled={busy} onClick={() => void removeConnection(current.info.id,false)} aria-label="Desconectar"><Unplug size={15} />Desconectar</Action></div></div>
         <div className="db-tabs" role="tablist" aria-label="Vista de base de datos">{(['Datos', 'Estructura', 'SQL', 'Insertar', 'Importar', 'Exportar', 'Operaciones', 'Respaldos', 'Administración'] as const).map(name => <button key={name} role="tab" aria-selected={tab === name} disabled={busy || (!['SQL','Datos','Operaciones','Respaldos','Administración'].includes(name) && !table) || ((name === 'Insertar' || name === 'Importar') && !canInsert)} onClick={() => void openTab(name)}>{name}</button>)}<Action tip="Crear una tabla o un esquema con el asistente visual" disabled={busy} onClick={()=>void openCreator()}>Nueva tabla</Action></div>

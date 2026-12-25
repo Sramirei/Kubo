@@ -20,10 +20,10 @@ export function tableMenuItems(table: TableInfo, busy: boolean, onAction: (actio
     { label: `Eliminar ${ordinary ? 'tabla' : 'vista'}…`, action: () => onAction('drop', table), disabled: busy, danger: true },
   ];
 }
-export function ConnectionTree({ sessions, connection, table, query, busy, profiles, profileErrors, onEditProfile, onReconnect, onForget, onDatabase, onDatabaseSummary, onChooseConnection, onRemoveConnection, onChooseTable, onTableAction }: {
+export function ConnectionTree({ sessions, connection, table, query, busy, profiles, profileErrors, profilesUnread, onEditProfile, onReconnect, onForget, onDatabase, onDatabaseSummary, onChooseConnection, onRemoveConnection, onChooseTable, onTableAction }: {
   sessions: { info: ConnectionInfo; tables: TableInfo[]; server?:ServerCatalog }[]; connection: string | null; table: TableInfo | null; query: string; busy: boolean;
   profileErrors:Record<string,string>;onEditProfile(profile:ConnectionProfile):void;
-  profiles:ConnectionProfile[];onReconnect(profile:ConnectionProfile):void;onForget(profile:ConnectionProfile):void;onDatabase(name:string):void;onDatabaseSummary(operations?:boolean):void;
+  profiles:ConnectionProfile[];profilesUnread:boolean;onReconnect(profile:ConnectionProfile):void;onForget(profile:ConnectionProfile):void;onDatabase(name:string):void;onDatabaseSummary(operations?:boolean):void;
   onChooseConnection(id: string): void; onRemoveConnection(id: string): void; onChooseTable(table: TableInfo): void; onTableAction(action: TableAction, table: TableInfo): void;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -33,7 +33,7 @@ export function ConnectionTree({ sessions, connection, table, query, busy, profi
   return <aside className="db-connections"><div className="db-pane-heading"><h2>Conexiones</h2><Database size={17} /></div>
     <label className="db-table-search">Buscar tablas<input type="search" aria-label="Buscar tablas de la conexión" placeholder="Nombre o esquema…" value={search} onChange={event=>setSearch(event.target.value)}/></label>
     {profiles.filter(profile=>!sessions.some(s=>s.info.host===profile.host&&s.info.port===profile.port&&s.info.database===profile.database&&s.info.user===profile.user)).map(profile=><div className="db-saved-connection" key={profile.id}><Action tip="Reconectar usando las credenciales guardadas en el almacén seguro" disabled={busy} onClick={()=>onReconnect(profile)}>{profile.name}<small>{profile.host}:{profile.port} / {profile.database}</small></Action><Action tip="Actualizar datos o contraseña de esta conexión" aria-label={`Editar conexión guardada ${profile.name}`} disabled={busy} onClick={()=>onEditProfile(profile)}>✎</Action><Action tip="Eliminar el perfil guardado sin borrar la base" aria-label={`Eliminar conexión guardada ${profile.name}`} disabled={busy} onClick={()=>onForget(profile)}>×</Action>{profileErrors[profile.id]&&<p role="alert" className="db-error">{profileErrors[profile.id]}</p>}</div>)}
-    {!sessions.length && <p className="db-empty">{profiles.length?'No hay sesiones activas':'No hay conexiones'}</p>}
+    {!sessions.length && <p className="db-empty">{profiles.length?'No hay sesiones activas':profilesUnread?'No se pudieron leer las conexiones guardadas':'No hay conexiones'}</p>}
     {sessions.map(session => {
       const tables = session.tables.filter(item => [query,search].every(term=>`${item.schema}.${item.name}`.toLocaleLowerCase().includes(term.toLocaleLowerCase().trim())));
       const expanded = !collapsed.has(session.info.id);
