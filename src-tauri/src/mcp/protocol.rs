@@ -230,99 +230,103 @@ mod tests {
             .await
             .unwrap();
     }
-    use super::super::{environment, environment_tests as disposable, operations::Environment};
-    use std::sync::Arc;
-    /// Mismo trabajo que `NativeBackend`, sin una ventana de Tauri.
-    struct Disposable(Arc<environment::NativeEnvironment>);
-    impl Backend for Disposable {
-        fn resolve<'a>(&'a self, selection: &'a Selection) -> BackendFuture<'a, Binding> {
-            Box::pin(async move {
-                let Selection::Project { project_id, .. } = selection else {
-                    return Err("no".into());
-                };
-                Ok(Binding {
-                    identity: self.0.identity(project_id)?,
-                    label: "Proyecto · Prueba".into(),
-                    kind: "project".into(),
+    // Usa fixtures de Apache y Vite que solo existen en macOS y Linux.
+    #[cfg(unix)]
+    mod project {
+        use super::*;
+        use crate::mcp::{environment, environment_tests as disposable, operations::Environment};
+        use std::sync::Arc;
+        /// Mismo trabajo que `NativeBackend`, sin una ventana de Tauri.
+        struct Disposable(Arc<environment::NativeEnvironment>);
+        impl Backend for Disposable {
+            fn resolve<'a>(&'a self, selection: &'a Selection) -> BackendFuture<'a, Binding> {
+                Box::pin(async move {
+                    let Selection::Project { project_id, .. } = selection else {
+                        return Err("no".into());
+                    };
+                    Ok(Binding {
+                        identity: self.0.identity(project_id)?,
+                        label: "Proyecto · Prueba".into(),
+                        kind: "project".into(),
+                    })
                 })
-            })
+            }
+            fn read<'a>(
+                &'a self,
+                _: &'a crate::mcp::Resource,
+                _: &'a [crate::mcp::Resource],
+            ) -> BackendFuture<'a, Value> {
+                Box::pin(async { Err("no".into()) })
+            }
+            fn environment(&self) -> BackendFuture<'_, Value> {
+                Box::pin(async { Err("no".into()) })
+            }
+            fn operations(&self) -> Option<Arc<dyn Environment>> {
+                Some(self.0.clone())
+            }
         }
-        fn read<'a>(
-            &'a self,
-            _: &'a super::super::Resource,
-            _: &'a [super::super::Resource],
-        ) -> BackendFuture<'a, Value> {
-            Box::pin(async { Err("no".into()) })
-        }
-        fn environment(&self) -> BackendFuture<'_, Value> {
-            Box::pin(async { Err("no".into()) })
-        }
-        fn operations(&self) -> Option<Arc<dyn Environment>> {
-            Some(self.0.clone())
-        }
-    }
-    /// Cliente JSON-RPC escrito aparte del SDK, por el mismo transporte que usa un agente.
-    #[tokio::test]
-    #[ignore = "Requiere Apache, Node >=22.12 y Vite 8 locales"]
-    async fn real_stdio_client_plans_applies_twice_stops_and_is_revoked() {
-        let disposable::Fixture {
-            env,
-            id: project_id,
-            root,
-        } = disposable::fixture(&[
-            (
-                "package.json",
-                r#"{"scripts":{"dev":"vite"},"devDependencies":{"vite":"^8.0.0"}}"#,
-            ),
-            ("package-lock.json", "{}"),
-            ("index.html", "<h1>kubo-stdio-real</h1>"),
-        ]);
-        disposable::link_vite(&root.path().join("project"));
-        let env = Arc::new(env);
-        let (runtime, _socket_dir, path, id, token) = bridge::fixture_with(
-            Arc::new(Disposable(env.clone())),
-            GrantInput {
-                name: "QA".into(),
-                environment: false,
-                proposals: false,
-                selections: vec![Selection::Project {
-                    project_id,
-                    operate: true,
-                }],
-            },
-        )
-        .await;
-        let (client, server) = tokio::io::duplex(65536);
-        let (server_read, server_write) = tokio::io::split(server);
-        let agent = Agent {
-            id: id.clone(),
-            token,
-            socket: Some(path),
-        };
-        let task = tokio::spawn(async move {
-            let transport =
-                rmcp::transport::async_rw::AsyncRwTransport::<RoleServer, _, _>::new_server(
-                    server_read,
-                    server_write,
-                );
-            agent
-                .serve(transport)
+        /// Cliente JSON-RPC escrito aparte del SDK, por el mismo transporte que usa un agente.
+        #[tokio::test]
+        #[ignore = "Requiere Apache, Node >=22.12 y Vite 8 locales"]
+        async fn real_stdio_client_plans_applies_twice_stops_and_is_revoked() {
+            let disposable::Fixture {
+                env,
+                id: project_id,
+                root,
+            } = disposable::fixture(&[
+                (
+                    "package.json",
+                    r#"{"scripts":{"dev":"vite"},"devDependencies":{"vite":"^8.0.0"}}"#,
+                ),
+                ("package-lock.json", "{}"),
+                ("index.html", "<h1>kubo-stdio-real</h1>"),
+            ]);
+            disposable::link_vite(&root.path().join("project"));
+            let env = Arc::new(env);
+            let (runtime, _socket_dir, path, id, token) = bridge::fixture_with(
+                Arc::new(Disposable(env.clone())),
+                GrantInput {
+                    name: "QA".into(),
+                    environment: false,
+                    proposals: false,
+                    selections: vec![Selection::Project {
+                        project_id,
+                        operate: true,
+                    }],
+                },
+            )
+            .await;
+            let (client, server) = tokio::io::duplex(65536);
+            let (server_read, server_write) = tokio::io::split(server);
+            let agent = Agent {
+                id: id.clone(),
+                token,
+                socket: Some(path),
+            };
+            let task = tokio::spawn(async move {
+                let transport =
+                    rmcp::transport::async_rw::AsyncRwTransport::<RoleServer, _, _>::new_server(
+                        server_read,
+                        server_write,
+                    );
+                agent
+                    .serve(transport)
+                    .await
+                    .unwrap()
+                    .waiting()
+                    .await
+                    .unwrap()
+            });
+            let (read, mut write) = tokio::io::split(client);
+            let mut read = BufReader::new(read);
+            write.write_all(b"{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"independent-test\",\"version\":\"1\"}}}\n").await.unwrap();
+            bridge::frame(&mut read, 262144).await.unwrap();
+            write
+                .write_all(b"{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n")
                 .await
-                .unwrap()
-                .waiting()
-                .await
-                .unwrap()
-        });
-        let (read, mut write) = tokio::io::split(client);
-        let mut read = BufReader::new(read);
-        write.write_all(b"{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"independent-test\",\"version\":\"1\"}}}\n").await.unwrap();
-        bridge::frame(&mut read, 262144).await.unwrap();
-        write
-            .write_all(b"{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}\n")
-            .await
-            .unwrap();
-        let mut next = 1;
-        macro_rules! tool {
+                .unwrap();
+            let mut next = 1;
+            macro_rules! tool {
             ($name:expr, $args:expr) => {{
                 next += 1;
                 let mut bytes = json!({"jsonrpc":"2.0","id":next,"method":"tools/call","params":{"name":$name,"arguments":$args}})
@@ -344,7 +348,7 @@ mod tests {
                 (failed, serde_json::from_str::<Value>(&text).unwrap_or(Value::String(text)))
             }};
         }
-        macro_rules! finished {
+            macro_rules! finished {
             ($operation:expr) => {{
                 let until = std::time::Instant::now() + std::time::Duration::from_secs(90);
                 loop {
@@ -357,66 +361,67 @@ mod tests {
                 }
             }};
         }
-        let (_, resources) = tool!("kubo_resources", json!({}));
-        let resource = resources
-            .as_array()
-            .or_else(|| resources["resources"].as_array())
-            .unwrap()[0]["id"]
-            .clone();
-        let (runtime_port, domain_port) = (disposable::free_port(), disposable::free_port());
-        let (failed, plan) = tool!(
-            "kubo_plan_environment",
-            json!({"resourceId":resource,"runtime":{"script":"dev","port":runtime_port},"domain":{"name":"stdio.localhost","port":domain_port,"type":"proxy"}})
-        );
-        assert!(!failed, "{plan}");
-        let plan_id = plan["planId"].as_str().unwrap().to_owned();
-        let (forged, _) = tool!(
-            "kubo_apply_plan",
-            json!({"planId":plan_id,"confirmed":true})
-        );
-        assert!(forged);
-        let (unshared, _) = tool!(
-            "kubo_project_stop",
-            json!({"resourceId":"00000000000000000000000000000000"})
-        );
-        assert!(unshared);
-        let (_, waiting) = tool!("kubo_apply_plan", json!({"planId":plan_id}));
-        assert_eq!(waiting["status"], "awaitingApproval");
-        // Equivalente a pulsar Aprobar en Kubo: no es una llamada MCP.
-        runtime.state.approve_plan(&plan_id, false).unwrap();
-        let (_, first) = tool!("kubo_apply_plan", json!({"planId":plan_id}));
-        let (_, second) = tool!("kubo_apply_plan", json!({"planId":plan_id}));
-        assert_eq!(first["operationId"], second["operationId"]);
-        let done = finished!(first["operationId"]);
-        assert_eq!(done["status"], "complete", "{done}");
-        assert_eq!(
-            done["url"],
-            format!("http://stdio.localhost:{domain_port}/")
-        );
-        assert!(disposable::get(domain_port, "stdio.localhost").contains("kubo-stdio-real"));
-        let (_, stop) = tool!("kubo_project_stop", json!({"resourceId":resource}));
-        assert_eq!(stop["status"], "awaitingApproval");
-        assert!(disposable::get(domain_port, "stdio.localhost").contains("kubo-stdio-real"));
-        let stop_id = stop["planId"].as_str().unwrap().to_owned();
-        runtime.state.approve_plan(&stop_id, false).unwrap();
-        let (_, stopping) = tool!("kubo_apply_plan", json!({"planId":stop_id}));
-        let stopped = finished!(stopping["operationId"]);
-        assert_eq!(stopped["status"], "complete", "{stopped}");
-        assert!(std::net::TcpListener::bind(("127.0.0.1", domain_port)).is_ok());
-        assert!(std::net::TcpListener::bind(("127.0.0.1", runtime_port)).is_ok());
-        let (_, expired) = tool!("kubo_project_stop", json!({"resourceId":resource}));
-        let expired_id = expired["planId"].as_str().unwrap();
-        runtime.state.approve_plan(expired_id, false).unwrap();
-        runtime.state.set_plan_ttl(std::time::Duration::ZERO);
-        let (_, expired) = tool!("kubo_apply_plan", json!({"planId":expired_id}));
-        assert_eq!(expired["status"], "expired");
-        assert!(expired["operationId"].is_null());
-        runtime.state.revoke(&id).await.unwrap();
-        let (failed, _) = tool!("kubo_resources", json!({}));
-        assert!(failed);
-        drop(write);
-        drop(read);
-        task.await.unwrap();
+            let (_, resources) = tool!("kubo_resources", json!({}));
+            let resource = resources
+                .as_array()
+                .or_else(|| resources["resources"].as_array())
+                .unwrap()[0]["id"]
+                .clone();
+            let (runtime_port, domain_port) = (disposable::free_port(), disposable::free_port());
+            let (failed, plan) = tool!(
+                "kubo_plan_environment",
+                json!({"resourceId":resource,"runtime":{"script":"dev","port":runtime_port},"domain":{"name":"stdio.localhost","port":domain_port,"type":"proxy"}})
+            );
+            assert!(!failed, "{plan}");
+            let plan_id = plan["planId"].as_str().unwrap().to_owned();
+            let (forged, _) = tool!(
+                "kubo_apply_plan",
+                json!({"planId":plan_id,"confirmed":true})
+            );
+            assert!(forged);
+            let (unshared, _) = tool!(
+                "kubo_project_stop",
+                json!({"resourceId":"00000000000000000000000000000000"})
+            );
+            assert!(unshared);
+            let (_, waiting) = tool!("kubo_apply_plan", json!({"planId":plan_id}));
+            assert_eq!(waiting["status"], "awaitingApproval");
+            // Equivalente a pulsar Aprobar en Kubo: no es una llamada MCP.
+            runtime.state.approve_plan(&plan_id, false).unwrap();
+            let (_, first) = tool!("kubo_apply_plan", json!({"planId":plan_id}));
+            let (_, second) = tool!("kubo_apply_plan", json!({"planId":plan_id}));
+            assert_eq!(first["operationId"], second["operationId"]);
+            let done = finished!(first["operationId"]);
+            assert_eq!(done["status"], "complete", "{done}");
+            assert_eq!(
+                done["url"],
+                format!("http://stdio.localhost:{domain_port}/")
+            );
+            assert!(disposable::get(domain_port, "stdio.localhost").contains("kubo-stdio-real"));
+            let (_, stop) = tool!("kubo_project_stop", json!({"resourceId":resource}));
+            assert_eq!(stop["status"], "awaitingApproval");
+            assert!(disposable::get(domain_port, "stdio.localhost").contains("kubo-stdio-real"));
+            let stop_id = stop["planId"].as_str().unwrap().to_owned();
+            runtime.state.approve_plan(&stop_id, false).unwrap();
+            let (_, stopping) = tool!("kubo_apply_plan", json!({"planId":stop_id}));
+            let stopped = finished!(stopping["operationId"]);
+            assert_eq!(stopped["status"], "complete", "{stopped}");
+            assert!(std::net::TcpListener::bind(("127.0.0.1", domain_port)).is_ok());
+            assert!(std::net::TcpListener::bind(("127.0.0.1", runtime_port)).is_ok());
+            let (_, expired) = tool!("kubo_project_stop", json!({"resourceId":resource}));
+            let expired_id = expired["planId"].as_str().unwrap();
+            runtime.state.approve_plan(expired_id, false).unwrap();
+            runtime.state.set_plan_ttl(std::time::Duration::ZERO);
+            let (_, expired) = tool!("kubo_apply_plan", json!({"planId":expired_id}));
+            assert_eq!(expired["status"], "expired");
+            assert!(expired["operationId"].is_null());
+            runtime.state.revoke(&id).await.unwrap();
+            let (failed, _) = tool!("kubo_resources", json!({}));
+            assert!(failed);
+            drop(write);
+            drop(read);
+            task.await.unwrap();
+        }
     }
     #[tokio::test]
     async fn legacy_stdio_protocol_and_eof() {

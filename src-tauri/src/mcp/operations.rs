@@ -562,7 +562,7 @@ impl Operations {
         records.routines.clear();
         records.owned.clear();
     }
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(super) fn set_ttl(&self, ttl: Duration) {
         self.lock().ttl = ttl;
     }
