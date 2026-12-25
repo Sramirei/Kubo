@@ -98,7 +98,7 @@ impl State {
             succeeded: true,
         });
     }
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(super) fn set_plan_ttl(&self, ttl: std::time::Duration) {
         self.operations.set_ttl(ttl);
     }
